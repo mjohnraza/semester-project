@@ -1,0 +1,20 @@
+"""Workflow state for multi-agent pipeline."""
+from typing import Any, Dict, List, Optional, Tuple
+from pydantic import BaseModel, ConfigDict, Field
+from src.models.product import DigitalProduct
+from src.models.query import UserQuery
+from src.models.recommendation import RecommendationItem
+
+
+class AgentState(BaseModel):
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    trace_id: str
+    query: UserQuery
+    parsed_intent: Dict[str, Any] = Field(default_factory=dict)
+    crawled_evidence: List[Dict[str, Any]] = Field(default_factory=list)
+    retrieved_candidates: List[Tuple[Any, float]] = Field(default_factory=list)
+    ranked_items: List[RecommendationItem] = Field(default_factory=list)
+    verification_passed: bool = True
+    audit_notes: List[str] = Field(default_factory=list)
+    execution_time_ms: float = 0.0

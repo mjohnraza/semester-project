@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agentic Digital Product Recommender</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    code, pre { font-family: 'JetBrains Mono', monospace; }
+    .glass-card { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.08); }
+    .gradient-text { background: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800/80 bg-slate-950/80 sticky top-0 z-50 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <i class="fa-solid fa-brain text-white text-lg"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg leading-tight tracking-tight">Agentic<span class="text-indigo-400">Recommender</span></h1>
+          <p class="text-xs text-slate-400 font-mono">RAG + LoRA Fine-Tuning Multi-Agent</p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-3">
+        <button onclick="openBenchmarkModal()" class="px-3 py-1.5 rounded-lg border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 text-xs font-semibold flex items-center gap-2 transition">
+          <i class="fa-solid fa-chart-line"></i> Benchmark Report
+        </button>
+        <button onclick="openAuditModal()" class="px-3 py-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-xs font-semibold flex items-center gap-2 transition">
+          <i class="fa-solid fa-satellite-dish"></i> OTel Audit Trail
+        </button>
+        <a href="/docs" target="_blank" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-book"></i> API Docs
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero & Search Input -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div class="text-center space-y-3 max-w-3xl mx-auto">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-indigo-500/30 text-indigo-400 text-xs font-semibold">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        Multi-Agent Collective (Firecrawl, Playwright MCP, LoRA Adapter, OTel Audit)
+      </div>
+      <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
+        Discover Verified <span class="gradient-text">Digital Products</span> With Evidence
+      </h2>
+      <p class="text-sm text-slate-400">
+        Explainable recommendations for AI tools, SaaS platforms, developer tools, vector databases, APIs, and online courses with zero hallucinations.
+      </p>
+    </div>
+
+    <!-- Search Controls -->
+    <div class="glass-card rounded-2xl p-5 shadow-2xl max-w-4xl mx-auto space-y-4">
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-4 top-4 text-slate-400"></i>
+        <input 
+          id="queryInput"
+          type="text" 
+          placeholder="e.g. Need an open-source vector database for Python with metadata filtering and $0 budget..." 
+          class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl pl-12 pr-4 py-3.5 text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+          value="I need an open-source vector database for Python with metadata filtering and zero budget"
+        />
+      </div>
+
+      <!-- Filters Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+        <div>
+          <label class="text-xs text-slate-400 font-medium block mb-1.5">Category</label>
+          <select id="categorySelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            <option value="">Auto-Detect from Query</option>
+            <option value="Vector Databases">Vector Databases</option>
+            <option value="AI Tools">AI Tools</option>
+            <option value="Developer Tools">Developer Tools</option>
+            <option value="SaaS Platforms">SaaS Platforms</option>
+            <option value="APIs">APIs</option>
+            <option value="Online Courses">Online Courses</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-xs text-slate-400 font-medium block mb-1.5">Max Monthly Budget ($): <span id="budgetValue" class="text-indigo-400 font-bold">Any</span></label>
+          <input id="budgetSlider" type="range" min="0" max="100" value="0" step="5" class="w-full accent-indigo-500 cursor-pointer" oninput="updateBudgetLabel(this.value)">
+        </div>
+
+        <div class="flex items-end">
+          <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300 pb-2">
+            <input id="openSourceCheckbox" type="checkbox" checked class="rounded bg-slate-800 border-slate-700 text-indigo-500 focus:ring-indigo-500">
+            Must be Open Source (OSS)
+          </label>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+        <div class="flex gap-2">
+          <button onclick="setQueryExample('Need an open-source vector database for Python with metadata filtering and zero budget', 'Vector Databases', 0, true)" class="text-xs text-slate-400 hover:text-indigo-400 transition">💡 Vector DB</button>
+          <span class="text-slate-700">|</span>
+          <button onclick="setQueryExample('Best tool for web scraping dynamic JavaScript pages to extract markdown for LLMs', 'Developer Tools', 30, false)" class="text-xs text-slate-400 hover:text-indigo-400 transition">💡 Web Scraper</button>
+          <span class="text-slate-700">|</span>
+          <button onclick="setQueryExample('Vendor-neutral standard for audit telemetry and distributed tracing across microservices', 'Developer Tools', 0, true)" class="text-xs text-slate-400 hover:text-indigo-400 transition">💡 OTel & APM</button>
+        </div>
+        <button id="searchBtn" onclick="runRecommendation()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-xs tracking-wide shadow-lg shadow-indigo-500/25 flex items-center gap-2 transition">
+          <i class="fa-solid fa-wand-magic-sparkles"></i> Run Multi-Agent Search
+        </button>
+      </div>
+    </div>
+
+    <!-- Agent Workflow Status Stream -->
+    <div id="agentStatusCard" class="hidden glass-card rounded-2xl p-4 max-w-4xl mx-auto space-y-3 border-indigo-500/30">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <div class="flex items-center gap-2 text-xs font-semibold text-indigo-400 uppercase tracking-wider">
+          <i class="fa-solid fa-network-wired animate-spin text-indigo-400"></i> Agent Workflow Orchestration In Progress
+        </div>
+        <span id="agentTime" class="text-xs font-mono text-slate-400">0ms</span>
+      </div>
+      <div id="agentSteps" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+        <div id="step-req" class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-list-check"></i> Req Analysis</div>
+        <div id="step-web" class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-globe"></i> Web Crawler</div>
+        <div id="step-rag" class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-database"></i> Hybrid RAG</div>
+        <div id="step-rank" class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-award"></i> LoRA Ranking</div>
+        <div id="step-verif" class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-shield-check"></i> Verification</div>
+      </div>
+    </div>
+
+    <!-- Results Container -->
+    <div id="resultsContainer" class="max-w-4xl mx-auto space-y-4"></div>
+  </main>
+
+  <!-- Benchmark Modal -->
+  <div id="benchmarkModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card bg-slate-900 rounded-2xl p-6 max-w-2xl w-full border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-chart-line text-purple-400"></i> Model Benchmark Comparison</h3>
+        <button onclick="closeBenchmarkModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div id="benchmarkContent" class="text-xs space-y-4">Loading benchmark report...</div>
+    </div>
+  </div>
+
+  <!-- Audit Modal -->
+  <div id="auditModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card bg-slate-900 rounded-2xl p-6 max-w-3xl w-full border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-satellite-dish text-indigo-400"></i> OpenTelemetry Audit Log Trail</h3>
+        <button onclick="closeAuditModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div id="auditContent" class="text-xs space-y-2">Loading audit events...</div>
+    </div>
+  </div>
+
+  <footer class="border-t border-slate-800/80 bg-slate-950/50 py-6 text-center text-xs text-slate-500">
+    Agentic Web-Based Digital Product Recommendation System • Built with FastAPI, uv, OpenTelemetry, Sentry, and LoRA Fine-Tuning.
+    <br>Team: Muhammad John Raza (23k0069), Urooj Baloch (23k0071), Zoha Ahmed (23k23i2555).
+  </footer>
+
+  <script>
+    function updateBudgetLabel(val) {
+      document.getElementById('budgetValue').innerText = val == 0 ? "Free ($0)" : "$" + val;
+    }
+
+    function setQueryExample(prompt, cat, budget, oss) {
+      document.getElementById('queryInput').value = prompt;
+      document.getElementById('categorySelect').value = cat;
+      document.getElementById('budgetSlider').value = budget;
+      updateBudgetLabel(budget);
+      document.getElementById('openSourceCheckbox').checked = oss;
+    }
+
+    async function runRecommendation() {
+      const prompt = document.getElementById('queryInput').value.trim();
+      if (!prompt) return;
+
+      const category = document.getElementById('categorySelect').value || null;
+      const budgetVal = parseFloat(document.getElementById('budgetSlider').value);
+      const budget = budgetVal > 0 ? budgetVal : (budgetVal === 0 && document.getElementById('openSourceCheckbox').checked ? 0.0 : null);
+      const mustOss = document.getElementById('openSourceCheckbox').checked;
+
+      const statusCard = document.getElementById('agentStatusCard');
+      const resultsDiv = document.getElementById('resultsContainer');
+      statusCard.classList.remove('hidden');
+      resultsDiv.innerHTML = '';
+
+      // Highlight steps
+      ['step-req', 'step-web', 'step-rag', 'step-rank', 'step-verif'].forEach(id => {
+        document.getElementById(id).className = 'p-2 rounded-lg bg-indigo-950/50 border border-indigo-500/40 text-indigo-300 flex items-center gap-1.5 animate-pulse';
+      });
+
+      try {
+        const payload = {
+          raw_query: prompt,
+          category: category,
+          max_monthly_budget: budget,
+          must_have_open_source: mustOss,
+          top_k: 5
+        };
+
+        const res = await fetch('/api/recommend', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        document.getElementById('agentTime').innerText = data.execution_time_ms + 'ms';
+
+        // Un-pulse steps
+        ['step-req', 'step-web', 'step-rag', 'step-rank', 'step-verif'].forEach(id => {
+          document.getElementById(id).className = 'p-2 rounded-lg bg-emerald-950/30 border border-emerald-500/40 text-emerald-300 flex items-center gap-1.5';
+        });
+
+        renderRecommendations(data);
+      } catch (err) {
+        resultsDiv.innerHTML = `<div class="p-4 rounded-xl bg-red-950/50 border border-red-500/30 text-red-200 text-xs">Error running recommendation: ${err.message}</div>`;
+      }
+    }
+
+    function renderRecommendations(data) {
+      const container = document.getElementById('resultsContainer');
+      if (!data.items || data.items.length === 0) {
+        container.innerHTML = `<div class="p-6 text-center text-slate-400 glass-card rounded-2xl">No products matched the given criteria.</div>`;
+        return;
+      }
+
+      let html = `
+        <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+          <span>Found <b>${data.items.length}</b> grounded recommendations (Trace ID: <code class="text-indigo-400">${data.audit_trace_id.slice(0, 10)}...</code>)</span>
+          <span class="bg-indigo-950 text-indigo-300 px-2 py-0.5 rounded border border-indigo-500/30 font-mono">${data.model_adapter_used}</span>
+        </div>
+      `;
+
+      data.items.forEach(item => {
+        const prod = item.product;
+        const scoreColor = item.score >= 80 ? 'emerald' : (item.score >= 60 ? 'indigo' : 'amber');
+        
+        html += `
+          <div class="glass-card rounded-2xl p-5 space-y-4 hover:border-indigo-500/40 transition">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="w-6 h-6 rounded-full bg-slate-800 text-slate-300 text-xs flex items-center justify-center font-bold">#${item.rank}</span>
+                  <h3 class="text-base font-bold text-white">${prod.name}</h3>
+                  <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-medium">${prod.category}</span>
+                  <span class="text-xs px-2 py-0.5 rounded-full ${prod.pricing.model === 'Open Source' ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/30' : 'bg-slate-800 text-slate-300'} font-medium">${prod.pricing.model}</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">${prod.tagline}</p>
+              </div>
+              <div class="text-right">
+                <div class="text-lg font-black text-${scoreColor}-400">${item.score}<span class="text-xs text-slate-500">/100</span></div>
+                <span class="text-[10px] text-slate-400 font-mono">Sim: ${(item.semantic_similarity*100).toFixed(0)}% | Conf: ${item.confidence_level}</span>
+              </div>
+            </div>
+
+            <!-- Grounded Rationale -->
+            <p class="text-xs text-slate-300 leading-relaxed bg-slate-900/60 p-3 rounded-xl border border-slate-800">
+              <i class="fa-solid fa-quote-left text-indigo-400 mr-1"></i> ${item.explanation}
+            </p>
+
+            <!-- Pros & Cons Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="space-y-1">
+                <span class="text-emerald-400 font-semibold flex items-center gap-1"><i class="fa-solid fa-check"></i> Grounded Pros</span>
+                <ul class="space-y-1 text-slate-400">
+                  ${item.pros.map(p => `<li>• ${p}</li>`).join('')}
+                </ul>
+              </div>
+              <div class="space-y-1">
+                <span class="text-amber-400 font-semibold flex items-center gap-1"><i class="fa-solid fa-triangle-exclamation"></i> Considerations & Limits</span>
+                <ul class="space-y-1 text-slate-400">
+                  ${item.cons.map(c => `<li>• ${c}</li>`).join('')}
+                </ul>
+              </div>
+            </div>
+
+            <!-- Provenance & Links -->
+            <div class="flex items-center justify-between pt-3 border-t border-slate-800/80 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="text-slate-500">License: <span class="text-slate-300 font-mono">${prod.license || 'Proprietary'}</span></span>
+                <span class="text-slate-700">•</span>
+                <span class="text-slate-500">Pricing: <span class="text-slate-300">${prod.pricing.starting_price_usd_monthly ? '$' + prod.pricing.starting_price_usd_monthly + '/mo' : 'Free / Open'}</span></span>
+              </div>
+              <div class="flex items-center gap-3">
+                <a href="${prod.source_url}" target="_blank" class="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-semibold transition">
+                  Verified Source <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    async function openBenchmarkModal() {
+      document.getElementById('benchmarkModal').classList.remove('hidden');
+      const content = document.getElementById('benchmarkContent');
+      content.innerHTML = '<div class="py-4 text-center text-slate-400"><i class="fa-solid fa-circle-notch animate-spin mr-2"></i> Computing benchmark metrics across Zero-shot, RAG, and LoRA...</div>';
+      try {
+        const res = await fetch('/api/evaluate');
+        const data = await res.json();
+        content.innerHTML = `
+          <div class="space-y-4">
+            <p class="text-slate-300 bg-slate-800/60 p-3 rounded-xl border border-slate-700">${data.summary}</p>
+            <table class="w-full text-left border-collapse border border-slate-800 rounded-lg overflow-hidden">
+              <thead>
+                <tr class="bg-slate-800/70 text-slate-300">
+                  <th class="p-2.5">Model Variant</th>
+                  <th class="p-2.5">nDCG@5</th>
+                  <th class="p-2.5">MRR</th>
+                  <th class="p-2.5">Precision@1</th>
+                  <th class="p-2.5">Precision@5</th>
+                  <th class="p-2.5">Hallucination</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800">
+                <tr class="hover:bg-slate-800/30">
+                  <td class="p-2.5 font-medium text-slate-400">Baseline Zero-shot</td>
+                  <td class="p-2.5 font-mono">${data.baseline_zeroshot.ndcg_at_5}</td>
+                  <td class="p-2.5 font-mono">${data.baseline_zeroshot.mrr}</td>
+                  <td class="p-2.5 font-mono">${data.baseline_zeroshot.precision_at_1}</td>
+                  <td class="p-2.5 font-mono">${data.baseline_zeroshot.precision_at_5}</td>
+                  <td class="p-2.5 text-red-400 font-mono">${(data.baseline_zeroshot.hallucination_score*100).toFixed(0)}%</td>
+                </tr>
+                <tr class="hover:bg-slate-800/30">
+                  <td class="p-2.5 font-medium text-slate-400">Baseline Hybrid RAG</td>
+                  <td class="p-2.5 font-mono">${data.baseline_rag.ndcg_at_5}</td>
+                  <td class="p-2.5 font-mono">${data.baseline_rag.mrr}</td>
+                  <td class="p-2.5 font-mono">${data.baseline_rag.precision_at_1}</td>
+                  <td class="p-2.5 font-mono">${data.baseline_rag.precision_at_5}</td>
+                  <td class="p-2.5 text-amber-400 font-mono">${(data.baseline_rag.hallucination_score*100).toFixed(0)}%</td>
+                </tr>
+                <tr class="bg-indigo-950/40 text-indigo-300 font-bold">
+                  <td class="p-2.5">Fine-Tuned LoRA + RAG Agent</td>
+                  <td class="p-2.5 font-mono text-emerald-400">${data.fine_tuned_lora_rag.ndcg_at_5}</td>
+                  <td class="p-2.5 font-mono text-emerald-400">${data.fine_tuned_lora_rag.mrr}</td>
+                  <td class="p-2.5 font-mono text-emerald-400">${data.fine_tuned_lora_rag.precision_at_1}</td>
+                  <td class="p-2.5 font-mono text-emerald-400">${data.fine_tuned_lora_rag.precision_at_5}</td>
+                  <td class="p-2.5 text-emerald-400 font-mono">${(data.fine_tuned_lora_rag.hallucination_score*100).toFixed(0)}%</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="flex justify-between text-xs text-slate-400">
+              <span>nDCG@5 Improvement: <b class="text-emerald-400">+${data.improvement_ndcg_pct}%</b></span>
+              <span>MRR Improvement: <b class="text-emerald-400">+${data.improvement_mrr_pct}%</b></span>
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        content.innerHTML = `<div class="text-red-400">Failed to load benchmark: ${err.message}</div>`;
+      }
+    }
+
+    function closeBenchmarkModal() {
+      document.getElementById('benchmarkModal').classList.add('hidden');
+    }
+
+    async function openAuditModal() {
+      document.getElementById('auditModal').classList.remove('hidden');
+      const content = document.getElementById('auditContent');
+      content.innerHTML = '<div class="py-4 text-center text-slate-400"><i class="fa-solid fa-circle-notch animate-spin mr-2"></i> Loading OpenTelemetry audit events...</div>';
+      try {
+        const res = await fetch('/api/audit?limit=25');
+        const data = await res.json();
+        if (!data.events || data.events.length === 0) {
+          content.innerHTML = '<p class="text-slate-400">No audit events recorded yet. Run a recommendation search to generate telemetry.</p>';
+          return;
+        }
+
+        let html = '<div class="space-y-2">';
+        data.events.forEach(e => {
+          html += `
+            <div class="p-2.5 rounded-lg bg-slate-800/60 border border-slate-700/60 font-mono text-[11px] space-y-1">
+              <div class="flex justify-between text-slate-400">
+                <span class="text-indigo-400 font-semibold">[${e.agent_name}] ${e.event_type}</span>
+                <span class="text-slate-500">${new Date(e.timestamp).toLocaleTimeString()}</span>
+              </div>
+              <div class="text-slate-300">Trace: <span class="text-purple-300">${e.trace_id}</span> | Latency: <span class="text-amber-300">${e.latency_ms || 0}ms</span> | Status: <span class="text-emerald-400">${e.status}</span></div>
+            </div>
+          `;
+        });
+        html += '</div>';
+        content.innerHTML = html;
+      } catch (err) {
+        content.innerHTML = `<div class="text-red-400">Failed to load audit logs: ${err.message}</div>`;
+      }
+    }
+
+    function closeAuditModal() {
+      document.getElementById('auditModal').classList.add('hidden');
+    }
+
+    // Auto-run default query on page load
+    window.addEventListener('DOMContentLoaded', () => {
+      runRecommendation();
+    });
+  </script>
+</body>
+</html>

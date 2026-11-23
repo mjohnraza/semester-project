@@ -1,0 +1,60 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agentic-product-recommender"
+version = "0.1.0"
+description = "Agentic Web-Based Digital Product Recommendation System Using RAG and LoRA Fine-Tuning"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "Muhammad John Raza", email = "k230069@nu.edu.pk" },
+    { name = "Urooj Baloch", email = "k230071@nu.edu.pk" },
+    { name = "Zoha Ahmed", email = "k232555@nu.edu.pk" }
+]
+dependencies = [
+    "fastapi>=0.110.0",
+    "uvicorn[standard]>=0.28.0",
+    "pydantic>=2.6.0",
+    "pydantic-settings>=2.2.0",
+    "httpx>=0.27.0",
+    "sentry-sdk[fastapi]>=2.0.0",
+    "opentelemetry-api>=1.24.0",
+    "opentelemetry-sdk>=1.24.0",
+    "opentelemetry-instrumentation-fastapi>=0.45b0",
+    "opentelemetry-instrumentation-httpx>=0.45b0",
+    "numpy>=1.24.0",
+    "scikit-learn>=1.4.0",
+    "rank-bm25>=0.2.2",
+    "jinja2>=3.1.3",
+    "python-multipart>=0.0.9",
+    "rich>=13.7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.1.0",
+    "pytest-asyncio>=0.23.5",
+    "pytest-cov>=4.1.0",
+]
+lora = [
+    "torch>=2.1.0",
+    "transformers>=4.38.0",
+    "peft>=0.9.0",
+    "trl>=0.7.11",
+    "datasets>=2.17.0",
+    "accelerate>=0.27.0",
+]
+
+[project.scripts]
+recommender = "src.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

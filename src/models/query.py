@@ -1,0 +1,15 @@
+"""Query and user constraint models."""
+from typing import List, Optional
+from pydantic import BaseModel, Field
+from src.models.product import ProductCategory, PricingModel
+
+
+class UserQuery(BaseModel):
+    raw_query: str = Field(..., description="Natural language prompt of requirements")
+    category: Optional[ProductCategory] = None
+    max_monthly_budget: Optional[float] = None
+    preferred_pricing: Optional[List[PricingModel]] = None
+    required_features: List[str] = Field(default_factory=list)
+    preferred_tech_stack: List[str] = Field(default_factory=list)
+    must_have_open_source: bool = False
+    top_k: int = Field(default=5, ge=1, le=20)
