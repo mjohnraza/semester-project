@@ -30,6 +30,32 @@ class PricingDetail(BaseModel):
     details: Optional[str] = None
 
 
+class ProductReview(BaseModel):
+    """Individual user or engineering review for a digital product."""
+    author: str
+    role: Optional[str] = None
+    rating: float = Field(ge=1.0, le=5.0)
+    comment: str
+    source: Optional[str] = None
+    date: Optional[str] = None
+
+
+class ProductTestimonial(BaseModel):
+    """Customer or team testimonial endorsing a digital product."""
+    quote: str
+    author: str
+    title: Optional[str] = None
+    company: Optional[str] = None
+    source: Optional[str] = None
+
+
+class RatingSummary(BaseModel):
+    """Aggregated rating metadata when available."""
+    average_rating: float = Field(ge=0.0, le=5.0)
+    review_count: int = Field(ge=0)
+    source: Optional[str] = None
+
+
 class DigitalProduct(BaseModel):
     id: str = Field(..., description="Unique product identifier slug")
     name: str = Field(..., description="Product name")
@@ -50,4 +76,7 @@ class DigitalProduct(BaseModel):
     verified: bool = True
     collected_at: datetime = Field(default_factory=datetime.utcnow)
     provenance_source: str = "seed_verified"
+    rating_summary: Optional[RatingSummary] = None
+    reviews: List[ProductReview] = Field(default_factory=list)
+    testimonials: List[ProductTestimonial] = Field(default_factory=list)
     metadata: Dict[str, Any] = Field(default_factory=dict)

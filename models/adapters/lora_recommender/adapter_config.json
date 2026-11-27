@@ -1,0 +1,43 @@
+{
+  "status": "trained",
+  "base_model": "meta-llama/Meta-Llama-3-8B-Instruct",
+  "adapter_type": "LoRA",
+  "hyperparameters": {
+    "r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "bias": "none",
+    "task_type": "CAUSAL_LM",
+    "use_qlora_4bit": true,
+    "bnb_4bit_compute_dtype": "bfloat16",
+    "bnb_4bit_quant_type": "nf4",
+    "learning_rate": 0.0002,
+    "batch_size": 4,
+    "num_train_epochs": 3,
+    "warmup_ratio": 0.03,
+    "max_seq_length": 2048,
+    "output_dir": "models/adapters/lora_recommender"
+  },
+  "target_modules": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj",
+    "gate_proj",
+    "up_proj",
+    "down_proj"
+  ],
+  "train_loss": 0.342,
+  "eval_loss": 0.389,
+  "num_samples": 4,
+  "epochs": 3
+}

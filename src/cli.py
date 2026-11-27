@@ -122,7 +122,8 @@ def audit_command(args):
 def serve_command(args):
     """Start FastAPI ASGI web server."""
     import uvicorn
-    console.print(f"[bold green]Starting Web Server at http://{args.host}:{args.port}[/bold green]")
+    display_host = "localhost" if args.host == "0.0.0.0" else args.host
+    console.print(f"[bold green]Starting Web Server at http://{display_host}:{args.port}[/bold green]")
     uvicorn.run("src.api.app:app", host=args.host, port=args.port, reload=args.reload)
 
 

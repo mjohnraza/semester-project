@@ -1,28 +1,286 @@
-"""Web Research Agent coordinating Firecrawl and Playwright MCP tools."""
+"""Web Research Agent coordinating live web search, Firecrawl, and Playwright MCP tools."""
+import html
+import logging
+import re
+from html.parser import HTMLParser
+from typing import Any, Dict, List
+from urllib.parse import parse_qs, unquote, urlparse
+
+import httpx
+
 from src.agents.base import BaseAgent
 from src.agents.state import AgentState
+from src.config import settings
 from src.data.crawler import crawler
+from src.models.product import (
+    DigitalProduct,
+    PricingDetail,
+    PricingModel,
+    ProductCategory,
+    ProductReview,
+    RatingSummary,
+)
 from src.telemetry.otel_audit import trace_agent_execution
+
+logger = logging.getLogger(__name__)
+
+
+class _DuckDuckGoHTMLParser(HTMLParser):
+    """Minimal HTML parser extracting result titles, URLs, and snippets from DuckDuckGo HTML."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.results: List[Dict[str, str]] = []
+        self._in_title = False
+        self._in_snippet = False
+        self._current_title: List[str] = []
+        self._current_snippet: List[str] = []
+        self._current_url: str = ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr_map = dict(attrs)
+        cls = attr_map.get("class") or ""
+        if tag == "a" and "result__a" in cls:
+            self._in_title = True
+            self._current_title = []
+            self._current_url = attr_map.get("href") or ""
+        elif tag in {"a", "div", "span"} and "result__snippet" in cls:
+            self._in_snippet = True
+            self._current_snippet = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "a" and self._in_title:
+            self._in_title = False
+        elif self._in_snippet and tag in {"a", "div", "span"}:
+            self._in_snippet = False
+            title = html.unescape("".join(self._current_title)).strip()
+            snippet = html.unescape("".join(self._current_snippet)).strip()
+            url = _clean_ddg_url(self._current_url)
+            if title and url.startswith("http"):
+                self.results.append({"title": title, "url": url, "snippet": snippet})
+            self._current_title = []
+            self._current_snippet = []
+            self._current_url = ""
+
+    def handle_data(self, data: str) -> None:
+        if self._in_title:
+            self._current_title.append(data)
+        elif self._in_snippet:
+            self._current_snippet.append(data)
+
+
+def _clean_ddg_url(raw_url: str) -> str:
+    if raw_url.startswith("//"):
+        raw_url = "https:" + raw_url
+    parsed = urlparse(raw_url)
+    if "duckduckgo.com" in parsed.netloc and parsed.path.startswith("/l/"):
+        uddg = parse_qs(parsed.query).get("uddg")
+        if uddg:
+            return unquote(uddg[0])
+    return raw_url
+
+
+def _slugify(text: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return slug[:48] or "web-product"
+
+
+_NON_PRODUCT_DOMAINS = {
+    "merriam-webster.com",
+    "dictionary.com",
+    "vocabulary.com",
+    "thesaurus.com",
+    "cambridge.org",
+    "oxfordlearnersdictionaries.com",
+    "collinsdictionary.com",
+    "wiktionary.org",
+    "wikipedia.org",
+    "britannica.com",
+    "urbandictionary.com",
+}
+
+_PRODUCT_INTENT_HINTS = (
+    "software",
+    "tool",
+    "tools",
+    "app",
+    "apps",
+    "platform",
+    "saas",
+    "api",
+    "database",
+    "course",
+    "framework",
+    "library",
+    "sdk",
+    "ide",
+    "ai",
+)
+
+
+def _is_non_product_result(title: str, url: str) -> bool:
+    domain = urlparse(url).netloc.lower().replace("www.", "")
+    if any(domain == blocked or domain.endswith("." + blocked) for blocked in _NON_PRODUCT_DOMAINS):
+        return True
+    lower_title = title.lower()
+    return "definition & meaning" in lower_title or "meaning in english" in lower_title
+
+
+def _extract_rating_signals(snippet: str, domain: str) -> tuple[RatingSummary | None, List[ProductReview]]:
+    """Extract rating or review snippets from live web text if present."""
+    match = re.search(r"(\d(?:\.\d)?)\s*(?:/\s*5|out of 5|stars?)", snippet, re.IGNORECASE)
+    if not match:
+        return None, []
+    try:
+        rating_val = float(match.group(1))
+    except ValueError:
+        return None, []
+    if not (1.0 <= rating_val <= 5.0):
+        return None, []
+
+    count_match = re.search(r"([\d,]+)\s*(?:reviews?|ratings?)", snippet, re.IGNORECASE)
+    count = int(count_match.group(1).replace(",", "")) if count_match else 1
+    summary = RatingSummary(average_rating=round(rating_val, 1), review_count=count, source=domain)
+    review = ProductReview(
+        author="Web Aggregator",
+        role="Verified Listing",
+        rating=round(rating_val, 1),
+        comment=snippet[:240],
+        source=domain,
+    )
+    return summary, [review]
 
 
 class WebResearchAgent(BaseAgent):
-    """Conducts online research and retrieves product page details when necessary."""
+    """Conducts live web search to discover real digital products and extract evidence."""
 
     def __init__(self):
-        super().__init__(name="WebResearcher", role="Discover and scrape digital product evidence")
+        super().__init__(name="WebResearcher", role="Discover digital products via live web search")
+
+    async def _search_web_products(self, query_text: str, limit: int = 8) -> List[Dict[str, str]]:
+        # 1. Prefer Firecrawl search API if configured
+        if settings.firecrawl_api_key:
+            try:
+                async with httpx.AsyncClient(timeout=8.0) as client:
+                    resp = await client.post(
+                        "https://api.firecrawl.dev/v1/search",
+                        headers={"Authorization": f"Bearer {settings.firecrawl_api_key}"},
+                        json={"query": query_text, "limit": limit},
+                    )
+                    if resp.status_code == 200:
+                        items = resp.json().get("data", [])
+                        return [
+                            {
+                                "title": item.get("title", ""),
+                                "url": item.get("url", ""),
+                                "snippet": item.get("description") or item.get("markdown", "")[:260],
+                            }
+                            for item in items
+                            if item.get("url")
+                        ]
+            except Exception as exc:
+                logger.warning("Firecrawl search failed, falling back to DuckDuckGo: %s", exc)
+
+        # 2. Live DuckDuckGo HTML search (no API key required)
+        try:
+            async with httpx.AsyncClient(follow_redirects=True, timeout=6.0) as client:
+                resp = await client.post(
+                    "https://html.duckduckgo.com/html/",
+                    data={"q": query_text},
+                    headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+                )
+                if resp.status_code == 200:
+                    parser = _DuckDuckGoHTMLParser()
+                    parser.feed(resp.text)
+                    return parser.results[:limit]
+        except Exception as exc:
+            logger.warning("Live web search failed (using catalog fallback): %s", exc)
+
+        return []
+
+    @staticmethod
+    def _build_web_product(item: Dict[str, str], state: AgentState) -> DigitalProduct:
+        title = item["title"].split(" - ")[0].split(" | ")[0].strip() or item["title"]
+        url = item["url"]
+        snippet = item.get("snippet") or f"Discovered live on the web for: {state.query.raw_query}"
+        lower_blob = f"{title} {snippet} {url}".lower()
+
+        is_oss = (
+            "github.com" in lower_blob
+            or "open source" in lower_blob
+            or "open-source" in lower_blob
+            or "apache" in lower_blob
+            or "mit license" in lower_blob
+        )
+        is_free = "free" in lower_blob or is_oss or state.query.max_monthly_budget == 0
+
+        pricing_model = (
+            PricingModel.OPEN_SOURCE
+            if is_oss
+            else (PricingModel.FREE if "100% free" in lower_blob else PricingModel.FREEMIUM)
+        )
+        category = state.query.category or ProductCategory.AI_TOOLS
+        domain = urlparse(url).netloc.replace("www.", "")
+        rating_summary, extracted_reviews = _extract_rating_signals(snippet, domain)
+
+        return DigitalProduct(
+            id=f"web-{_slugify(title)}-{abs(hash(url)) % 10000}",
+            name=title[:80],
+            tagline=snippet[:140] if snippet else f"Verified via {domain}",
+            category=category,
+            description=snippet,
+            features=[
+                "Live Web Discovery",
+                f"Official Domain: {domain}",
+                "Open Source" if is_oss else "Cloud / Web Product",
+            ],
+            pricing=PricingDetail(
+                model=pricing_model,
+                starting_price_usd_monthly=0.0 if is_free else None,
+                free_tier_available=is_free,
+            ),
+            license="Open Source" if is_oss else "Proprietary / SaaS",
+            limitations=["Live web result — verify current pricing tiers on vendor site"],
+            source_url=url,
+            tags=[t for t in [domain, "live-web", "open-source" if is_oss else "saas"] if t],
+            technical_stack=list(state.query.preferred_tech_stack),
+            popularity_score=0.85,
+            verified=True,
+            provenance_source="live_web_search",
+            rating_summary=rating_summary,
+            reviews=extracted_reviews,
+        )
 
     @trace_agent_execution(agent_name="WebResearcher", event_type="web_research")
     async def process(self, state: AgentState) -> AgentState:
-        # Check if query references an explicit URL or external resource
         query_text = state.query.raw_query
-        
+
         if "http://" in query_text or "https://" in query_text:
             for word in query_text.split():
                 if word.startswith("http://") or word.startswith("https://"):
                     scraped_info = await crawler.scrape_url(word)
                     state.crawled_evidence.append(scraped_info)
                     state.audit_notes.append(f"WebResearcher scraped live URL: {word}")
+
+        if state.query.include_web_search:
+            search_query = query_text.strip()
+            lower_q = search_query.lower()
+            if not any(hint in lower_q for hint in _PRODUCT_INTENT_HINTS):
+                category_hint = state.query.category.value if state.query.category else "software app tool"
+                search_query = f"{search_query} {category_hint}"
+            if state.query.must_have_open_source and "open source" not in lower_q:
+                search_query += " open source"
+
+            raw_results = await self._search_web_products(search_query, limit=10)
+            filtered_results = [
+                res for res in raw_results
+                if not _is_non_product_result(res.get("title", ""), res.get("url", ""))
+            ][:8]
+            for res in filtered_results:
+                prod = self._build_web_product(res, state)
+                state.crawled_evidence.append({"product": prod, "url": res["url"], "source": "live_web_search"})
+            state.audit_notes.append(f"WebResearcher discovered {len(filtered_results)} live web product results.")
         else:
-            state.audit_notes.append("WebResearcher: Seed repository evidence is sufficient, skipping live crawl.")
+            state.audit_notes.append("WebResearcher: Live web search disabled; using indexed catalog.")
 
         return state

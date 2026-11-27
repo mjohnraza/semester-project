@@ -1,14 +1,15 @@
-"""FastAPI application initialization with OpenTelemetry and Sentry."""
+"""FastAPI application initialization with OpenTelemetry, Sentry, OAuth 2.0, and React SPA."""
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from src.config import settings
 from src.telemetry.sentry_setup import init_sentry
+from src.api.auth_routes import auth_router
 from src.api.routes import router as api_router
 
 logger = logging.getLogger(__name__)
@@ -45,23 +46,47 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # Include REST API routes
+    # Include REST API and OAuth 2.0 routes
     app.include_router(api_router)
+    app.include_router(auth_router)
 
     # OpenTelemetry Instrumentation
     FastAPIInstrumentor.instrument_app(app)
 
-    # Serve static files and frontend
+    # Serve static assets
+    root_dir = Path(__file__).resolve().parent.parent.parent
     static_dir = Path(__file__).resolve().parent.parent / "web" / "static"
     static_dir.mkdir(parents=True, exist_ok=True)
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
-    @app.get("/", response_class=HTMLResponse)
-    async def index_page():
+    frontend_dist = root_dir / "frontend" / "dist"
+    assets_dir = frontend_dist / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+    def _serve_frontend_index():
+        spa_index = frontend_dist / "index.html"
+        if spa_index.exists():
+            return FileResponse(str(spa_index))
         template_file = Path(__file__).resolve().parent.parent / "web" / "templates" / "index.html"
         if template_file.exists():
-            return template_file.read_text(encoding="utf-8")
-        return "<h1>Agentic Digital Product Recommender API is Running.</h1><p>Visit /docs for API.</p>"
+            return HTMLResponse(template_file.read_text(encoding="utf-8"))
+        return HTMLResponse("<h1>Agentic Digital Product Recommender API is Running.</h1><p>Visit /docs for API.</p>")
+
+    @app.get("/")
+    async def index_page():
+        return _serve_frontend_index()
+
+    @app.get("/{full_path:path}")
+    async def spa_fallback(full_path: str):
+        if full_path == "api" or full_path.startswith("api/") or full_path in {"docs", "redoc", "openapi.json"}:
+            raise HTTPException(status_code=404, detail="Endpoint not found")
+        if frontend_dist.exists():
+            resolved_dist = frontend_dist.resolve()
+            candidate = (resolved_dist / full_path).resolve()
+            if candidate.is_relative_to(resolved_dist) and candidate.is_file():
+                return FileResponse(str(candidate))
+        return _serve_frontend_index()
 
     return app
 

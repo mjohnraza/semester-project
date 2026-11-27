@@ -39,5 +39,37 @@ class Settings(BaseSettings):
     lora_adapter_path: str = "models/adapters/lora_recommender"
     use_simulated_llm_fallback: bool = True
 
+    # OAuth 2.0 & Authentication / RBAC Settings
+    auth_secret_key: str = "dev-agentic-recommender-secret-change-in-production"
+    auth_issuer: str = "https://agentic-recommender.local"
+    auth_audience: str = "agentic-recommender-api"
+    access_token_ttl_seconds: int = 1800
+    refresh_token_ttl_seconds: int = 604800
+    auth_code_ttl_seconds: int = 300
+    auth_enforce_all: bool = False
+    users_data_file: str = "data/users.json"
+    saved_data_file: str = "data/saved_items.json"
+
+    # External OAuth 2.0 Providers (Optional)
+    google_oauth_client_id: Optional[str] = None
+    google_oauth_client_secret: Optional[str] = None
+    google_oauth_redirect_uri: str = "http://localhost:8000/oauth/callback"
+    github_oauth_client_id: Optional[str] = None
+    github_oauth_client_secret: Optional[str] = None
+    github_oauth_redirect_uri: str = "http://localhost:8000/oauth/callback"
+
+    # Gmail / SMTP Email Verification Settings
+    smtp_host: Optional[str] = None
+    smtp_port: int = 587
+    smtp_user: Optional[str] = None
+    smtp_password: Optional[str] = None
+    smtp_from_email: Optional[str] = None
+    email_verification_ttl_seconds: int = 900
+
+    # Auth0 Integration Settings (Optional)
+    auth0_domain: Optional[str] = None
+    auth0_client_id: Optional[str] = None
+    auth0_audience: Optional[str] = None
+
 
 settings = Settings()

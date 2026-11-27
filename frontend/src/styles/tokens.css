@@ -1,0 +1,27 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,400..600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  /* Core archival paper & antique gold palette (matched to index.html & design.md) */
+  --bg: #faf6ec;
+  --surface: #fffdf8;
+  --surface-alt: #f3ead2;
+  --rule: rgba(139, 101, 20, 0.24);
+  --ink: #211a0f;
+  --ink-soft: #786646;
+  --gold: #93630f;
+  --gold-bright: #b9860f;
+  --gold-wash: rgba(185, 134, 15, 0.09);
+
+  /* Semantic tokens harmonized with archival palette */
+  --status-success: #2e6041;
+  --status-success-wash: rgba(46, 96, 65, 0.09);
+  --status-warning: #93630f;
+  --status-warning-wash: rgba(185, 134, 15, 0.10);
+  --status-error: #9a3426;
+  --status-error-wash: rgba(154, 52, 38, 0.09);
+
+  /* Typography */
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}

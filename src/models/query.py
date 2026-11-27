@@ -12,4 +12,5 @@ class UserQuery(BaseModel):
     required_features: List[str] = Field(default_factory=list)
     preferred_tech_stack: List[str] = Field(default_factory=list)
     must_have_open_source: bool = False
+    include_web_search: bool = True
     top_k: int = Field(default=5, ge=1, le=20)
