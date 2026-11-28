@@ -243,6 +243,23 @@ def test_rbac_scope_authorization_enforcement():
     assert lora_res.status_code == 200
 
 
+def test_login_rate_limit_blocks_credential_stuffing():
+    # Per-account throttle: the 11th attempt within the window is rejected.
+    for _ in range(10):
+        client.post(
+            "/api/auth/login",
+            json={"email": "viewer@recommender.local", "password": "wrong-password"},
+        )
+
+    limited = client.post(
+        "/api/auth/login",
+        json={"email": "viewer@recommender.local", "password": "ViewerPass!2026"},
+    )
+    assert limited.status_code == 429
+    assert limited.json()["detail"]["error"] == "rate_limited"
+    assert int(limited.headers["Retry-After"]) >= 1
+
+
 def test_user_registration_role_update_and_spa_serving():
     # Register a new unique Gmail account -> requires 6-digit email verification
     unique_email = f"researcher_{secrets.token_hex(4)}@gmail.com"
@@ -294,7 +311,7 @@ def test_user_registration_role_update_and_spa_serving():
     )
     assert ok_login.status_code == 200
 
-    # Duplicate email returns 409
+    # Duplicate registration returns a neutral acknowledgement (no account enumeration)
     dup_res = client.post(
         "/api/auth/register",
         json={
@@ -303,7 +320,13 @@ def test_user_registration_role_update_and_spa_serving():
             "password": "StrongPassword!2026",
         },
     )
-    assert dup_res.status_code == 409
+    assert dup_res.status_code == 200
+    dup_data = dup_res.json()
+    assert dup_data["user"] is None
+    assert dup_data["dev_verification_code"] is None
+    assert "verification code has been sent" in dup_data["message"]
+
+    # Resending to an unknown address is equally neutral
 
     # Admin can promote/demote role
     admin_tokens = client.post(

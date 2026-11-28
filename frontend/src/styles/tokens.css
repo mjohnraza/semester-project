@@ -1,27 +1,48 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,400..600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 :root {
-  /* Core archival paper & antique gold palette (matched to index.html & design.md) */
-  --bg: #faf6ec;
-  --surface: #fffdf8;
-  --surface-alt: #f3ead2;
-  --rule: rgba(139, 101, 20, 0.24);
-  --ink: #211a0f;
-  --ink-soft: #786646;
-  --gold: #93630f;
-  --gold-bright: #b9860f;
-  --gold-wash: rgba(185, 134, 15, 0.09);
+  color-scheme: light;
 
-  /* Semantic tokens harmonized with archival palette */
-  --status-success: #2e6041;
-  --status-success-wash: rgba(46, 96, 65, 0.09);
-  --status-warning: #93630f;
-  --status-warning-wash: rgba(185, 134, 15, 0.10);
-  --status-error: #9a3426;
-  --status-error-wash: rgba(154, 52, 38, 0.09);
+  /* Core archival paper & antique gold palette */
+  --bg: #f7f1e4;
+  --bg-alt: #f1e9d7;
+  --surface: #fffdf7;
+  --surface-alt: #f5eddc;
+  --surface-raised: #ffffff;
+  --rule: rgba(122, 90, 26, 0.20);
+  --rule-strong: rgba(122, 90, 26, 0.36);
+  --ink: #1e1710;
+  --ink-soft: #6c5c43;
+  --ink-faint: #9b8a6e;
+  --gold: #8d5d0c;
+  --gold-bright: #b8820d;
+  --gold-deep: #6b4507;
+  --gold-wash: rgba(184, 130, 13, 0.09);
+  --gold-glow: rgba(184, 130, 13, 0.20);
+
+  /* Semantic tokens harmonized with the archival palette */
+  --status-success: #2b5c3e;
+  --status-success-wash: rgba(43, 92, 62, 0.08);
+  --status-warning: #8d5d0c;
+  --status-warning-wash: rgba(184, 130, 13, 0.10);
+  --status-error: #94301f;
+  --status-error-wash: rgba(148, 48, 31, 0.08);
+
+  /* Elevation: warm, low-contrast shadows for paper depth */
+  --shadow-xs: 0 1px 1px rgba(58, 40, 12, 0.05);
+  --shadow-sm: 0 1px 2px rgba(58, 40, 12, 0.05), 0 3px 8px -4px rgba(58, 40, 12, 0.16);
+  --shadow-md: 0 2px 4px rgba(58, 40, 12, 0.05), 0 14px 30px -18px rgba(58, 40, 12, 0.30);
+  --shadow-lg: 0 6px 14px rgba(58, 40, 12, 0.06), 0 26px 56px -28px rgba(58, 40, 12, 0.34);
+
+  --radius-sm: 2px;
+  --radius: 4px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
 
   /* Typography */
-  --font-display: 'Fraunces', Georgia, serif;
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 }

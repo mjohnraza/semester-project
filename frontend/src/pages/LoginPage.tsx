@@ -142,13 +142,14 @@ export const LoginPage: React.FC = () => {
         throw new Error(data.detail || 'Could not create account');
       }
       const reg = data as RegisterResponse;
+      const targetEmail = reg.user?.email || email;
       setDevPreviewCode(reg.dev_verification_code || null);
       setNotice({
         kind: 'success',
         text:
           reg.delivery === 'smtp'
-            ? `We sent a 6-digit verification code to ${reg.user.email}. Check your inbox to complete signup.`
-            : `Account created for ${reg.user.email}. Enter the 6-digit verification code below to continue.`,
+            ? `${reg.message || `We sent a 6-digit verification code to ${targetEmail}.`} Check your inbox to complete signup.`
+            : `Account created for ${targetEmail}. Enter the 6-digit verification code below to continue.`,
       });
       setTab('verify');
     } catch (err) {

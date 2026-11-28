@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
-from src.config import settings
+from src.config import assert_secure_configuration, settings
 from src.telemetry.sentry_setup import init_sentry
 from src.api.auth_routes import auth_router
 from src.api.routes import router as api_router
@@ -30,6 +30,7 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     """Factory creating configured FastAPI application."""
+    assert_secure_configuration()
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
@@ -37,10 +38,11 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Enable CORS
+    # Enable CORS (explicit origins: browsers reject wildcard with credentials)
+    cors_origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=cors_origins,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

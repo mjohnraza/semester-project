@@ -51,6 +51,8 @@ htmlcov/
 telemetry_audit.log
 *.sqlite
 *.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
 
 # IDEs
 .vscode/

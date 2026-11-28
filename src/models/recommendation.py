@@ -27,5 +27,5 @@ class RecommendationResponse(BaseModel):
     items: List[RecommendationItem]
     retrieval_count: int
     execution_time_ms: float
-    model_adapter_used: str = "LoRA-RAG-v1"
+    model_adapter_used: str = "heuristic-only"
     audit_trace_id: str

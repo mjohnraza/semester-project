@@ -9,6 +9,7 @@ from fastapi.responses import RedirectResponse
 
 from src.auth.dependencies import get_current_user, require_scopes
 from src.auth.oauth_server import OAuthError, REGISTERED_CLIENTS, oauth_store
+from src.auth.rate_limit import SlidingWindowRateLimiter, client_key
 from src.config import settings
 from src.models.auth import (
     ROLE_SCOPES,
@@ -28,6 +29,21 @@ from src.models.auth import (
 
 logger = logging.getLogger(__name__)
 auth_router = APIRouter(prefix="/api/auth", tags=["OAuth 2.0 & RBAC"])
+
+# Authentication throttles (IP-wide plus per-account for credential endpoints).
+_login_limiter = SlidingWindowRateLimiter(limit=10, window_seconds=60)
+_login_ip_limiter = SlidingWindowRateLimiter(limit=30, window_seconds=60)
+_register_limiter = SlidingWindowRateLimiter(limit=5, window_seconds=300)
+_token_limiter = SlidingWindowRateLimiter(limit=30, window_seconds=60)
+_verify_limiter = SlidingWindowRateLimiter(limit=10, window_seconds=300)
+_resend_limiter = SlidingWindowRateLimiter(limit=3, window_seconds=900)
+
+_GENERIC_REGISTER_MESSAGE = (
+    "If this email address can be registered, a verification code has been sent."
+)
+_GENERIC_RESEND_MESSAGE = (
+    "If an unverified account exists for this address, a new verification code has been sent."
+)
 
 
 @auth_router.get("/.well-known/openid-configuration")
@@ -170,8 +186,10 @@ async def oauth_authorize_endpoint(
 
 
 @auth_router.post("/oauth/authorize/decision")
-async def oauth_authorize_decision(payload: OAuthAuthorizeDecisionRequest):
+async def oauth_authorize_decision(payload: OAuthAuthorizeDecisionRequest, request: Request):
     """Authenticate user credentials and issue an authorization code upon consent approval."""
+    _login_ip_limiter.check(client_key(request))
+    _login_limiter.check(f"{client_key(request)}:{payload.email.strip().lower()}")
     if not payload.approved:
         redirect_url = f"{payload.redirect_uri}?{urlencode({'error': 'access_denied', 'state': payload.state})}"
         return {"approved": False, "redirect_url": redirect_url}
@@ -273,6 +291,7 @@ async def _exchange_external_oauth_code(provider: str, code: str) -> OAuthTokenR
 @auth_router.post("/oauth/token", response_model=OAuthTokenResponse)
 async def oauth_token_endpoint(request: Request):
     """RFC 6749 OAuth 2.0 Token Endpoint supporting JSON and form-urlencoded bodies."""
+    _token_limiter.check(client_key(request))
     content_type = request.headers.get("content-type", "")
     if "application/x-www-form-urlencoded" in content_type or "multipart/form-data" in content_type:
         form = await request.form()
@@ -331,8 +350,10 @@ async def oauth_revoke_endpoint(
 
 
 @auth_router.post("/login", response_model=OAuthTokenResponse)
-async def login_with_email(payload: LoginRequest):
+async def login_with_email(payload: LoginRequest, request: Request):
     """Sign in directly with verified Gmail / email and password, returning OAuth 2.0 JWT tokens."""
+    _login_ip_limiter.check(client_key(request))
+    _login_limiter.check(f"{client_key(request)}:{payload.email.strip().lower()}")
     try:
         return oauth_store.exchange_password_grant(
             email=payload.email,
@@ -346,17 +367,26 @@ async def login_with_email(payload: LoginRequest):
 
 
 @auth_router.post("/register", response_model=RegisterResponse)
-async def register_account(payload: RegisterRequest):
+async def register_account(payload: RegisterRequest, request: Request):
     """Register a new account and dispatch a 6-digit Gmail/email verification code."""
+    _register_limiter.check(client_key(request))
     try:
         return oauth_store.register_user(email=payload.email, name=payload.name, password=payload.password)
     except OAuthError as exc:
+        if exc.error == "conflict":
+            # Neutral response: do not confirm whether an account already exists.
+            return RegisterResponse(
+                verification_required=True,
+                delivery="smtp",
+                message=_GENERIC_REGISTER_MESSAGE,
+            )
         raise HTTPException(status_code=exc.status_code, detail=exc.description) from exc
 
 
 @auth_router.post("/verify-email", response_model=OAuthTokenResponse)
-async def verify_email_address(payload: VerifyEmailRequest):
+async def verify_email_address(payload: VerifyEmailRequest, request: Request):
     """Confirm the 6-digit Gmail/email verification code and sign the user in."""
+    _verify_limiter.check(f"{client_key(request)}:{payload.email.strip().lower()}")
     try:
         return oauth_store.verify_email_code(email=payload.email, code=payload.code)
     except OAuthError as exc:
@@ -364,12 +394,26 @@ async def verify_email_address(payload: VerifyEmailRequest):
 
 
 @auth_router.post("/resend-verification")
-async def resend_verification(payload: ResendVerificationRequest):
+async def resend_verification(payload: ResendVerificationRequest, request: Request):
     """Re-send a fresh 6-digit verification code to an unverified email address."""
+    _resend_limiter.check(f"{client_key(request)}:{payload.email.strip().lower()}")
     try:
-        return oauth_store.resend_verification_code(email=payload.email)
-    except OAuthError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.description) from exc
+        result = oauth_store.resend_verification_code(email=payload.email)
+    except OAuthError:
+        return {
+            "already_verified": False,
+            "delivery": "smtp",
+            "message": _GENERIC_RESEND_MESSAGE,
+            "dev_verification_code": None,
+        }
+    if result.get("already_verified"):
+        return {
+            "already_verified": False,
+            "delivery": "smtp",
+            "message": _GENERIC_RESEND_MESSAGE,
+            "dev_verification_code": None,
+        }
+    return result
 
 
 @auth_router.get("/me")

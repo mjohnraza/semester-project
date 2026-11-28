@@ -44,10 +44,24 @@ def test_evaluate_endpoint():
 
 
 def test_audit_endpoint():
-    resp = client.get("/api/audit")
+    # The audit trail is private: anonymous and under-scoped callers are rejected.
+    assert client.get("/api/audit").status_code == 401
+
+    tokens = client.post(
+        "/api/auth/oauth/token",
+        json={
+            "grant_type": "password",
+            "username": "analyst@recommender.local",
+            "password": "AnalystPass!2026",
+        },
+    ).json()
+    resp = client.get("/api/audit", headers={"Authorization": f"Bearer {tokens['access_token']}"})
     assert resp.status_code == 200
     data = resp.json()
     assert "events" in data
+    # Non-admin callers only see events carrying their own user_id.
+    for event in data["events"]:
+        assert event["payload"].get("user_id") == tokens["user"]["id"]
 
 
 @pytest.mark.asyncio

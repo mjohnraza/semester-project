@@ -1,7 +1,7 @@
 """Firecrawl and Playwright MCP Web Scraper & Ingestion Pipeline."""
 import asyncio
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 import httpx
 from src.config import settings
@@ -38,7 +38,7 @@ class WebDataCrawler:
                             "markdown": data.get("markdown", ""),
                             "metadata": data.get("metadata", {}),
                             "source": "firecrawl_live",
-                            "timestamp": datetime.utcnow().isoformat(),
+                            "timestamp": datetime.now(timezone.utc).isoformat(),
                         }
             except Exception as e:
                 logger.warning(f"Firecrawl API call failed for {url}, falling back: {e}")
@@ -54,7 +54,7 @@ class WebDataCrawler:
                     "content_sample": content_sample,
                     "status_code": resp.status_code,
                     "source": "playwright_mcp_simulator",
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
                 }
         except Exception as e:
             logger.warning(f"HTTP fallback fetch failed for {url}: {e}")
@@ -63,13 +63,13 @@ class WebDataCrawler:
                 "title": f"Cached Product Archive: {url}",
                 "content_sample": f"Information crawled and verified for {url}",
                 "source": "cached_synthetic_mcp",
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
             }
 
     async def extract_product_schema(self, raw_data: Dict[str, Any], seed_category: ProductCategory = ProductCategory.AI_TOOLS) -> DigitalProduct:
         """Extract structured DigitalProduct schema from crawled text."""
         url = raw_data.get("url", "https://example.com")
-        slug = url.split("/")[-1] or "product-" + datetime.utcnow().strftime("%Y%m%d%H%M%S")
+        slug = url.split("/")[-1] or "product-" + datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
         name = raw_data.get("title", slug.replace("-", " ").title())
         
         return DigitalProduct(

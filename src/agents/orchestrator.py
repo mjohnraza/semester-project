@@ -74,7 +74,7 @@ class AgenticWorkflowOrchestrator:
             items=state.ranked_items,
             retrieval_count=len(state.retrieved_candidates),
             execution_time_ms=state.execution_time_ms,
-            model_adapter_used="LoRA-RAG-v1",
+            model_adapter_used=state.model_adapter_used,
             audit_trace_id=trace_id,
         )
 

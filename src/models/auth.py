@@ -111,9 +111,13 @@ class ResendVerificationRequest(BaseModel):
 
 
 class RegisterResponse(BaseModel):
-    """Response after signup containing verification delivery status."""
+    """Response after signup containing verification delivery status.
 
-    user: UserPublic
+    ``user`` is omitted for the neutral response returned when an address may
+    already be registered, so the API does not disclose account existence.
+    """
+
+    user: Optional[UserPublic] = None
     verification_required: bool = True
     delivery: str  # "smtp" or "dev_preview"
     message: str

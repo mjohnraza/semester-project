@@ -13,7 +13,7 @@ export interface UserPublic {
 }
 
 export interface RegisterResponse {
-  user: UserPublic;
+  user?: UserPublic | null;
   verification_required: boolean;
   delivery: 'smtp' | 'dev_preview';
   message: string;

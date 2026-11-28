@@ -17,4 +17,5 @@ class AgentState(BaseModel):
     ranked_items: List[RecommendationItem] = Field(default_factory=list)
     verification_passed: bool = True
     audit_notes: List[str] = Field(default_factory=list)
+    model_adapter_used: str = "heuristic-only"
     execution_time_ms: float = 0.0

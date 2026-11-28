@@ -1,36 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { KeyRound, RefreshCw, Shield, Users } from 'lucide-react';
+import { RefreshCw, Users } from 'lucide-react';
 import { apiFetch, ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { DiamondRule } from '../components/DiamondRule';
-import type { OAuthSessionInfo, UserPublic, UserRole } from '../types/api';
+import type { UserPublic, UserRole } from '../types/api';
 
 export const AccessPage: React.FC = () => {
-  const { user, scopes, decodedClaims, hasScope, refreshSession, logout } = useAuth();
+  const { hasScope, refreshSession, logout } = useAuth();
   const isAdmin = hasScope('admin:users');
 
-  const [sessions, setSessions] = useState<OAuthSessionInfo[]>([]);
   const [users, setUsers] = useState<UserPublic[]>([]);
-  const [discovery, setDiscovery] = useState<Record<string, unknown> | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadConsole = async () => {
     setErrorMsg(null);
     try {
-      const [sessData, discData] = await Promise.all([
-        apiFetch<{ sessions: OAuthSessionInfo[] }>('/api/auth/sessions'),
-        apiFetch<Record<string, unknown>>('/api/auth/.well-known/openid-configuration'),
-      ]);
-      setSessions(sessData.sessions || []);
-      setDiscovery(discData);
-
       if (isAdmin) {
         const userList = await apiFetch<UserPublic[]>('/api/auth/users');
         setUsers(userList);
       }
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'Failed to load access telemetry');
+      setErrorMsg(err instanceof ApiError ? err.message : 'Failed to load role permissions');
     }
   };
 
@@ -58,14 +49,14 @@ export const AccessPage: React.FC = () => {
     <div className="stack-lg">
       <header className="row-between" style={{ alignItems: 'flex-end' }}>
         <div>
-          <h1>OAuth 2.0 Tokens &amp; RBAC Authorization</h1>
+          <h1>Role Permissions</h1>
           <p className="intro" style={{ marginBottom: 0 }}>
-            Inspect your active JWT claims, granted OAuth scopes, active sessions, OIDC discovery metadata, and user role permissions.
+            Review and manage the roles assigned to accounts in this workspace.
           </p>
         </div>
         <div className="row-wrap">
           <button type="button" onClick={() => void refreshSession().then(() => loadConsole())}>
-            <RefreshCw size={14} /> Rotate Refresh Token
+            <RefreshCw size={14} /> Refresh Session
           </button>
           <button type="button" className="btn-primary" onClick={() => void logout()}>
             Revoke &amp; Sign Out
@@ -77,60 +68,7 @@ export const AccessPage: React.FC = () => {
       {statusMsg && <div className="status-callout success">{statusMsg}</div>}
       {errorMsg && <div className="status-callout error">{errorMsg}</div>}
 
-      <div className="grid-2">
-        <section className="tool-panel stack-md">
-          <div className="row-between">
-            <div>
-              <div className="italic-label">Authenticated Principal</div>
-              <h2 style={{ marginBottom: 0 }}>{user?.name}</h2>
-            </div>
-            <span className="tag tag-gold">
-              <Shield size={12} /> {user?.role.toUpperCase()}
-            </span>
-          </div>
-
-          <div className="small">
-            <strong>Email:</strong> {user?.email} · <strong>Provider:</strong>{' '}
-            <span className="mono">{user?.provider}</span>
-          </div>
-
-          <div className="gold-callout stack-sm">
-            <div className="italic-label">Granted OAuth 2.0 Scopes ({scopes.length})</div>
-            <div className="row-wrap">
-              {scopes.map((s) => (
-                <span key={s} className="tag mono">
-                  {s}
-                </span>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="tool-panel stack-sm">
-          <div className="row-between">
-            <div>
-              <div className="italic-label">RFC 7519 Access Token</div>
-              <h2 style={{ marginBottom: 0 }}>Decoded JWT Claims</h2>
-            </div>
-            <KeyRound size={18} color="var(--gold)" />
-          </div>
-          <pre
-            className="mono"
-            style={{
-              background: 'var(--bg)',
-              border: '1px solid var(--rule)',
-              padding: 12,
-              margin: 0,
-              fontSize: '0.76rem',
-              overflowX: 'auto',
-            }}
-          >
-            {JSON.stringify(decodedClaims, null, 2)}
-          </pre>
-        </section>
-      </div>
-
-      {isAdmin && (
+      {isAdmin ? (
         <section className="stack-md">
           <div className="row-wrap">
             <Users size={18} color="var(--gold)" />
@@ -176,61 +114,12 @@ export const AccessPage: React.FC = () => {
             </table>
           </div>
         </section>
-      )}
-
-      <section className="stack-md">
-        <h2 style={{ margin: 0 }}>OAuth 2.0 Session Ledger</h2>
-        <div className="table-wrap">
-          <table className="editorial-table tabular">
-            <thead>
-              <tr>
-                <th>Session ID</th>
-                <th>User</th>
-                <th>Role</th>
-                <th>Client</th>
-                <th>Expires</th>
-                <th>State</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sessions.map((s) => (
-                <tr key={s.session_id}>
-                  <td className="mono">{s.session_id}</td>
-                  <td className="mono">{s.user_email}</td>
-                  <td>
-                    <span className="tag tag-gold">{s.role}</span>
-                  </td>
-                  <td className="mono">{s.client_id}</td>
-                  <td className="mono">{new Date(s.expires_at).toLocaleTimeString()}</td>
-                  <td>
-                    <span className={`tag ${s.active ? 'tag-success' : 'tag-error'}`}>
-                      {s.revoked ? 'Revoked' : s.active ? 'Active' : 'Expired'}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      ) : (
+        <div className="tool-panel">
+          <p className="small" style={{ margin: 0 }}>
+            Role permissions for this workspace are managed by an administrator.
+          </p>
         </div>
-      </section>
-
-      {discovery && (
-        <section className="tool-panel stack-sm">
-          <div className="italic-label">OpenID / OAuth 2.0 Discovery (/.well-known/openid-configuration)</div>
-          <pre
-            className="mono"
-            style={{
-              background: 'var(--bg)',
-              border: '1px solid var(--rule)',
-              padding: 12,
-              margin: 0,
-              fontSize: '0.75rem',
-              overflowX: 'auto',
-            }}
-          >
-            {JSON.stringify(discovery, null, 2)}
-          </pre>
-        </section>
       )}
     </div>
   );

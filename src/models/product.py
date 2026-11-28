@@ -1,5 +1,5 @@
 """Product schemas and data structures."""
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
@@ -74,7 +74,7 @@ class DigitalProduct(BaseModel):
     technical_stack: List[str] = Field(default_factory=list)
     popularity_score: float = Field(default=0.8, ge=0.0, le=1.0)
     verified: bool = True
-    collected_at: datetime = Field(default_factory=datetime.utcnow)
+    collected_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     provenance_source: str = "seed_verified"
     rating_summary: Optional[RatingSummary] = None
     reviews: List[ProductReview] = Field(default_factory=list)

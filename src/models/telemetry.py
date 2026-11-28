@@ -1,5 +1,5 @@
 """Audit and telemetry models."""
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 from pydantic import BaseModel, Field
 
@@ -10,7 +10,7 @@ class AuditEvent(BaseModel):
     span_id: str
     event_type: str  # e.g., "query_received", "retrieval_completed", "ranking_done", "evidence_verified"
     agent_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     payload: Dict[str, Any] = Field(default_factory=dict)
     latency_ms: Optional[float] = None
     status: str = "SUCCESS"  # SUCCESS, WARNING, ERROR

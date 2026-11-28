@@ -3,7 +3,7 @@ import json
 import logging
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 from opentelemetry import trace
@@ -57,7 +57,7 @@ class AuditTelemetryLogger:
             span_id=calculated_span_id,
             event_type=event_type,
             agent_name=agent_name,
-            timestamp=datetime.utcnow(),
+            timestamp=datetime.now(timezone.utc),
             payload=payload,
             latency_ms=latency_ms,
             status=status,

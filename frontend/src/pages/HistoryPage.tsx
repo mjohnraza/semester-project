@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ExternalLink, History, RotateCcw, Trash2 } from 'lucide-react';
 import { apiFetch } from '../api/client';
+import { useAuth } from '../auth/AuthContext';
 import { DiamondRule } from '../components/DiamondRule';
 import type { HistoryEntryRecord } from '../types/api';
 
 export const HistoryPage: React.FC = () => {
   const navigate = useNavigate();
+  const { hasScope } = useAuth();
   const [entries, setEntries] = useState<HistoryEntryRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +48,7 @@ export const HistoryPage: React.FC = () => {
             Your recent product searches and discovered results.
           </p>
         </div>
-        {entries.length > 0 && (
+        {entries.length > 0 && hasScope('write:saved') && (
           <button type="button" className="btn-sm" onClick={() => void handleClear()}>
             <Trash2 size={13} /> Clear History
           </button>

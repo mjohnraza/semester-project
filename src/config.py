@@ -1,4 +1,5 @@
 """Core application configuration."""
+import logging
 from typing import Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -39,6 +40,14 @@ class Settings(BaseSettings):
     lora_adapter_path: str = "models/adapters/lora_recommender"
     use_simulated_llm_fallback: bool = True
 
+    # vLLM OpenAI-compatible serving of the trained LoRA adapter.
+    # vLLM runs on its own port: PORT (8000) is the FastAPI app, so do not
+    # point VLLM_BASE_URL at it, or ranking requests hit the SPA instead.
+    vllm_base_url: str = "http://127.0.0.1:8001/v1"
+    vllm_model: str = "semester-lora"
+    vllm_api_key: Optional[str] = None
+    vllm_timeout_seconds: float = 45.0
+
     # OAuth 2.0 & Authentication / RBAC Settings
     auth_secret_key: str = "dev-agentic-recommender-secret-change-in-production"
     auth_issuer: str = "https://agentic-recommender.local"
@@ -47,8 +56,17 @@ class Settings(BaseSettings):
     refresh_token_ttl_seconds: int = 604800
     auth_code_ttl_seconds: int = 300
     auth_enforce_all: bool = False
+    oauth_state_file: str = "data/oauth_state.sqlite3"
     users_data_file: str = "data/users.json"
     saved_data_file: str = "data/saved_items.json"
+    vault_data_file: str = "data/vault_items.json"
+    history_data_file: str = "data/history_items.json"
+
+    # CORS: comma-separated exact origins (wildcard is invalid with credentials)
+    cors_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:8000,http://127.0.0.1:8000"
+    )
 
     # External OAuth 2.0 Providers (Optional)
     google_oauth_client_id: Optional[str] = None
@@ -73,3 +91,21 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+DEV_AUTH_SECRET = "dev-agentic-recommender-secret-change-in-production"
+_LOGGER = logging.getLogger(__name__)
+
+
+def assert_secure_configuration() -> None:
+    """Refuse to start with development defaults outside the development environment."""
+    environment = (settings.app_env or "development").strip().lower()
+    if environment in {"development", "dev", "test", "testing", "local"}:
+        return
+    if settings.auth_secret_key == DEV_AUTH_SECRET or len(settings.auth_secret_key) < 32:
+        raise RuntimeError(
+            "AUTH_SECRET_KEY must be set to a unique value of at least 32 characters "
+            f"when APP_ENV='{settings.app_env}'. Refusing to start with the development default."
+        )
+    if settings.cors_origins.strip() == "*":
+        raise RuntimeError("CORS_ORIGINS must not be '*' outside development.")

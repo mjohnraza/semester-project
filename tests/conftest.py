@@ -1,0 +1,46 @@
+"""Pytest bootstrap: isolate persistent stores and audit logs from real app data.
+
+Environment variables are set before any ``src`` module is imported, so the
+module-level singletons (identity store, saved/vault/history stores, audit
+logger) point at a throwaway directory instead of ``data/``.
+"""
+import os
+import shutil
+import tempfile
+
+_TEST_DATA_DIR = tempfile.mkdtemp(prefix="recommender-tests-")
+
+os.environ["USERS_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "users.json")
+os.environ["SAVED_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "saved_items.json")
+os.environ["VAULT_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "vault_items.json")
+os.environ["HISTORY_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "history_items.json")
+os.environ["OAUTH_STATE_FILE"] = os.path.join(_TEST_DATA_DIR, "oauth_state.sqlite3")
+os.environ["OTEL_AUDIT_LOG_FILE"] = os.path.join(_TEST_DATA_DIR, "audit_telemetry.log")
+# Keep the ranking agent offline: no vLLM server is available during tests.
+os.environ["VLLM_BASE_URL"] = ""
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """Remove the temporary data directory once the suite finishes."""
+    shutil.rmtree(_TEST_DATA_DIR, ignore_errors=True)
+
+
+import pytest  # noqa: E402  (import after the environment is configured)
+
+
+@pytest.fixture(autouse=True)
+def _reset_auth_rate_limiters():
+    """Give every test a clean authentication throttle budget."""
+    from src.api import auth_routes
+
+    limiters = (
+        auth_routes._login_limiter,
+        auth_routes._login_ip_limiter,
+        auth_routes._register_limiter,
+        auth_routes._token_limiter,
+        auth_routes._verify_limiter,
+        auth_routes._resend_limiter,
+    )
+    for limiter in limiters:
+        limiter.reset()
+    yield

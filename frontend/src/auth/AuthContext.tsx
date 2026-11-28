@@ -36,11 +36,6 @@ interface StoredSession {
   user: UserPublic;
 }
 
-export interface DecodedJwtClaims {
-  header: Record<string, unknown>;
-  payload: Record<string, unknown>;
-}
-
 interface AuthContextValue {
   user: UserPublic | null;
   accessToken: string | null;
@@ -52,7 +47,6 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   auth0Enabled: boolean;
-  decodedClaims: DecodedJwtClaims | null;
   hasScope: (scope: string) => boolean;
   hasRole: (...roles: UserRole[]) => boolean;
   startOAuthFlow: (options?: {
@@ -70,23 +64,6 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-
-function decodeJwtUnverified(token: string): DecodedJwtClaims | null {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-    const decodePart = (segment: string) => {
-      const padded = segment.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (segment.length % 4)) % 4);
-      return JSON.parse(atob(padded)) as Record<string, unknown>;
-    };
-    return {
-      header: decodePart(parts[0]),
-      payload: decodePart(parts[1]),
-    };
-  } catch {
-    return null;
-  }
-}
 
 function loadStoredSession(): StoredSession | null {
   try {
@@ -477,10 +454,6 @@ const AuthProviderInner: React.FC<{
     [auth0Bridge],
   );
 
-  const decodedClaims = useMemo(() => {
-    return session?.accessToken ? decodeJwtUnverified(session.accessToken) : null;
-  }, [session?.accessToken]);
-
   const handleLogout = useCallback(async () => {
     await logout();
     if (auth0Bridge?.enabled && auth0Bridge.isAuthenticated) {
@@ -499,7 +472,6 @@ const AuthProviderInner: React.FC<{
     isAuthenticated: Boolean(session?.accessToken && session?.user),
     isLoading: Boolean(auth0Bridge?.enabled && (auth0Bridge.isLoading || (auth0Bridge.isAuthenticated && !session?.user && !authSyncDone))),
     auth0Enabled: Boolean(auth0Bridge?.enabled),
-    decodedClaims,
     hasScope,
     hasRole,
     startOAuthFlow,

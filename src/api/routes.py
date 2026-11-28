@@ -68,7 +68,15 @@ async def list_products(
     if category:
         products = [p for p in products if p.category == category]
     if max_price is not None:
-        products = [p for p in products if (p.pricing.starting_price_usd_monthly or 0.0) <= max_price or p.pricing.free_tier_available]
+        products = [
+            p
+            for p in products
+            if p.pricing.free_tier_available
+            or (
+                p.pricing.starting_price_usd_monthly is not None
+                and p.pricing.starting_price_usd_monthly <= max_price
+            )
+        ]
     return products
 
 
@@ -164,7 +172,7 @@ async def list_viewing_history(
 
 
 @router.delete("/history")
-async def clear_viewing_history(user: AuthenticatedUser = Depends(require_scopes("read:products"))):
+async def clear_viewing_history(user: AuthenticatedUser = Depends(require_scopes("write:saved"))):
     """Clear viewing history for the authenticated user."""
     removed = history_store.clear_for_user(user.user_id)
     return {"status": "cleared", "removed_count": removed}
@@ -208,13 +216,15 @@ async def run_benchmark_evaluation(
 async def get_audit_trail(
     limit: int = 50,
     trace_id: Optional[str] = None,
-    _: Optional[AuthenticatedUser] = Depends(require_scopes("read:audit", optional_when_anonymous=True)),
+    user: AuthenticatedUser = Depends(require_scopes("read:audit")),
 ):
-    """Retrieve OpenTelemetry audit log events."""
+    """Retrieve OpenTelemetry audit log events (self-scoped unless admin:users)."""
     if trace_id:
         events = audit_logger.get_events_for_trace(trace_id)
     else:
         events = audit_logger.get_recent_events(limit=limit)
+    if "admin:users" not in user.scopes:
+        events = [e for e in events if e.payload.get("user_id") == user.user_id]
     return {"count": len(events), "events": events}
 
 

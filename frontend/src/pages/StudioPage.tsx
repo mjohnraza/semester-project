@@ -247,7 +247,7 @@ export const StudioPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="row-wrap" style={{ borderTop: '1px solid var(--rule)', paddingTop: 12 }}>
+          <div className="example-row">
             <span className="small">Try:</span>
             {EXAMPLES.map((ex) => (
               <button
@@ -272,17 +272,31 @@ export const StudioPage: React.FC = () => {
       {errorMsg && <div className="status-callout error">{errorMsg}</div>}
 
       {pipelineStatus === 'running' && (
-        <div className="tool-panel small">
-          Searching the live web and ranking digital products...
+        <div className="loading-panel">
+          <span className="spinner" aria-hidden="true" />
+          <span className="small">Searching the live web and ranking digital products…</span>
         </div>
       )}
 
       {result && pipelineStatus !== 'running' && (
         <section className="stack-md">
           <div className="row-between">
-            <div className="small">
-              Found <strong>{result.items.length}</strong> recommendations in{' '}
-              <span className="tabular">{result.execution_time_ms} ms</span>
+            <div className="stats-strip">
+              <div className="stat-chip">
+                <span className="stat-value tabular">{result.items.length}</span>
+                <span className="stat-label">Matches</span>
+              </div>
+              <div className="stat-chip">
+                <span className="stat-value tabular">
+                  {result.execution_time_ms}
+                  <small> ms</small>
+                </span>
+                <span className="stat-label">Latency</span>
+              </div>
+              <div className="stat-chip">
+                <span className="stat-value stat-value-sm">{result.model_adapter_used}</span>
+                <span className="stat-label">Ranker</span>
+              </div>
             </div>
             <button
               type="button"

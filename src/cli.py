@@ -6,6 +6,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
 from src.agents.orchestrator import orchestrator
+from src.config import settings
 from src.models.query import UserQuery
 from src.lora.evaluation import evaluator
 from src.lora.trainer import LoRATrainer
@@ -140,8 +141,8 @@ def main():
 
     # Serve
     serve_p = subparsers.add_parser("serve", help="Start FastAPI web server")
-    serve_p.add_argument("--host", type=str, default="0.0.0.0")
-    serve_p.add_argument("--port", type=int, default=8000)
+    serve_p.add_argument("--host", type=str, default=settings.host)
+    serve_p.add_argument("--port", type=int, default=settings.port)
     serve_p.add_argument("--reload", action="store_true")
 
     # Evaluate

@@ -102,6 +102,36 @@ uvicorn src.api.app:app --reload --host 0.0.0.0 --port 8000
 ```
 Open your browser at `http://localhost:8000` to explore the recommendation dashboard.
 
+**Google sign-in (Auth0) requires the exact page origin.** Auth0 matches `redirect_uri` byte-for-byte against the application's *Allowed Callback URLs*, and `localhost` and `127.0.0.1` are different origins. The SPA sends `window.location.origin` by default, so `http://127.0.0.1:8000` fails with *“Callback URL mismatch”* unless it is registered.
+
+In Auth0 → Applications → your SPA → Settings, register every origin you open:
+
+| Setting | Example values |
+| --- | --- |
+| Allowed Callback URLs | `http://localhost:8000, http://127.0.0.1:8000, http://localhost:5173, http://127.0.0.1:5173` |
+| Allowed Logout URLs | same list |
+| Allowed Web Origins | same list |
+
+Alternatively set `VITE_AUTH0_REDIRECT_URI` in `frontend/.env` to one registered URL (for example `http://localhost:8000`) and rebuild the SPA with `npm run build`.
+
+### 3a. Serve the fine-tuned LoRA adapter with vLLM (optional)
+vLLM hosts the adapter behind an OpenAI-compatible API on its own port, `8001`. The FastAPI app keeps `PORT` (`8000`); never point `VLLM_BASE_URL` at the app port or ranking requests hit the SPA instead of the model.
+```bash
+vllm serve unsloth/Qwen2.5-3B-Instruct --host 127.0.0.1 --port 8001 \
+  --enable-lora --max-loras 1 --max-lora-rank 16 \
+  --lora-modules semester-lora=/path/to/lora_recommender
+```
+Then set `VLLM_BASE_URL="http://127.0.0.1:8001/v1"` (default), `VLLM_MODEL="semester-lora"`, and `VLLM_API_KEY` if the server was started with `--api-key`. If vLLM listens somewhere else (another port or a tunnel URL), change only `VLLM_BASE_URL`; nothing else hard-codes 8001.
+
+The API port comes from `PORT` (used by `recommender serve` and `.env`). For the Vite dev server, set `VITE_API_TARGET="http://127.0.0.1:<port>"` in `frontend/.env` when the API is not on 8000.
+
+`POST /api/recommend` reports which ranker produced the order in `model_adapter_used`:
+- `semester-lora` — the vLLM adapter answered.
+- `heuristic-only` — vLLM is not configured, so deterministic scoring is used.
+- `heuristic-fallback-vllm-error` — the service was unreachable or returned invalid JSON.
+
+Mandatory constraints (category, budget, license, required features) are applied locally before any candidate reaches the model; prices, licenses, evidence links, and explanations still come from the verified product records.
+
 ### 4. Run CLI Queries
 ```bash
 recommender search "Need an open-source vector database for Python with metadata filtering" --budget 0
@@ -128,10 +158,11 @@ semester-project/
 │   ├── lora-recommender-evaluator/
 │   └── audit-telemetry-inspector/
 ├── data/
-│   └── seed_products.json              # Verified 30+ product repository with provenance
+│   └── seed_products.json              # Verified 16-product repository with provenance
 ├── src/
 │   ├── agents/                         # Multi-agent collective (Analysis, Research, Retrieval, Ranking, Verifier)
 │   ├── api/                            # FastAPI async routes and endpoints
+│   ├── auth/                           # OAuth 2.0 + PKCE server, RBAC, rate limiting, durable token state
 │   ├── data/                           # Ingestion, Firecrawl, Playwright MCP, normalization
 │   ├── lora/                           # LoRA/QLoRA fine-tuning configs, dataset prep, evaluation
 │   ├── mcp/                            # MCP Server & client integration
@@ -139,10 +170,11 @@ semester-project/
 │   ├── recommendation/                 # Multi-factor constraint matching and grounded explainer
 │   ├── retrieval/                      # Hybrid BM25 + dense vector store + reranker
 │   ├── telemetry/                      # Sentry & OpenTelemetry audit logging
-│   ├── web/                            # HTML/JS interactive dashboard
+│   ├── web/                            # Legacy HTML shell (served only if frontend/dist is absent)
 │   ├── config.py                       # App settings
 │   └── cli.py                          # CLI command center
-├── tests/                              # Comprehensive pytest suite
+├── frontend/                           # React 19 + Vite dashboard (lazy-loaded routes)
+├── tests/                              # Pytest suite (backend, stores, CLI, rate limiting)
 ├── pyproject.toml                      # uv project specification
 └── README.md
 ```

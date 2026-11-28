@@ -24,7 +24,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
   const isLiveWeb = product.provenance_source === 'live_web_search';
 
   return (
-    <article className="tool-panel stack-sm">
+    <article className="tool-panel stack-sm rec-card">
       <div className="row-between" style={{ alignItems: 'flex-start' }}>
         <div className="need" style={{ margin: 0, flex: 1 }}>
           <div className="need-num">{rankLabel}</div>
@@ -47,25 +47,15 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
           </div>
         </div>
 
-        <div style={{ textAlign: 'right', minWidth: 95 }}>
-          <div
-            className="tabular"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: '1.65rem',
-              fontWeight: 500,
-              color: 'var(--gold)',
-              lineHeight: 1,
-            }}
-          >
+        <div className="rec-score">
+          <div className="rec-score-value tabular">
             {Math.round(item.score)}
-            <span className="small" style={{ fontSize: '0.8rem' }}>
-              /100
-            </span>
+            <span className="rec-score-denom">/100</span>
           </div>
-          <div className="small" style={{ fontSize: '0.74rem', marginTop: 3 }}>
-            {item.confidence_level} match
+          <div className="rec-score-meter" aria-hidden="true">
+            <span style={{ width: `${Math.min(Math.max(item.score, 0), 100)}%` }} />
           </div>
+          <div className="rec-score-label">{item.confidence_level} match</div>
         </div>
       </div>
 

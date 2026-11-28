@@ -8,6 +8,8 @@ async function loadAuth0Config(): Promise<Auth0RuntimeConfig> {
   const envDomain = import.meta.env.VITE_AUTH0_DOMAIN as string | undefined;
   const envClientId = import.meta.env.VITE_AUTH0_CLIENT_ID as string | undefined;
   const envAudience = import.meta.env.VITE_AUTH0_AUDIENCE as string | undefined;
+  // Must byte-match an Auth0 "Allowed Callback URL". Defaults to the page origin.
+  const envRedirectUri = import.meta.env.VITE_AUTH0_REDIRECT_URI as string | undefined;
 
   if (envDomain && envClientId) {
     return {
@@ -15,6 +17,7 @@ async function loadAuth0Config(): Promise<Auth0RuntimeConfig> {
       domain: envDomain,
       clientId: envClientId,
       audience: envAudience || '',
+      redirectUri: envRedirectUri || '',
     };
   }
 
@@ -27,7 +30,7 @@ async function loadAuth0Config(): Promise<Auth0RuntimeConfig> {
     // Fallback to unconfigured
   }
 
-  return { configured: false, domain: '', clientId: '', audience: '' };
+  return { configured: false, domain: '', clientId: '', audience: '', redirectUri: envRedirectUri || '' };
 }
 
 loadAuth0Config().then((auth0Config) => {

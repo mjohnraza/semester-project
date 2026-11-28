@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Set
 from urllib.parse import urlparse
 
 from src.auth.email_service import send_verification_email
+from src.auth.oauth_state import oauth_state
 from src.auth.security import (
     TokenValidationError,
     create_jwt,
@@ -60,15 +61,7 @@ class AuthorizationCodeEntry:
     used: bool = False
 
 
-@dataclass
-class RefreshTokenEntry:
-    token_hash: str
-    user_id: str
-    client_id: str
-    scopes: List[str]
-    session_id: str
-    expires_at: int
-    revoked: bool = False
+MAX_VERIFICATION_ATTEMPTS = 5
 
 
 @dataclass
@@ -113,10 +106,9 @@ class OAuth2IdentityStore:
         self._users_by_id: Dict[str, UserRecord] = {}
         self._users_by_email: Dict[str, str] = {}
         self._auth_codes: Dict[str, AuthorizationCodeEntry] = {}
-        self._refresh_tokens: Dict[str, RefreshTokenEntry] = {}
         self._sessions: Dict[str, ActiveSessionEntry] = {}
-        self._revoked_jtis: Set[str] = set()
         self._email_verifications: Dict[str, tuple[str, int]] = {}
+        self._email_verification_attempts: Dict[str, int] = {}
         self._load_or_seed_users()
 
     def _load_or_seed_users(self) -> None:
@@ -213,6 +205,7 @@ class OAuth2IdentityStore:
         expires_at = int(time.time()) + settings.email_verification_ttl_seconds
         with self._lock:
             self._email_verifications[user.email.lower()] = (code_hash, expires_at)
+            self._email_verification_attempts.pop(user.email.lower(), None)
 
         delivery, message = send_verification_email(user.email, user.name, code)
         dev_code = code if (delivery == "dev_preview" and settings.app_env == "development") else None
@@ -292,6 +285,16 @@ class OAuth2IdentityStore:
                 del self._email_verifications[normalized_email]
                 raise OAuthError("invalid_grant", "Verification code has expired; please resend", 400)
             if not secrets.compare_digest(provided_hash, expected_hash):
+                attempts = self._email_verification_attempts.get(normalized_email, 0) + 1
+                self._email_verification_attempts[normalized_email] = attempts
+                if attempts >= MAX_VERIFICATION_ATTEMPTS:
+                    del self._email_verifications[normalized_email]
+                    self._email_verification_attempts.pop(normalized_email, None)
+                    raise OAuthError(
+                        "invalid_grant",
+                        "Too many incorrect verification attempts; request a new code",
+                        429,
+                    )
                 raise OAuthError("invalid_grant", "Incorrect 6-digit verification code", 400)
 
             del self._email_verifications[normalized_email]
@@ -458,15 +461,14 @@ class OAuth2IdentityStore:
         if "offline_access" in scopes:
             refresh_token = f"rt_{secrets.token_urlsafe(36)}"
             rt_hash = hashlib.sha256(refresh_token.encode("utf-8")).hexdigest()
-            with self._lock:
-                self._refresh_tokens[rt_hash] = RefreshTokenEntry(
-                    token_hash=rt_hash,
-                    user_id=user.id,
-                    client_id=client_id,
-                    scopes=scopes,
-                    session_id=sid,
-                    expires_at=int(time.time()) + settings.refresh_token_ttl_seconds,
-                )
+            oauth_state.save_refresh_token(
+                token_hash=rt_hash,
+                user_id=user.id,
+                client_id=client_id,
+                scopes=scopes,
+                session_id=sid,
+                expires_at=int(time.time()) + settings.refresh_token_ttl_seconds,
+            )
 
         with self._lock:
             self._sessions[sid] = ActiveSessionEntry(
@@ -532,29 +534,30 @@ class OAuth2IdentityStore:
 
     def exchange_refresh_token(self, refresh_token: str, client_id: str) -> OAuthTokenResponse:
         rt_hash = hashlib.sha256(refresh_token.encode("utf-8")).hexdigest()
+        rt = oauth_state.get_refresh_token(rt_hash)
+        if not rt or rt["revoked"]:
+            raise OAuthError("invalid_grant", "Refresh token is invalid or revoked", 401)
+        if int(time.time()) >= int(rt["expires_at"]):
+            raise OAuthError("invalid_grant", "Refresh token has expired", 401)
+        if rt["client_id"] != client_id:
+            raise OAuthError("invalid_grant", "Refresh token client mismatch", 401)
+
+        # Rotate refresh token and revoke previous access JWT if present
+        oauth_state.revoke_refresh_token(rt_hash)
         with self._lock:
-            rt = self._refresh_tokens.get(rt_hash)
-            if not rt or rt.revoked:
-                raise OAuthError("invalid_grant", "Refresh token is invalid or revoked", 401)
-            if int(time.time()) >= rt.expires_at:
-                raise OAuthError("invalid_grant", "Refresh token has expired", 401)
-            if rt.client_id != client_id:
-                raise OAuthError("invalid_grant", "Refresh token client mismatch", 401)
+            old_session = self._sessions.get(rt["session_id"])
+        if old_session:
+            oauth_state.revoke_jti(old_session.access_jti, old_session.expires_at)
 
-            # Rotate refresh token and revoke previous access JWT if present
-            rt.revoked = True
-            old_session = self._sessions.get(rt.session_id)
-            if old_session:
-                self._revoked_jtis.add(old_session.access_jti)
+        with self._lock:
+            user = self._users_by_id.get(rt["user_id"])
+        if not user or user.disabled:
+            raise OAuthError("invalid_grant", "User is unavailable or disabled", 401)
 
-            user = self._users_by_id.get(rt.user_id)
-            if not user or user.disabled:
-                raise OAuthError("invalid_grant", "User is unavailable or disabled", 401)
+        # Recompute allowed scopes against user's current RBAC role
+        effective_scopes = self.resolve_granted_scopes(user.role, rt["scopes"])
 
-            # Recompute allowed scopes against user's current RBAC role
-            effective_scopes = self.resolve_granted_scopes(user.role, " ".join(rt.scopes))
-
-        token_resp = self._mint_tokens_for_user(user, effective_scopes, client_id, session_id=rt.session_id)
+        token_resp = self._mint_tokens_for_user(user, effective_scopes, client_id, session_id=rt["session_id"])
         audit_logger.record_event(
             event_type="oauth_token_refreshed",
             agent_name="OAuth2Server",
@@ -597,12 +600,12 @@ class OAuth2IdentityStore:
             raise OAuthError("invalid_token", str(exc), 401) from exc
 
         jti = payload.get("jti", "")
+        if oauth_state.is_jti_revoked(jti):
+            raise OAuthError("invalid_token", "Access token has been revoked", 401)
         with self._lock:
-            if jti in self._revoked_jtis:
-                raise OAuthError("invalid_token", "Access token has been revoked", 401)
             user = self._users_by_id.get(payload.get("sub", ""))
-            if not user or user.disabled:
-                raise OAuthError("invalid_token", "Token subject no longer active", 401)
+        if not user or user.disabled:
+            raise OAuthError("invalid_token", "Token subject no longer active", 401)
 
         scope_str = payload.get("scope", "")
         scopes = [s for s in scope_str.split() if s]
@@ -630,7 +633,10 @@ class OAuth2IdentityStore:
                     )
                     jti = payload.get("jti")
                     if jti:
-                        self._revoked_jtis.add(jti)
+                        oauth_state.revoke_jti(
+                            jti,
+                            int(payload.get("exp", time.time() + settings.access_token_ttl_seconds)),
+                        )
                         for sess in self._sessions.values():
                             if sess.access_jti == jti:
                                 sess.revoked = True
@@ -639,13 +645,12 @@ class OAuth2IdentityStore:
 
             if refresh_token:
                 rt_hash = hashlib.sha256(refresh_token.encode("utf-8")).hexdigest()
-                rt = self._refresh_tokens.get(rt_hash)
+                rt = oauth_state.revoke_refresh_token(rt_hash)
                 if rt:
-                    rt.revoked = True
-                    sess = self._sessions.get(rt.session_id)
+                    sess = self._sessions.get(rt["session_id"])
                     if sess:
                         sess.revoked = True
-                        self._revoked_jtis.add(sess.access_jti)
+                        oauth_state.revoke_jti(sess.access_jti, sess.expires_at)
 
         audit_logger.record_event(
             event_type="oauth_token_revoked",

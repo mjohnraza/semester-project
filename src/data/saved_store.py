@@ -67,8 +67,8 @@ class SavedProductsStore:
 class VaultStore:
     """Stores full DigitalProduct snapshots (including live web search results) per user."""
 
-    def __init__(self, data_file: str = "data/vault_items.json"):
-        self.data_file = Path(data_file)
+    def __init__(self, data_file: Optional[str] = None):
+        self.data_file = Path(data_file or settings.vault_data_file)
         self._lock = threading.RLock()
         self._items: List[VaultItemRecord] = []
         self._load()
@@ -127,8 +127,8 @@ class VaultStore:
 class ViewingHistoryStore:
     """Persists per-user search and viewed recommendation history."""
 
-    def __init__(self, data_file: str = "data/history_items.json"):
-        self.data_file = Path(data_file)
+    def __init__(self, data_file: Optional[str] = None):
+        self.data_file = Path(data_file or settings.history_data_file)
         self._lock = threading.RLock()
         self._entries: List[HistoryEntryRecord] = []
         self._load()

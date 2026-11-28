@@ -46,15 +46,7 @@ export const ProductSocialProof: React.FC<ProductSocialProofProps> = ({ product,
           </div>
           <div className="stack-sm">
             {visibleReviews.map((rev, idx) => (
-              <div
-                key={idx}
-                style={{
-                  background: 'var(--bg-alt, rgba(0,0,0,0.025))',
-                  border: '1px solid var(--rule)',
-                  padding: '10px 12px',
-                  borderRadius: 4,
-                }}
-              >
+              <div key={idx} className="review-card">
                 <div className="row-between" style={{ marginBottom: 4 }}>
                   <span className="small" style={{ fontWeight: 600, color: 'var(--ink)' }}>
                     {rev.author}
