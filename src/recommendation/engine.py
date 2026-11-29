@@ -1,9 +1,10 @@
-"""Recommendation engine with multi-factor constraint evaluation."""
+"""Recommendation engine with multi-factor constraint evaluation and a copy-ready card snippet."""
+
 from typing import List, Tuple
 from src.models.product import DigitalProduct
 from src.models.query import UserQuery
 from src.models.recommendation import RecommendationItem
-from src.recommendation.explainer import RecommendationExplainer
+from src.recommendation.explainer import RecommendationExplainer, KeyReasonsSnippetBuilder
 
 
 class RecommendationEngine:
@@ -11,6 +12,7 @@ class RecommendationEngine:
 
     def __init__(self):
         self.explainer = RecommendationExplainer()
+        self.snippet_builder = KeyReasonsSnippetBuilder()
 
     def process_recommendations(
         self,
@@ -74,6 +76,8 @@ class RecommendationEngine:
                 evidence_links=[product.source_url] + ([product.documentation_url] if product.documentation_url else []),
                 confidence_level="High" if composite_score >= 80 else ("Medium" if composite_score >= 55 else "Low"),
                 uncertain_claims=explanation_data.get("uncertain_claims", []),
+                novelty_note=explanation_data.get("novelty_note", ""),
+                key_reasons_snippet=self.snippet_builder.make_key_reasons_snippet(product, explanation_data["key_reasons"]),
             )
             items.append(item)
 

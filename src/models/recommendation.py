@@ -18,6 +18,8 @@ class RecommendationItem(BaseModel):
     evidence_links: List[str] = Field(default_factory=list)
     confidence_level: str = Field(default="High", description="High / Medium / Low")
     uncertain_claims: List[str] = Field(default_factory=list)
+    novelty_note: str = Field(default="", description="Short freshness/staleness note for the studio card")
+    key_reasons_snippet: str = Field(default="", description="Short copy-ready sentence for the card footer")
 
 
 class RecommendationResponse(BaseModel):

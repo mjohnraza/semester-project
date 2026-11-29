@@ -1,5 +1,5 @@
 """Recommendation package exports."""
 from src.recommendation.engine import RecommendationEngine
-from src.recommendation.explainer import RecommendationExplainer
+from src.recommendation.explainer import KeyReasonsSnippetBuilder, RecommendationExplainer
 
-__all__ = ["RecommendationEngine", "RecommendationExplainer"]
+__all__ = ["RecommendationEngine", "KeyReasonsSnippetBuilder", "RecommendationExplainer"]
