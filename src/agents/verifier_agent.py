@@ -6,6 +6,7 @@ page record for a URL, or the catalog record for a seed product. Optionally
 SSRF-safe fetcher and the claimed name/price are checked against it. Records that
 only have a search-result snippet are labelled as such rather than "verified".
 """
+import asyncio
 import logging
 import re
 from typing import Any, Dict, Optional
@@ -13,6 +14,11 @@ from typing import Any, Dict, Optional
 from src.agents.base import BaseAgent
 from src.agents.state import AgentState
 from src.config import settings
+from src.optimization.tool_guard import (
+    RepeatedToolCallError,
+    ToolOutputInvalidError,
+    tool_guard,
+)
 from src.security.url_guard import BlockedURLError, safe_fetch
 from src.telemetry.otel_audit import trace_agent_execution
 
@@ -39,6 +45,24 @@ class EvidenceVerificationAgent(BaseAgent):
 
     def __init__(self):
         super().__init__(name="EvidenceVerifier", role="Cross-check claims, licences, and links")
+
+    async def _verify_live_cached(self, product) -> Optional[str]:
+        """Re-fetch through the tool guard so repeated verification is bounded."""
+
+        async def _run() -> Dict[str, Optional[str]]:
+            return {"problem": await self._verify_live(product)}
+
+        try:
+            result = await tool_guard.run_async(
+                "verify_source",
+                {"url": product.source_url, "name": product.name},
+                _run,
+                validator=lambda value: isinstance(value, dict) and "problem" in value,
+            )
+            return result["problem"]
+        except (RepeatedToolCallError, ToolOutputInvalidError) as exc:
+            logger.warning("Live verification tool guard rejected call: %s", exc)
+            return "Live verification was skipped by the tool guard."
 
     async def _verify_live(self, product) -> Optional[str]:
         """Re-fetch the source page; return a problem description or None."""
@@ -73,6 +97,29 @@ class EvidenceVerificationAgent(BaseAgent):
             if isinstance(entry, dict) and entry.get("url")
         }
         methods: set[str] = set()
+
+        # Layer 5: verification fetches are independent; run them concurrently.
+        live_targets = []
+        if settings.evidence_live_verification:
+            for item in state.ranked_items:
+                product = item.product
+                if product.provenance_source == "live_web_search_snippet":
+                    continue
+                captured = evidence_by_url.get(product.source_url)
+                if product.source_url and not (captured and _evidence_text(captured)):
+                    live_targets.append(item)
+        live_problems: Dict[int, Optional[str]] = {}
+        if live_targets:
+            results = await asyncio.gather(
+                *(self._verify_live_cached(item.product) for item in live_targets),
+                return_exceptions=True,
+            )
+            for item, result in zip(live_targets, results):
+                live_problems[id(item)] = (
+                    str(result)
+                    if isinstance(result, Exception)
+                    else result
+                )
 
         for item in state.ranked_items:
             product = item.product
@@ -135,7 +182,7 @@ class EvidenceVerificationAgent(BaseAgent):
                         )
                 elif settings.evidence_live_verification and product.source_url:
                     item_methods.add("live_refetch")
-                    problem = await self._verify_live(product)
+                    problem = live_problems.get(id(item))
                     if problem:
                         item.uncertain_claims.append(problem)
                 elif product.provenance_source == "seed_verified":

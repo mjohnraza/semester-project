@@ -29,3 +29,9 @@ class RecommendationResponse(BaseModel):
     execution_time_ms: float
     model_adapter_used: str = "heuristic-only"
     audit_trace_id: str
+    # Cost-control layer diagnostics.
+    deterministic: bool = False
+    cache_hit: bool = False
+    model_tier: str = ""
+    model_routing_reason: str = ""
+    guardrails: Dict[str, Any] = Field(default_factory=dict)

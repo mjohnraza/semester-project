@@ -21,3 +21,11 @@ class AgentState(BaseModel):
     audit_notes: List[str] = Field(default_factory=list)
     model_adapter_used: str = "heuristic-only"
     execution_time_ms: float = 0.0
+    # Cost-control layer state.
+    deterministic_path: bool = False
+    deterministic_reason: str = ""
+    model_tier: str = ""
+    model_routing_reason: str = ""
+    context_summary: Dict[str, Any] = Field(default_factory=dict)
+    guardrail_notes: List[str] = Field(default_factory=list)
+    cache_hit: bool = False

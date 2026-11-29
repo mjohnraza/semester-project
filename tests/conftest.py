@@ -46,6 +46,11 @@ import pytest  # noqa: E402  (import after the environment is configured)
 def _reset_auth_rate_limiters():
     """Give every test a clean authentication throttle budget."""
     from src.api import auth_routes, routes
+    from src.optimization.cache import clear_pipeline_caches
+    from src.optimization.tool_guard import tool_guard
+
+    clear_pipeline_caches()
+    tool_guard.reset()
 
     limiters = (
         auth_routes._login_limiter,

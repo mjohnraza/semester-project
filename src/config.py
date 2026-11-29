@@ -88,6 +88,33 @@ class Settings(BaseSettings):
     oauth_state_file: str = "data/oauth_state.sqlite3"
     users_data_file: str = "data/users.json"
 
+    # Cost-control layers: deterministic routing, model tiering, caching,
+    # tool guards, and workflow guardrails. All are opt-out configurable.
+    deterministic_first_enabled: bool = True
+    model_routing_enabled: bool = True
+    model_tier_small: Optional[str] = None
+    model_tier_mid: Optional[str] = None
+    model_tier_large: Optional[str] = None
+
+    cache_enabled: bool = True
+    response_cache_ttl_seconds: int = 60
+    response_cache_max_entries: int = 256
+    retrieval_cache_ttl_seconds: int = 120
+    retrieval_cache_max_entries: int = 256
+    embedding_cache_max_entries: int = 1024
+    tool_cache_ttl_seconds: int = 300
+    tool_cache_max_entries: int = 512
+
+    tool_loop_window_seconds: float = 30.0
+    tool_loop_max_repeats: int = 2
+
+    agent_max_steps: int = 8
+    agent_step_timeout_seconds: float = 12.0
+    agent_total_timeout_seconds: float = 45.0
+    context_max_evidence_entries: int = 12
+    context_max_evidence_chars: int = 2000
+    context_max_notes: int = 24
+
     # Per-client throttles for expensive outbound endpoints.
     recommend_rate_limit_per_minute: int = 40
     crawl_rate_limit_per_minute: int = 10

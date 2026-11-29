@@ -230,6 +230,7 @@ class VLLMLoRAClient:
         self,
         query: UserQuery,
         candidates: Sequence[Tuple[DigitalProduct, float]],
+        model_name: Optional[str] = None,
     ) -> List[str]:
         """Return candidate IDs in adapter-predicted order; raise on service errors."""
         valid_ids = [product.id for product, _score in candidates]
@@ -248,7 +249,7 @@ class VLLMLoRAClient:
             "Task: Return ranked candidate IDs from best to worst. Return JSON only."
         )
         payload: dict[str, Any] = {
-            "model": self.model_name,
+            "model": (model_name or self.model_name),
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": user_prompt},

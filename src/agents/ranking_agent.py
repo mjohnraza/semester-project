@@ -4,6 +4,7 @@ import logging
 from src.agents.base import BaseAgent
 from src.agents.state import AgentState
 from src.lora.vllm_client import VLLMLoRAClient, filter_hard_constraints
+from src.optimization.model_router import model_tier_router
 from src.recommendation.engine import RecommendationEngine
 from src.telemetry.otel_audit import trace_agent_execution
 
@@ -30,14 +31,34 @@ class RankingAgent(BaseAgent):
         )
         ranked_items = [item for item in ranked_items if item.product.id in eligible_ids]
 
-        if self.vllm_client.enabled and eligible_candidates:
+        decision = model_tier_router.select(
+            state.query,
+            len(eligible_candidates),
+            deterministic=state.deterministic_path,
+        )
+        state.model_tier = decision.tier.value
+        state.model_routing_reason = decision.reason
+
+        if state.deterministic_path:
+            # Layer 1: a deterministic request never invokes the model.
+            state.model_adapter_used = "deterministic-no-model"
+            state.audit_notes.append(
+                "Deterministic path: model reranking skipped; catalog order retained."
+            )
+        elif self.vllm_client.enabled and eligible_candidates:
             try:
-                ordered_ids = await self.vllm_client.rerank(state.query, eligible_candidates)
+                if isinstance(self.vllm_client, VLLMLoRAClient):
+                    ordered_ids = await self.vllm_client.rerank(
+                        state.query, eligible_candidates, model_name=decision.model
+                    )
+                else:
+                    ordered_ids = await self.vllm_client.rerank(state.query, eligible_candidates)
                 order = {product_id: index for index, product_id in enumerate(ordered_ids)}
                 ranked_items.sort(key=lambda item: order.get(item.product.id, len(order)))
-                state.model_adapter_used = self.vllm_client.model_name
+                state.model_adapter_used = decision.model
                 state.audit_notes.append(
-                    f"VLLM LoRA reranking succeeded using model alias {self.vllm_client.model_name}."
+                    f"VLLM LoRA reranking succeeded using {decision.tier.value} tier "
+                    f"model alias {decision.model}."
                 )
             except Exception as exc:  # noqa: BLE001 - any model failure must not break ranking
                 logger.warning("vLLM LoRA reranking failed; retaining deterministic ranking: %s", exc)

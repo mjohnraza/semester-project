@@ -67,6 +67,22 @@ flowchart TD
 
 ---
 
+## 🧮 Cost-Control Layers
+
+The workflow applies seven production cost controls, implemented under `src/optimization/`:
+
+1. **Deterministic first** — exact product IDs and structured catalog lookups/filters bypass web research and model reranking (`DETERMINISTIC_FIRST_ENABLED`).
+2. **Model tiering** — ranking chooses a small/mid/large model alias from query complexity (`MODEL_TIER_SMALL`, `MODEL_TIER_MID`, `MODEL_TIER_LARGE`; blank falls back to `VLLM_MODEL`).
+3. **Context engineering** — only surviving candidates and provenance enter the ranking stage; evidence and audit notes are bounded (`CONTEXT_MAX_EVIDENCE_ENTRIES`, `CONTEXT_MAX_NOTES`).
+4. **Tool-call optimization** — web-search, URL-fetch, and live-verification calls are cached, validated, and loop-guarded (`TOOL_LOOP_WINDOW_SECONDS`, `TOOL_LOOP_MAX_REPEATS`).
+5. **Async/parallel execution** — BM25 and vector retrieval run together; independent URL fetches and verification re-fetches run concurrently.
+6. **Caching** — response, retrieval, query-embedding, and tool-result caches with bounded TTLs (`RESPONSE_CACHE_TTL_SECONDS`, `RETRIEVAL_CACHE_TTL_SECONDS`, `TOOL_CACHE_TTL_SECONDS`, `EMBEDDING_CACHE_MAX_ENTRIES`). Catalog reloads clear all pipeline caches.
+7. **Guardrails and early exit** — maximum stage count, per-stage and total timeouts, and early exit when retrieval yields nothing (`AGENT_MAX_STEPS`, `AGENT_STEP_TIMEOUT_SECONDS`, `AGENT_TOTAL_TIMEOUT_SECONDS`).
+
+Responses expose `deterministic`, `cache_hit`, `model_tier`, `model_routing_reason`, and `guardrails` so routing decisions stay auditable.
+
+---
+
 ## 🛠️ Quick Start with `uv`
 
 ### 1. Installation

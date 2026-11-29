@@ -15,6 +15,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 from src.config import settings
 from src.data.preprocessor import DataPreprocessor
 from src.models.product import DigitalProduct
+from src.optimization.cache import embedding_cache, make_cache_key
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,7 @@ class SemanticVectorStore:
         self.doc_vectors: Optional[np.ndarray] = None
         self._encoder = None
         self.backend_name = "tfidf"
+        self._corpus_key = make_cache_key("corpus", tuple(product.id for product in products))
         self._build_index()
 
     def _select_backend(self) -> str:
@@ -92,12 +94,24 @@ class SemanticVectorStore:
         if self.doc_vectors is None or len(self.products) == 0:
             return []
 
-        if self._encoder is not None:
+        # Layer 6: embedding caching avoids recomputing vectors for repeat queries.
+        cache_key = make_cache_key(
+            "query-embedding",
+            self.backend_name,
+            settings.embedding_model,
+            self._corpus_key,
+            query,
+        )
+        cached_vector = embedding_cache.get(cache_key)
+        if cached_vector is not None:
+            query_vector = np.asarray(cached_vector)
+        elif self._encoder is not None:
             query_vector = np.asarray(self._encoder.encode([query], normalize_embeddings=True))
         elif self.vectorizer is not None:
             query_vector = self.vectorizer.transform([query]).toarray()
         else:
             return []
+        embedding_cache.set(cache_key, np.asarray(query_vector))
 
         similarities = cosine_similarity(query_vector, self.doc_vectors)[0]
         scored = [(self.products[i], float(similarities[i])) for i in range(len(self.products))]

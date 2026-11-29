@@ -1,4 +1,5 @@
 """Web Research Agent coordinating live web search, Firecrawl, and Playwright MCP tools."""
+import asyncio
 import html
 import logging
 import re
@@ -12,6 +13,11 @@ from src.agents.base import BaseAgent
 from src.agents.state import AgentState
 from src.config import settings
 from src.data.crawler import crawler
+from src.optimization.tool_guard import (
+    RepeatedToolCallError,
+    ToolOutputInvalidError,
+    tool_guard,
+)
 from src.models.product import (
     DigitalProduct,
     PricingDetail,
@@ -158,6 +164,25 @@ class WebResearchAgent(BaseAgent):
         super().__init__(name="WebResearcher", role="Discover digital products via live web search")
 
     async def _search_web_products(self, query_text: str, limit: int = 8) -> List[Dict[str, str]]:
+        """Search through the tool guard so repeat calls are cached and bounded."""
+
+        async def _run() -> List[Dict[str, str]]:
+            return await self._search_web_products_uncached(query_text, limit)
+
+        try:
+            return await tool_guard.run_async(
+                "web_search",
+                {"query": query_text, "limit": limit},
+                _run,
+                validator=lambda result: isinstance(result, list),
+            )
+        except (RepeatedToolCallError, ToolOutputInvalidError) as exc:
+            logger.warning("Web search tool guard rejected call: %s", exc)
+            return []
+
+    async def _search_web_products_uncached(
+        self, query_text: str, limit: int = 8
+    ) -> List[Dict[str, str]]:
         # 1. Prefer Firecrawl search API if configured
         if settings.firecrawl_api_key:
             try:
@@ -253,34 +278,56 @@ class WebResearchAgent(BaseAgent):
             metadata={"evidence": "search_result_snippet"},
         )
 
+    async def _fetch_direct_url(self, url: str) -> Dict[str, Any]:
+        """Fetch and extract one URL through the tool guard."""
+
+        async def _run() -> Dict[str, Any]:
+            scraped_info = await crawler.scrape_url(url)
+            product = await crawler.extract_product_schema(scraped_info)
+            return {"scraped": scraped_info, "product": product}
+
+        return await tool_guard.run_async(
+            "fetch_url",
+            {"url": url},
+            _run,
+            validator=lambda result: isinstance(result, dict) and result.get("product") is not None,
+        )
+
     async def _research_direct_urls(self, state: AgentState, query_text: str) -> None:
         """Turn explicitly supplied URLs into grounded product candidates.
 
-        Only authenticated callers may trigger server-side fetches, and only
-        when web research is enabled for the request. Failures are recorded and
-        never replaced with a synthetic record.
+        Only authenticated callers may trigger server-side fetches. Independent
+        URLs are fetched concurrently, and each fetch is cached/guarded so a
+        repeated URL does not cause a second network call.
         """
+        urls: List[str] = []
         for word in query_text.split():
             word = word.strip("'\"),.;]}>")
-            if not (word.startswith("http://") or word.startswith("https://")):
+            if word.startswith(("http://", "https://")) and word not in urls:
+                urls.append(word)
+        if not urls:
+            return
+        if not state.url_fetch_allowed:
+            state.audit_notes.append(
+                "WebResearcher skipped direct URL fetching: authenticated scope required."
+            )
+            return
+
+        results = await asyncio.gather(
+            *(self._fetch_direct_url(url) for url in urls), return_exceptions=True
+        )
+        for url, result in zip(urls, results):
+            if isinstance(result, Exception):
+                logger.warning("Direct URL research failed for %s: %s", url, result)
+                state.audit_notes.append(f"WebResearcher could not fetch {url}: {result}")
                 continue
-            if not state.url_fetch_allowed:
-                state.audit_notes.append(
-                    "WebResearcher skipped direct URL fetching: authenticated scope required."
-                )
-                continue
-            try:
-                scraped_info = await crawler.scrape_url(word)
-                product = await crawler.extract_product_schema(scraped_info)
-                state.crawled_evidence.append(
-                    {**scraped_info, "product": product, "source": "direct_url_fetch"}
-                )
-                state.audit_notes.append(
-                    f"WebResearcher fetched and extracted product '{product.name}' from {word}."
-                )
-            except Exception as exc:  # noqa: BLE001 - surface the real failure
-                logger.warning("Direct URL research failed for %s: %s", word, exc)
-                state.audit_notes.append(f"WebResearcher could not fetch {word}: {exc}")
+            product = result["product"]
+            state.crawled_evidence.append(
+                {**result["scraped"], "product": product, "source": "direct_url_fetch"}
+            )
+            state.audit_notes.append(
+                f"WebResearcher fetched and extracted product '{product.name}' from {url}."
+            )
 
     @trace_agent_execution(agent_name="WebResearcher", event_type="web_research")
     async def process(self, state: AgentState) -> AgentState:
