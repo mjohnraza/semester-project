@@ -349,6 +349,7 @@ async def get_lora_status(
     )
     return {
         "adapter_loaded": lora_inference.is_loaded,
+        "base_model_available": lora_inference.base_model_available,
         "adapter_path": str(adapter_dir),
         "adapter_files": adapter_files,
         "base_model": readiness["model"],

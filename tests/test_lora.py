@@ -101,7 +101,11 @@ def test_training_readiness_lists_actionable_blockers(monkeypatch):
 def test_adapter_detection_requires_real_weights(tmp_path):
     adapter_dir = tmp_path / "adapter"
     adapter_dir.mkdir()
-    (adapter_dir / "adapter_config.json").write_text("{}", encoding="utf-8")
+    base_dir = tmp_path / "base-model"
+    base_dir.mkdir()
+    (adapter_dir / "adapter_config.json").write_text(
+        json.dumps({"base_model_name_or_path": str(base_dir)}), encoding="utf-8"
+    )
 
     # A metadata-only directory must never count as a trained adapter.
     assert inspect_adapter(adapter_dir).complete is False

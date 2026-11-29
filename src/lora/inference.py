@@ -44,8 +44,24 @@ class LoRAInferenceEngine:
 
     @property
     def is_loaded(self) -> bool:
-        """True only when a PEFT config and adapter weight file both exist."""
-        return inspect_adapter(self.adapter_path).complete
+        """True only when adapter artifacts exist AND their base model is usable.
+
+        An adapter whose base model cannot be loaded (missing local directory or
+        downloads disabled) is reported as not loaded instead of failing later
+        during inference.
+        """
+        if not inspect_adapter(self.adapter_path).complete:
+            return False
+        return self.base_model_available
+
+    @property
+    def base_model_available(self) -> bool:
+        """Whether the base model the adapter was trained on can actually be loaded."""
+        base_model = self._resolve_base_model()
+        if Path(base_model).exists():
+            return True
+        # Allow a Hugging Face identifier to be fetched when downloads are enabled.
+        return bool(settings.lora_allow_model_download)
 
     def _resolve_base_model(self) -> str:
         if self.base_model:

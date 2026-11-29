@@ -141,6 +141,26 @@ LORA_DATASET_FILE="data/lora_train_dataset.jsonl"
 LORA_TRAIN_EPOCHS=20
 ```
 
+Download a small CPU-friendly base model (required for adapter inference; the
+base model is intentionally not committed). SmolLM2-135M-Instruct (~270 MB):
+```bash
+mkdir -p models/base/SmolLM2-135M-Instruct
+cd models/base/SmolLM2-135M-Instruct
+for f in config.json model.safetensors tokenizer.json tokenizer_config.json generation_config.json special_tokens_map.json; do
+  curl -fL -o "$f" "https://www.modelscope.cn/api/v1/models/HuggingFaceTB/SmolLM2-135M-Instruct/repo?Revision=master&FilePath=$f"
+done
+cd ../../..
+```
+Then point training at it:
+```dotenv
+LORA_TRAINING_MODEL="models/base/SmolLM2-135M-Instruct"
+LORA_ALLOW_MODEL_DOWNLOAD=false
+```
+`GET /api/lora/status` only reports `adapter_loaded: true` when both the adapter
+weights and this base model directory exist; otherwise it reports
+`base_model_available: false` and the LoRA arm falls back to RAG. Train with
+`recommender train-lora` or `POST /api/lora/train` (admin scope).
+
 Then run training from the CLI or the admin Lab:
 
 ```bash
