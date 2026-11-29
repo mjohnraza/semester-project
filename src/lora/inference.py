@@ -163,7 +163,13 @@ class LoRAInferenceEngine:
 
         from src.lora.vllm_client import parse_ranked_ids
 
-        return parse_ranked_ids(generated, [product.id for product, _ in candidates])
+        try:
+            return parse_ranked_ids(generated, [product.id for product, _ in candidates])
+        except ValueError as exc:
+            raise LoRAInferenceUnavailable(
+                f"Adapter output could not be parsed as a ranking: {exc}. "
+                f"Generated text: {generated[:200]!r}"
+            ) from exc
 
     def predict_rankings(
         self,

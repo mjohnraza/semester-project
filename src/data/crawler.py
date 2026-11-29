@@ -40,6 +40,15 @@ class CrawlError(RuntimeError):
     """Raised when a URL cannot be fetched or yields no product evidence."""
 
 
+class CrawlBlockedError(CrawlError):
+    """Raised when the SSRF guard refuses the target URL.
+
+    Subclasses :class:`CrawlError` so existing callers still treat it as a
+    failed crawl, while the API can distinguish a rejected URL (422) from an
+    upstream fetch failure (502).
+    """
+
+
 def _strip_html(text: str) -> str:
     return _WHITESPACE_RE.sub(" ", _TAG_RE.sub(" ", text)).strip()
 
@@ -138,7 +147,7 @@ class WebDataCrawler:
         try:
             validate_outbound_url(url)
         except BlockedURLError as exc:
-            raise CrawlError(str(exc)) from exc
+            raise CrawlBlockedError(str(exc)) from exc
 
         logger.info("Fetching product page: %s", url)
 
@@ -171,8 +180,8 @@ class WebDataCrawler:
 
         try:
             fetched = await safe_fetch(url)
-        except BlockedURLError:
-            raise
+        except BlockedURLError as exc:
+            raise CrawlBlockedError(str(exc)) from exc
         except Exception as exc:  # noqa: BLE001 - network failures are real failures
             raise CrawlError(f"Could not fetch {url}: {exc}") from exc
 

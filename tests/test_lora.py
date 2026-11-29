@@ -15,6 +15,26 @@ from src.lora.trainer import (
     inspect_adapter,
     training_readiness,
 )
+from src.lora.vllm_client import parse_ranked_ids
+
+
+def test_parse_ranked_ids_recovers_fenced_and_prose_output():
+    valid = ["a", "b", "c"]
+
+    assert parse_ranked_ids('{"ranked_ids": ["c", "a"]}', valid) == ["c", "a", "b"]
+    assert parse_ranked_ids('```json\n{"ranked_ids": ["b"]}\n```', valid) == ["b", "a", "c"]
+    # A small model often explains first; recover IDs in order of appearance and
+    # reject unknown IDs and duplicates.
+    assert parse_ranked_ids("I would rank c, then a, then a again. Unknown: z", valid) == [
+        "c",
+        "a",
+        "b",
+    ]
+
+
+def test_parse_ranked_ids_rejects_output_without_candidates():
+    with pytest.raises(ValueError):
+        parse_ranked_ids("```python\nimport requests\n```", ["a", "b"])
 
 
 def test_lora_dataset_generation(tmp_path):

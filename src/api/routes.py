@@ -11,7 +11,7 @@ from src.agents.orchestrator import orchestrator
 from src.auth.dependencies import require_scopes
 from src.auth.rate_limit import SlidingWindowRateLimiter, client_key
 from src.config import settings
-from src.data.crawler import CrawlError, crawler
+from src.data.crawler import CrawlBlockedError, CrawlError, crawler
 from src.data.loader import catalog
 from src.data.saved_store import history_store, saved_store, vault_store
 from src.lora.evaluation import evaluator
@@ -267,7 +267,7 @@ async def crawl_and_index_product(
             "message": f"Crawled and indexed {product.name}",
             "product": product,
         }
-    except BlockedURLError as exc:
+    except (BlockedURLError, CrawlBlockedError) as exc:
         raise HTTPException(status_code=422, detail=f"Crawl URL is not allowed: {exc}") from exc
     except CrawlError as exc:
         raise HTTPException(status_code=502, detail=f"Crawl failed: {exc}") from exc

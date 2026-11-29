@@ -142,24 +142,47 @@ def _candidate_text(candidates: Sequence[Tuple[DigitalProduct, float]]) -> str:
 
 
 def parse_ranked_ids(content: str, valid_ids: Iterable[str]) -> List[str]:
-    """Parse model JSON, reject unknown IDs/duplicates, and append omitted IDs."""
-    cleaned = content.strip()
+    """Parse a model ranking, reject unknown IDs/duplicates, and append omitted IDs.
+
+    Models do not always honour the JSON-only instruction (a small or lightly
+    trained adapter especially). A fenced or prose-wrapped response is recovered
+    by extracting the known candidate IDs in the order they appear; only a
+    response with no recognisable candidate raises.
+    """
+    cleaned = (content or "").strip()
     if cleaned.startswith("```"):
         cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.IGNORECASE)
-    payload = json.loads(cleaned)
-    if not isinstance(payload, dict) or not isinstance(payload.get("ranked_ids"), list):
-        raise ValueError("vLLM response must be JSON with a ranked_ids array")
 
     valid_order = list(dict.fromkeys(str(item) for item in valid_ids))
     valid_set = set(valid_order)
+
+    payload: Any = None
+    attempts = [cleaned]
+    embedded = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
+    if embedded and embedded.group(0) != cleaned:
+        attempts.append(embedded.group(0))
+    for attempt in attempts:
+        try:
+            payload = json.loads(attempt)
+            break
+        except (json.JSONDecodeError, TypeError, ValueError):
+            continue
+
     ordered: List[str] = []
-    for item in payload["ranked_ids"]:
-        if isinstance(item, str) and item in valid_set and item not in ordered:
-            ordered.append(item)
+    if isinstance(payload, dict) and isinstance(payload.get("ranked_ids"), list):
+        for item in payload["ranked_ids"]:
+            if isinstance(item, str) and item in valid_set and item not in ordered:
+                ordered.append(item)
+    else:
+        for token in re.findall(r"[A-Za-z0-9][A-Za-z0-9._-]*", cleaned):
+            if token in valid_set and token not in ordered:
+                ordered.append(token)
+
+    if not ordered:
+        raise ValueError("model response contained no valid candidate IDs")
+
     # Candidates the model omitted keep their deterministic relative position.
     ordered.extend(item for item in valid_order if item not in ordered)
-    if not ordered and valid_order:
-        raise ValueError("vLLM returned no valid candidate IDs")
     return ordered
 
 

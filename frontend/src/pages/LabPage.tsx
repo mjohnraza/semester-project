@@ -73,7 +73,7 @@ export const LabPage: React.FC = () => {
         <section className="tool-panel stack-md">
           <div className="row-between">
             <div>
-              <div className="italic-label">Firecrawl &amp; Playwright MCP</div>
+              <div className="italic-label">Firecrawl &amp; Guarded HTTP</div>
               <h2 style={{ marginBottom: 0 }}>Live Web Product Ingestion</h2>
             </div>
             <Globe size={20} color="var(--gold)" />
