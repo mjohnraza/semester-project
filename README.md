@@ -37,19 +37,19 @@ flowchart TD
 
     subgraph Agentic Collective
         Orchestrator --> ReqAgent[1. Requirement Analysis Agent]
-        ReqAgent --> WebAgent[2. Web Research Agent (Firecrawl / guarded HTTP)]
+        ReqAgent --> WebAgent[2. Web Research Agent Firecrawl guarded HTTP]
         WebAgent --> RetAgent[3. Hybrid Retrieval Agent (BM25 + Semantic Vector)]
-        RetAgent --> RankAgent[4. Product Ranking Agent (Multi-factor & LoRA Adapter)]
+        RetAgent --> RankAgent[4. Product Ranking Agent Multi-factor LoRA Adapter]
         RankAgent --> VerifAgent[5. Evidence Verification Agent]
     end
 
     subgraph Data & Models
         Seed[(Verified Product Repository)] --> RetAgent
         Adapters[(LoRA Fine-Tuned Weights)] --> RankAgent
-        Web[(Live Web / MCP transport)] --> WebAgent
+        Web[(Live Web MCP transport)] --> WebAgent
     end
 
-    VerifAgent --> RecResponse[Ranked Recommendations with Verified Source Links]
+    VerifAgent --> RecResponse[Ranked Recommendations Verified Source Links]
     RecResponse --> UI[Modern Interactive Dashboard / REST API]
     RecResponse --> AuditLog[(OpenTelemetry Audit Trace Log)]
 ```
