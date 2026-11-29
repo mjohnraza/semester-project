@@ -69,43 +69,17 @@ flowchart TD
 
 ## 🧮 Cost-Control Layers
 
-The workflow applies seven production cost controls, implemented under `src/optimization/`. Responses now expose `deterministic`, `cache_hit`, `model_tier`, `model_routing_reason`, and `guardrails` so routing decisions stay auditable.
+The workflow applies seven production cost controls, implemented primarily in `src/optimization/` with parallel execution already wired into retrieval, web research, and verification. Responses now expose `deterministic`, `cache_hit`, `model_tier`, `model_routing_reason`, and `guardrails` so routing decisions stay auditable. These are debugging/audit fields, not the public ranker contract; the real ranker result is reported in `model_adapter_used`.
 
-1. **Deterministic first** — exact product IDs and structured catalog lookups/filters bypass web research and model reranking when `DETERMINISTIC_FIRST_ENABLED=true`.
-2. **Model tiering** — ranking selects a small/mid/large model alias from query complexity via `MODEL_TIER_SMALL`, `MODEL_TIER_MID`, `MODEL_TIER_LARGE` (blank falls back to `VLLM_MODEL`).
-3. **Context engineering** — only surviving candidates and provenance enter ranking; evidence and audit notes are bounded by `CONTEXT_MAX_EVIDENCE_ENTRIES` and `CONTEXT_MAX_NOTES`.
+1. **Deterministic first** — exact product IDs and structured catalog lookups/filters return catalog candidates directly and skip web research and model reranking when `DETERMINISTIC_FIRST_ENABLED=true`.
+2. **Model tiering** — ranking picks a small/mid/large model alias from query complexity via `MODEL_TIER_SMALL`, `MODEL_TIER_MID`, `MODEL_TIER_LARGE` (blank falls back to `VLLM_MODEL`); tiering is routing metadata and does not itself imply a model ran.
+3. **Context engineering** — only surviving candidates and a bounded excerpt of provenance enter ranking; evidence and audit notes are capped by `CONTEXT_MAX_EVIDENCE_ENTRIES`, `CONTEXT_MAX_EVIDENCE_CHARS`, and `CONTEXT_MAX_NOTES`.
 4. **Tool-call optimization** — web-search, URL-fetch, and live-verification calls are cached, validated, and loop-guarded by `TOOL_LOOP_WINDOW_SECONDS` and `TOOL_LOOP_MAX_REPEATS`.
 5. **Async/parallel execution** — BM25 and vector retrieval run together; independent URL fetches and verification re-fetches run concurrently.
-6. **Caching** — response, retrieval, query-embedding, and tool-result caches with bounded TTLs (`RESPONSE_CACHE_TTL_SECONDS`, `RETRIEVAL_CACHE_TTL_SECONDS`, `TOOL_CACHE_TTL_SECONDS`, `EMBEDDING_CACHE_MAX_ENTRIES`). Catalog reloads clear all pipeline caches.
+6. **Caching** — response, retrieval, query-embedding, and tool-result caches with bounded TTLs (`RESPONSE_CACHE_TTL_SECONDS`, `RETRIEVAL_CACHE_TTL_SECONDS`, `TOOL_CACHE_TTL_SECONDS`, `EMBEDDING_CACHE_MAX_ENTRIES`); catalog reloads clear all pipeline caches.
 7. **Guardrails and early exit** — maximum stage count, per-stage and total timeouts, and early exit when retrieval yields nothing via `AGENT_MAX_STEPS`, `AGENT_STEP_TIMEOUT_SECONDS`, and `AGENT_TOTAL_TIMEOUT_SECONDS`.
 
-New settings are added under `src/config.py` and shown in `.env.example`:
-
-- `DETERMINISTIC_FIRST_ENABLED`
-- `MODEL_TIER_SMALL` / `MODEL_TIER_MID` / `MODEL_TIER_LARGE`
-- `CACHE_ENABLED` / `RESPONSE_CACHE_TTL_SECONDS` / `RESPONSE_CACHE_MAX_ENTRIES`
-- `RETRIEVAL_CACHE_TTL_SECONDS` / `RETRIEVAL_CACHE_MAX_ENTRIES`
-- `EMBEDDING_CACHE_MAX_ENTRIES`
-- `TOOL_CACHE_TTL_SECONDS` / `TOOL_CACHE_MAX_ENTRIES` / `TOOL_LOOP_WINDOW_SECONDS` / `TOOL_LOOP_MAX_REPEATS`
-- `AGENT_MAX_STEPS` / `AGENT_STEP_TIMEOUT_SECONDS` / `AGENT_TOTAL_TIMEOUT_SECONDS`
-- `CONTEXT_MAX_EVIDENCE_ENTRIES` / `CONTEXT_MAX_EVIDENCE_CHARS` / `CONTEXT_MAX_NOTES`
-
-Updated modules:
-
-- `src/optimization/` — caching, deterministic routing, model-tier router, context compaction, tool-guard, and workflow guardrails.
-- `src/agents/orchestrator.py` — deterministic fast path, context compaction, caching, and guardrails wired into the workflow.
-- `src/agents/ranking_agent.py` — model-tier routing, deterministic skip of the model, and tier-informed ranking result.
-- `src/agents/web_researcher.py` — guarded, cached, parallel direct-URL fetches and guarded web search.
-- `src/agents/verifier_agent.py` — parallel, guarded live verification calls.
-- `src/retrieval/hybrid_retriever.py` — concurrent BM25 + vector retrieval and retrieval cache.
-- `src/retrieval/vector_store.py` — query-embedding cache with corpus-aware keys.
-- `src/lora/vllm_client.py` — optional `model_name` parameter on rerank.
-- `src/agents/state.py`, `src/models/recommendation.py` — new cost-control diagnostics fields.
-- `src/config.py` — new cost-control settings.
-- `tests/test_optimization.py` — new tests for routing, tiering, caching, tool guards, and guardrail limits.
-- `.env.example` — examples for the new settings.
-
-A focused reference lives in `src/optimization/README.md`.
+These controls are optional and mostly bounded; when they are not configured, ranking still falls back to deterministic scoring and the workflow does not change behavior. A focused reference lives in `src/optimization/README.md`, and `.env.example` shows the new settings (`DETERMINISTIC_FIRST_ENABLED`, `MODEL_TIER_*`, `CACHE_ENABLED`, `RESPONSE_RETRIEVAL_` and `TOOL_*` cache TTLs/limits, `AGENT_MAX_STEPS`/`AGENT_STEP_TIMEOUT_SECONDS`/`AGENT_TOTAL_TIMEOUT_SECONDS`, and `CONTEXT_MAX_*`).
 
 ---
 
@@ -198,12 +172,12 @@ Then point training at it:
 LORA_TRAINING_MODEL="models/base/SmolLM2-135M-Instruct"
 LORA_ALLOW_MODEL_DOWNLOAD=false
 ```
+
 `GET /api/lora/status` only reports `adapter_loaded: true` when both the adapter
 weights and this base model directory exist; otherwise it reports
-`base_model_available: false` and the LoRA arm falls back to RAG. Train with
-`recommender train-lora` or `POST /api/lora/train` (admin scope).
+`base_model_available: false` and the LoRA arm falls back to RAG. Check the local
+setup before training:
 
-Check the local setup before training:
 ```bash
 recommender doctor
 recommender download-base-model
@@ -211,11 +185,6 @@ recommender download-base-model
 
 Adapter snapshots are archived under `models/adapters/archive/` before each new
 training run; restore one with `recommender rollback-adapter <version>`.
-
-The base model (SmolLM2-135M-Instruct) is distributed by Hugging Face under
-its own license. Keep its license terms and any required attribution when
-redistributing or deploying this project; model weights are intentionally not
-committed to this repository.
 
 Then run training from the CLI or the admin Lab:
 
@@ -226,31 +195,44 @@ recommender train-lora
 
 Real measured losses, device, quantization mode, sample counts, and the adapter file list
 are written to `models/adapters/lora_recommender/training_manifest.json` alongside the PEFT
-`adapter_config.json` and `adapter_model.safetensors`. `GET /api/lora/status` only reports
-`adapter_loaded: true` when both the PEFT config and an adapter weight file exist.
+`adapter_config.json` and `adapter_model.safetensors`. If the ML stack, base model, or
+dataset is unavailable, `POST /api/lora/train` returns HTTP 501 with the exact blocker and
+remediation instead of reporting a fake successful run. Training uses `LORA_TRAINING_MODEL`
+when set, otherwise `BASE_LLM_MODEL` (the 8B Llama model is gated and too large for CPU
+fine-tuning; use a small model for local runs).
 
-If the ML stack, base model, or dataset is unavailable, `POST /api/lora/train` returns
-HTTP 501 with the exact blocker and remediation instead of reporting a fake successful run.
-Training uses `LORA_TRAINING_MODEL` when set, otherwise `BASE_LLM_MODEL` (the 8B Llama
-model is gated and too large for CPU fine-tuning; use a small model for local runs).
+The base model (SmolLM2-135M-Instruct) is distributed by Hugging Face under its own license.
+Keep its license terms and any required attribution when redistributing or deploying this
+project; model weights are intentionally not committed to this repository.
 
 ### 3b. Serve the fine-tuned LoRA adapter with vLLM (optional)
-vLLM hosts the adapter behind an OpenAI-compatible API on its own port, `8001`. The FastAPI app keeps `PORT` (`8000`); never point `VLLM_BASE_URL` at the app port or ranking requests hit the SPA instead of the model.
+
+vLLM hosts the adapter behind an OpenAI-compatible API on its own port, `8001`. The FastAPI
+app keeps `PORT` (`8000`); never point `VLLM_BASE_URL` at the app port or ranking requests hit
+the SPA instead of the model.
+
 ```bash
 vllm serve unsloth/Qwen2.5-3B-Instruct --host 127.0.0.1 --port 8001 \
   --enable-lora --max-loras 1 --max-lora-rank 16 \
   --lora-modules semester-lora=/path/to/lora_recommender
 ```
-Then set `VLLM_BASE_URL="http://127.0.0.1:8001/v1"` (default), `VLLM_MODEL="semester-lora"`, and `VLLM_API_KEY` if the server was started with `--api-key`. If vLLM listens somewhere else (another port or a tunnel URL), change only `VLLM_BASE_URL`; nothing else hard-codes 8001.
 
-The API port comes from `PORT` (used by `recommender serve` and `.env`). For the Vite dev server, set `VITE_API_TARGET="http://127.0.0.1:<port>"` in `frontend/.env` when the API is not on 8000.
+Then set `VLLM_BASE_URL="http://127.0.0.1:8001/v1"` (default), `VLLM_MODEL="semester-lora"`,
+and `VLLM_API_KEY` if the server was started with `--api-key`. If vLLM listens somewhere else
+(another port or a tunnel URL), change only `VLLM_BASE_URL`; nothing else hard-codes 8001.
+
+The API port comes from `PORT` (used by `recommender serve` and `.env`). For the Vite dev
+server, set `VITE_API_TARGET="http://127.0.0.1:<port>"` in `frontend/.env` when the API is
+not on 8000.
 
 `POST /api/recommend` reports which ranker produced the order in `model_adapter_used`:
 - `semester-lora` — the vLLM adapter answered.
 - `heuristic-only` — vLLM is not configured, so deterministic scoring is used.
 - `heuristic-fallback-vllm-error` — the service was unreachable or returned invalid JSON.
 
-Mandatory constraints (category, budget, license, required features) are applied locally before any candidate reaches the model; prices, licenses, evidence links, and explanations still come from the verified product records.
+Mandatory constraints (category, budget, license, required features) are applied locally
+before any candidate reaches the model; prices, licenses, evidence links, and explanations
+still come from the verified product records.
 
 ### 4. Run CLI Queries
 ```bash
