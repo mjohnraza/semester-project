@@ -31,7 +31,7 @@ The system combines:
 
 ```mermaid
 flowchart TD
-    User([User Query / Constraints]) --> API[FastAPI Async Gateway]
+    User([User Query Constraints]) --> API[FastAPI Async Gateway]
     API --> OTEL[OpenTelemetry Audit & Sentry Tracer]
     OTEL --> Orchestrator[Agentic Workflow Orchestrator]
 
@@ -44,14 +44,14 @@ flowchart TD
     end
 
     subgraph Data & Models
-        Seed[(Verified Product Repository)] --> RetAgent
-        Adapters[(LoRA Fine-Tuned Weights)] --> RankAgent
-        Web[(Live Web MCP transport)] --> WebAgent
+        Seed[Verified Product Repository] --> RetAgent
+        Adapters[LoRA Fine-Tuned Weights] --> RankAgent
+        Web[Live Web MCP transport] --> WebAgent
     end
 
     VerifAgent --> RecResponse[Ranked Recommendations Verified Source Links]
-    RecResponse --> UI[Modern Interactive Dashboard / REST API]
-    RecResponse --> AuditLog[(OpenTelemetry Audit Trace Log)]
+    RecResponse --> UI[Modern Interactive Dashboard REST API]
+    RecResponse --> AuditLog[OpenTelemetry Audit Trace Log]
 ```
 
 ---
