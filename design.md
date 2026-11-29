@@ -149,5 +149,5 @@
 | `/catalog` | `.tool-panel` + hairline data grid | Verified digital product catalog explorer + authenticated user's Saved Shortlist |
 | `/evaluate` | `blockquote` + hairline comparison matrix | Comparative Benchmark (Baseline Zero-shot vs Hybrid RAG vs Fine-Tuned LoRA + RAG) (`read:evaluate` scope) |
 | `/audit` | `.tool-panel` + monospace trace feed | OpenTelemetry Audit Trail inspector with trace filtering & latency readouts (`read:audit` scope) |
-| `/admin-lab` | `.tool-panel` + `.flashcard-answer` | Live Firecrawl/Playwright Web Crawler (`write:crawl`) & LoRA Adapter Training Lab (`admin:lora`) |
+| `/admin-lab` | `.tool-panel` + `.flashcard-answer` | Firecrawl/guarded-HTTP Web Crawler (`write:crawl`) & LoRA Adapter Training Lab (`admin:lora`) |
 | `/access` | `.tool-panel` + `.flashcard-answer` | Decoded JWT claims, OIDC discovery inspection, active sessions, token revocation, and Admin RBAC role manager (`admin:users`) |

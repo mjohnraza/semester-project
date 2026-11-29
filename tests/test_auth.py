@@ -240,7 +240,15 @@ def test_rbac_scope_authorization_enforcement():
     assert users_res.status_code == 200
     assert len(users_res.json()) >= 3
     lora_res = client.post("/api/lora/train", headers=admin_headers)
-    assert lora_res.status_code == 200
+    # Training is disabled here and no base model is configured, so the API must
+    # refuse honestly instead of returning fabricated training metrics.
+    assert lora_res.status_code == 501
+    assert lora_res.json()["detail"]["error"] == "lora_training_unavailable"
+
+    status_res = client.get("/api/lora/status", headers=admin_headers)
+    assert status_res.status_code == 200
+    assert status_res.json()["adapter_loaded"] is False
+    assert "training_ready" in status_res.json()
 
 
 def test_login_rate_limit_blocks_credential_stuffing():

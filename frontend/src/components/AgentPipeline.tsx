@@ -7,11 +7,11 @@ interface AgentPipelineProps {
 }
 
 const STAGES = [
-  { numeral: 'I', title: 'Requirement Analysis', detail: 'Parse constraints & budget' },
-  { numeral: 'II', title: 'Web Research', detail: 'Firecrawl & Playwright MCP' },
-  { numeral: 'III', title: 'Hybrid RAG', detail: 'BM25 + Dense RRF fusion' },
-  { numeral: 'IV', title: 'LoRA Ranking', detail: 'Multi-factor scoring' },
-  { numeral: 'V', title: 'Verification', detail: 'Evidence grounding check' },
+  { numeral: 'I', title: 'Requirement Analysis', detail: 'Parse constraints, budget & features' },
+  { numeral: 'II', title: 'Web Research', detail: 'Firecrawl / guarded HTTP fetch' },
+  { numeral: 'III', title: 'Hybrid Retrieval', detail: 'BM25 + vector RRF + relevance gate' },
+  { numeral: 'IV', title: 'Constraint Ranking', detail: 'Deterministic score, optional vLLM LoRA' },
+  { numeral: 'V', title: 'Verification', detail: 'Evidence & constraint checks' },
 ];
 
 export const AgentPipeline: React.FC<AgentPipelineProps> = ({ status, executionTimeMs, traceId }) => {

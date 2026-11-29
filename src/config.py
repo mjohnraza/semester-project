@@ -25,20 +25,40 @@ class Settings(BaseSettings):
     otel_enable_audit_log: bool = True
     otel_audit_log_file: str = "audit_telemetry.log"
 
-    # Firecrawl & Playwright MCP
+    # Firecrawl & web fetching (no Playwright/MCP browser dependency is shipped)
     firecrawl_api_key: Optional[str] = None
-    playwright_mcp_enabled: bool = True
-    playwright_headless: bool = True
+    # Live DuckDuckGo/Firecrawl discovery. Off in tests and offline deployments.
+    web_search_enabled: bool = True
+    # SSRF guard: outbound crawls/verification must never reach private ranges
+    # unless an operator explicitly opts in for a local lab environment.
+    allow_private_url_fetch: bool = False
+    url_fetch_max_bytes: int = 2_000_000
+    url_fetch_timeout_seconds: float = 8.0
+    url_fetch_max_redirects: int = 3
+    # Re-fetch source pages in the evidence verifier instead of only comparing
+    # against the evidence captured during discovery.
+    evidence_live_verification: bool = False
 
     # Data paths
     data_dir: str = "data"
     seed_data_file: str = "data/seed_products.json"
 
-    # LoRA / Model Settings
+    # Retrieval embeddings: "auto" uses sentence-transformers when installed
+    # (real dense vectors) and otherwise falls back to lexical TF-IDF vectors.
+    embedding_backend: str = "auto"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     base_llm_model: str = "meta-llama/Meta-Llama-3-8B-Instruct"
     lora_adapter_path: str = "models/adapters/lora_recommender"
     use_simulated_llm_fallback: bool = True
+
+    # Real PEFT/QLoRA training. Disabled until explicitly enabled so a request
+    # never triggers a multi-gigabyte model download by accident.
+    lora_training_enabled: bool = False
+    lora_allow_model_download: bool = False
+    lora_training_model: Optional[str] = None
+    lora_dataset_file: str = "data/lora_train_dataset.jsonl"
+    lora_eval_ratio: float = 0.25
+    lora_gradient_accumulation_steps: int = 1
 
     # vLLM OpenAI-compatible serving of the trained LoRA adapter.
     # vLLM runs on its own port: PORT (8000) is the FastAPI app, so do not
@@ -55,9 +75,22 @@ class Settings(BaseSettings):
     access_token_ttl_seconds: int = 1800
     refresh_token_ttl_seconds: int = 604800
     auth_code_ttl_seconds: int = 300
-    auth_enforce_all: bool = False
+    # Scope-labelled endpoints are private by default; anonymous browsing is
+    # only available by explicitly setting AUTH_ENFORCE_ALL=false.
+    auth_enforce_all: bool = True
+    # Development-only seed accounts. Never enable outside a local environment.
+    seed_dev_users: bool = False
     oauth_state_file: str = "data/oauth_state.sqlite3"
     users_data_file: str = "data/users.json"
+
+    # Per-client throttles for expensive outbound endpoints.
+    recommend_rate_limit_per_minute: int = 40
+    crawl_rate_limit_per_minute: int = 10
+
+    # Audit log hygiene: e-mail redaction is always on; size-based rotation
+    # bounds how much personal data the append-only log retains.
+    audit_log_max_bytes: int = 5_000_000
+    audit_log_backup_count: int = 3
     saved_data_file: str = "data/saved_items.json"
     vault_data_file: str = "data/vault_items.json"
     history_data_file: str = "data/history_items.json"
@@ -109,3 +142,13 @@ def assert_secure_configuration() -> None:
         )
     if settings.cors_origins.strip() == "*":
         raise RuntimeError("CORS_ORIGINS must not be '*' outside development.")
+    if settings.seed_dev_users:
+        raise RuntimeError(
+            "SEED_DEV_USERS must not be enabled outside development: the seeded "
+            "accounts use well-known passwords. Create real users instead."
+        )
+    if settings.allow_private_url_fetch:
+        raise RuntimeError(
+            "ALLOW_PRIVATE_URL_FETCH must not be enabled outside development; it "
+            "disables the SSRF guard for private and loopback addresses."
+        )

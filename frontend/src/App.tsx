@@ -5,7 +5,9 @@ import { Auth0EnabledProvider, AuthProvider } from './auth/AuthContext';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { InstrumentBar } from './components/InstrumentBar';
 const AccessPage = lazy(() => import('./pages/AccessPage').then((m) => ({ default: m.AccessPage })));
+const AuditPage = lazy(() => import('./pages/AuditPage').then((m) => ({ default: m.AuditPage })));
 const CatalogPage = lazy(() => import('./pages/CatalogPage').then((m) => ({ default: m.CatalogPage })));
+const EvaluatePage = lazy(() => import('./pages/EvaluatePage').then((m) => ({ default: m.EvaluatePage })));
 const HistoryPage = lazy(() => import('./pages/HistoryPage').then((m) => ({ default: m.HistoryPage })));
 const LabPage = lazy(() => import('./pages/LabPage').then((m) => ({ default: m.LabPage })));
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
@@ -74,6 +76,22 @@ const RoutedContent: React.FC = () => {
           element={
             <ProtectedRoute requiredScopes={['admin:lora']}>
               <LabPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/evaluate"
+          element={
+            <ProtectedRoute requiredScopes={['read:evaluate']}>
+              <EvaluatePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/audit"
+          element={
+            <ProtectedRoute requiredScopes={['read:audit']}>
+              <AuditPage />
             </ProtectedRoute>
           }
         />

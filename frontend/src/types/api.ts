@@ -161,6 +161,9 @@ export interface ModelComparisonReport {
   improvement_ndcg_pct: number;
   improvement_mrr_pct: number;
   summary: string;
+  lora_adapter_loaded: boolean;
+  evaluation_notes: string[];
+  metric_definitions: Record<string, string>;
 }
 
 export interface AuditEvent {
@@ -210,6 +213,12 @@ export interface HistoryEntryRecord {
 
 export interface LoRAStatusResponse {
   adapter_loaded: boolean;
+  adapter_path?: string;
+  adapter_files?: string[];
   base_model: string;
   hyperparameters: Record<string, unknown>;
+  training_ready?: boolean;
+  training_blockers?: string[];
+  training_notes?: string[];
+  quantization?: string;
 }

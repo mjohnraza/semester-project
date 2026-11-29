@@ -1,6 +1,8 @@
 """OpenTelemetry instrumentation and audit logging."""
+import hashlib
 import json
 import logging
+import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -14,6 +16,27 @@ from src.config import settings
 from src.models.telemetry import AuditEvent
 
 logger = logging.getLogger("audit_telemetry")
+
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_SENSITIVE_KEYS = {"password", "password_hash", "token", "access_token", "refresh_token", "secret"}
+
+
+def _redact_value(value: Any) -> Any:
+    """Hash e-mail addresses and mask credentials before an event is stored."""
+    if isinstance(value, str):
+        def _hash(match: re.Match[str]) -> str:
+            digest = hashlib.sha256(match.group(0).lower().encode("utf-8")).hexdigest()[:12]
+            return f"sha256:{digest}"
+
+        return _EMAIL_RE.sub(_hash, value)
+    if isinstance(value, dict):
+        return {
+            key: ("[redacted]" if str(key).lower() in _SENSITIVE_KEYS else _redact_value(item))
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_redact_value(item) for item in value]
+    return value
 
 # Initialize global tracer provider
 _resource = Resource.create({"service.name": settings.otel_service_name, "environment": settings.app_env})
@@ -58,7 +81,7 @@ class AuditTelemetryLogger:
             event_type=event_type,
             agent_name=agent_name,
             timestamp=datetime.now(timezone.utc),
-            payload=payload,
+            payload=_redact_value(payload),
             latency_ms=latency_ms,
             status=status,
             error_message=error_message,
@@ -69,8 +92,9 @@ class AuditTelemetryLogger:
         if len(self.events_cache) > 500:
             self.events_cache = self.events_cache[-500:]
 
-        # Append to audit log file asynchronously/persistently
+        # Append to audit log file, rotating once the configured size is reached.
         try:
+            self._rotate_if_needed()
             with open(self.log_path, "a", encoding="utf-8") as f:
                 f.write(event.model_dump_json() + "\n")
         except Exception as e:
@@ -78,6 +102,28 @@ class AuditTelemetryLogger:
 
         logger.info(f"AUDIT [{event.agent_name}] {event.event_type} status={event.status}")
         return event
+
+    def _rotate_if_needed(self) -> None:
+        """Bound retained audit data with simple numbered backups."""
+        if not self.log_path.exists():
+            return
+        try:
+            if self.log_path.stat().st_size < settings.audit_log_max_bytes:
+                return
+        except OSError:
+            return
+
+        backups = settings.audit_log_backup_count
+        if backups <= 0:
+            self.log_path.unlink(missing_ok=True)
+            return
+        oldest = self.log_path.with_name(f"{self.log_path.name}.{backups}")
+        oldest.unlink(missing_ok=True)
+        for index in range(backups - 1, 0, -1):
+            source = self.log_path.with_name(f"{self.log_path.name}.{index}")
+            if source.exists():
+                source.replace(self.log_path.with_name(f"{self.log_path.name}.{index + 1}"))
+        self.log_path.replace(self.log_path.with_name(f"{self.log_path.name}.1"))
 
     def get_recent_events(self, limit: int = 50) -> List[AuditEvent]:
         if self.events_cache:
@@ -98,7 +144,21 @@ class AuditTelemetryLogger:
         return []
 
     def get_events_for_trace(self, trace_id: str) -> List[AuditEvent]:
-        return [e for e in self.events_cache if e.trace_id == trace_id]
+        """Find a trace in the live cache and in the persisted log (durable)."""
+        found = {event.event_id: event for event in self.events_cache if event.trace_id == trace_id}
+        if self.log_path.exists():
+            try:
+                with open(self.log_path, "r", encoding="utf-8") as handle:
+                    for line in handle:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        event = AuditEvent.model_validate_json(line)
+                        if event.trace_id == trace_id:
+                            found[event.event_id] = event
+            except Exception as exc:  # noqa: BLE001 - a corrupt tail must not break the API
+                logger.warning("Error reading audit trace %s: %s", trace_id, exc)
+        return list(found.values())
 
 
 audit_logger = AuditTelemetryLogger()

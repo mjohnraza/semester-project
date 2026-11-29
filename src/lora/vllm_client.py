@@ -60,6 +60,27 @@ def _is_open_source(product: DigitalProduct) -> bool:
     return any(token in license_text for token in _OPEN_SOURCE_LICENSE_TOKENS)
 
 
+def feature_supported(feature: str, product: DigitalProduct) -> bool:
+    """Return True when the product record evidences every token of the feature.
+
+    Matching uses the product name, description, features and tags, so a
+    canonical label such as "Browser Automation" is satisfied by a record that
+    stores the same concept as a tag rather than an identically worded feature.
+    """
+    tokens = [token for token in re.findall(r"[a-z0-9]+", feature.casefold()) if len(token) > 1]
+    if not tokens:
+        return True
+    record = " ".join(
+        [
+            product.name,
+            product.description,
+            " ".join(product.features),
+            " ".join(product.tags),
+        ]
+    ).casefold()
+    return all(token in record for token in tokens)
+
+
 def filter_hard_constraints(
     query: UserQuery,
     candidates: Sequence[Tuple[DigitalProduct, float]],
@@ -89,10 +110,10 @@ def filter_hard_constraints(
             elif price > query.max_monthly_budget and not has_free_tier:
                 continue
 
-        if required_features:
-            available = " ".join(product.features).casefold()
-            if any(feature not in available for feature in required_features):
-                continue
+        if required_features and not all(
+            feature_supported(feature, product) for feature in required_features
+        ):
+            continue
 
         eligible.append((product, float(score)))
 

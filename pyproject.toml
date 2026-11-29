@@ -40,6 +40,9 @@ dev = [
     "pytest-asyncio>=0.23.5",
     "pytest-cov>=4.1.0",
 ]
+embeddings = [
+    "sentence-transformers>=2.7.0",
+]
 lora = [
     "torch>=2.1.0",
     "transformers>=4.38.0",

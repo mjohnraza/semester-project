@@ -26,13 +26,19 @@ class AgenticWorkflowOrchestrator:
         self.verifier_agent = EvidenceVerificationAgent()
 
     @trace_agent_execution(agent_name="Orchestrator", event_type="execute_workflow")
-    async def run_workflow(self, query: UserQuery) -> RecommendationResponse:
+    def refresh_retriever(self) -> None:
+        """Re-index the catalog after ingestion so new products are searchable."""
+        self.retriever.reload()
+
+    async def run_workflow(
+        self, query: UserQuery, *, allow_url_fetch: bool = False
+    ) -> RecommendationResponse:
         """Run the complete asynchronous multi-agent pipeline."""
         start_time = time.perf_counter()
         trace_id = uuid.uuid4().hex
 
         # Initial state
-        state = AgentState(trace_id=trace_id, query=query)
+        state = AgentState(trace_id=trace_id, query=query, url_fetch_allowed=allow_url_fetch)
 
         # Stage 1: Requirement Analysis
         state = await self.requirement_analyzer.process(state)

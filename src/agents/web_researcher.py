@@ -142,8 +142,8 @@ def _extract_rating_signals(snippet: str, domain: str) -> tuple[RatingSummary | 
     count = int(count_match.group(1).replace(",", "")) if count_match else 1
     summary = RatingSummary(average_rating=round(rating_val, 1), review_count=count, source=domain)
     review = ProductReview(
-        author="Web Aggregator",
-        role="Verified Listing",
+        author="Search result snippet",
+        role="Unverified listing",
         rating=round(rating_val, 1),
         comment=snippet[:240],
         source=domain,
@@ -245,24 +245,51 @@ class WebResearchAgent(BaseAgent):
             tags=[t for t in [domain, "live-web", "open-source" if is_oss else "saas"] if t],
             technical_stack=list(state.query.preferred_tech_stack),
             popularity_score=0.85,
-            verified=True,
-            provenance_source="live_web_search",
+            # Snippet-derived records are leads, not verified product data.
+            verified=False,
+            provenance_source="live_web_search_snippet",
             rating_summary=rating_summary,
             reviews=extracted_reviews,
+            metadata={"evidence": "search_result_snippet"},
         )
+
+    async def _research_direct_urls(self, state: AgentState, query_text: str) -> None:
+        """Turn explicitly supplied URLs into grounded product candidates.
+
+        Only authenticated callers may trigger server-side fetches, and only
+        when web research is enabled for the request. Failures are recorded and
+        never replaced with a synthetic record.
+        """
+        for word in query_text.split():
+            word = word.strip("'\"),.;]}>")
+            if not (word.startswith("http://") or word.startswith("https://")):
+                continue
+            if not state.url_fetch_allowed:
+                state.audit_notes.append(
+                    "WebResearcher skipped direct URL fetching: authenticated scope required."
+                )
+                continue
+            try:
+                scraped_info = await crawler.scrape_url(word)
+                product = await crawler.extract_product_schema(scraped_info)
+                state.crawled_evidence.append(
+                    {**scraped_info, "product": product, "source": "direct_url_fetch"}
+                )
+                state.audit_notes.append(
+                    f"WebResearcher fetched and extracted product '{product.name}' from {word}."
+                )
+            except Exception as exc:  # noqa: BLE001 - surface the real failure
+                logger.warning("Direct URL research failed for %s: %s", word, exc)
+                state.audit_notes.append(f"WebResearcher could not fetch {word}: {exc}")
 
     @trace_agent_execution(agent_name="WebResearcher", event_type="web_research")
     async def process(self, state: AgentState) -> AgentState:
         query_text = state.query.raw_query
 
-        if "http://" in query_text or "https://" in query_text:
-            for word in query_text.split():
-                if word.startswith("http://") or word.startswith("https://"):
-                    scraped_info = await crawler.scrape_url(word)
-                    state.crawled_evidence.append(scraped_info)
-                    state.audit_notes.append(f"WebResearcher scraped live URL: {word}")
-
         if state.query.include_web_search:
+            await self._research_direct_urls(state, query_text)
+
+        if state.query.include_web_search and settings.web_search_enabled:
             search_query = query_text.strip()
             lower_q = search_query.lower()
             if not any(hint in lower_q for hint in _PRODUCT_INTENT_HINTS):
@@ -280,6 +307,8 @@ class WebResearchAgent(BaseAgent):
                 prod = self._build_web_product(res, state)
                 state.crawled_evidence.append({"product": prod, "url": res["url"], "source": "live_web_search"})
             state.audit_notes.append(f"WebResearcher discovered {len(filtered_results)} live web product results.")
+        elif state.query.include_web_search:
+            state.audit_notes.append("WebResearcher: live web search disabled by configuration; using indexed catalog.")
         else:
             state.audit_notes.append("WebResearcher: Live web search disabled; using indexed catalog.")
 

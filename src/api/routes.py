@@ -1,39 +1,98 @@
 """FastAPI API routes for the Agentic Digital Product Recommendation System."""
 import logging
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+import threading
+import uuid
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from starlette.concurrency import run_in_threadpool
+
 from src.agents.orchestrator import orchestrator
 from src.auth.dependencies import require_scopes
+from src.auth.rate_limit import SlidingWindowRateLimiter, client_key
+from src.config import settings
+from src.data.crawler import CrawlError, crawler
 from src.data.loader import catalog
-from src.data.crawler import crawler
 from src.data.saved_store import history_store, saved_store, vault_store
 from src.lora.evaluation import evaluator
-from src.lora.trainer import LoRATrainer
+from src.lora.trainer import LoRATrainer, LoRATrainingUnavailable, training_readiness
+from src.mcp.server import TOOL_SCOPES, MCPProtocolError, mcp_server
 from src.models.auth import AuthenticatedUser, SavedProductCreate, VaultItemCreate
-from src.models.query import UserQuery
-from src.models.product import DigitalProduct, ProductCategory
-from src.models.recommendation import RecommendationResponse
 from src.models.evaluation import ModelComparisonReport
+from src.models.product import DigitalProduct, ProductCategory
+from src.models.query import UserQuery
+from src.models.recommendation import RecommendationResponse
+from src.security.url_guard import BlockedURLError
 from src.telemetry.otel_audit import audit_logger
 from src.telemetry.sentry_setup import capture_exception
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
+_LORA_TRAINING_LOCK = threading.Lock()
+
+# Expensive endpoints get their own per-client budget; authentication endpoints
+# already have one in auth_routes.
+_RECOMMEND_LIMITER = SlidingWindowRateLimiter(settings.recommend_rate_limit_per_minute, 60.0)
+_CRAWL_LIMITER = SlidingWindowRateLimiter(settings.crawl_rate_limit_per_minute, 60.0)
+
+
+def _internal_error(context: str, exc: Exception) -> HTTPException:
+    """Log the real exception, return a generic message plus a correlation id."""
+    error_id = uuid.uuid4().hex[:12]
+    logger.exception("%s failed [error_id=%s]", context, error_id)
+    capture_exception(exc, {"error_id": error_id, "context": context})
+    return HTTPException(
+        status_code=500,
+        detail={
+            "error": "internal_error",
+            "message": f"{context} failed. Quote this error id when reporting the issue.",
+            "error_id": error_id,
+        },
+    )
+
+
+def _throttle(limiter: SlidingWindowRateLimiter, request: Request, user: Optional[AuthenticatedUser]) -> None:
+    key = f"user:{user.user_id}" if user else f"ip:{client_key(request)}"
+    limiter.check(key)
+
+
+def _sanitize_client_product(product: DigitalProduct) -> DigitalProduct:
+    """Validate a client-supplied product snapshot (SEC-04)."""
+    if not product.source_url.lower().startswith(("http://", "https://")):
+        raise HTTPException(
+            status_code=422,
+            detail="Vault product source_url must be an http(s) URL.",
+        )
+    safe = product.model_copy(deep=True)
+    safe.verified = False
+    safe.metadata = dict(safe.metadata or {})
+    safe.metadata["client_supplied"] = True
+    safe.provenance_source = "client_supplied"
+    return safe
 
 
 @router.post("/recommend", response_model=RecommendationResponse)
 async def get_recommendations(
     query: UserQuery,
-    user: Optional[AuthenticatedUser] = Depends(require_scopes("run:recommend", optional_when_anonymous=True)),
+    request: Request,
+    user: Optional[AuthenticatedUser] = Depends(
+        require_scopes("run:recommend", optional_when_anonymous=True)
+    ),
 ):
-    """Run multi-agent recommendation workflow with hybrid RAG and grounded verification."""
+    """Run the multi-agent recommendation workflow."""
+    _throttle(_RECOMMEND_LIMITER, request, user)
     try:
-        response = await orchestrator.run_workflow(query)
+        # Only authenticated callers may make the server fetch arbitrary URLs.
+        response = await orchestrator.run_workflow(query, allow_url_fetch=user is not None)
         if user:
             audit_logger.record_event(
                 event_type="authorized_recommendation_request",
                 agent_name="OAuth2Guard",
-                payload={"user_id": user.user_id, "role": user.role.value, "query_id": response.query_id},
+                payload={
+                    "user_id": user.user_id,
+                    "role": user.role.value,
+                    "query_id": response.query_id,
+                },
                 trace_id=response.audit_trace_id,
             )
             history_store.record_search(
@@ -52,29 +111,30 @@ async def get_recommendations(
                 ],
             )
         return response
-    except Exception as e:
-        capture_exception(e, {"query": query.model_dump()})
-        raise HTTPException(status_code=500, detail=f"Recommendation workflow error: {str(e)}")
+    except Exception as exc:  # noqa: BLE001 - translate to a safe HTTP error
+        raise _internal_error("Recommendation workflow", exc) from exc
 
 
 @router.get("/products", response_model=List[DigitalProduct])
 async def list_products(
     category: Optional[ProductCategory] = None,
     max_price: Optional[float] = None,
-    _: Optional[AuthenticatedUser] = Depends(require_scopes("read:products", optional_when_anonymous=True)),
+    _: Optional[AuthenticatedUser] = Depends(
+        require_scopes("read:products", optional_when_anonymous=True)
+    ),
 ):
-    """List verified products in catalog with optional filtering."""
+    """List verified products in the catalog with optional filtering."""
     products = catalog.get_all()
     if category:
-        products = [p for p in products if p.category == category]
+        products = [product for product in products if product.category == category]
     if max_price is not None:
         products = [
-            p
-            for p in products
-            if p.pricing.free_tier_available
+            product
+            for product in products
+            if product.pricing.free_tier_available
             or (
-                p.pricing.starting_price_usd_monthly is not None
-                and p.pricing.starting_price_usd_monthly <= max_price
+                product.pricing.starting_price_usd_monthly is not None
+                and product.pricing.starting_price_usd_monthly <= max_price
             )
         ]
     return products
@@ -83,28 +143,28 @@ async def list_products(
 @router.get("/products/{product_id}", response_model=DigitalProduct)
 async def get_product_details(
     product_id: str,
-    _: Optional[AuthenticatedUser] = Depends(require_scopes("read:products", optional_when_anonymous=True)),
+    _: Optional[AuthenticatedUser] = Depends(
+        require_scopes("read:products", optional_when_anonymous=True)
+    ),
 ):
-    """Retrieve verified product details by ID."""
-    prod = catalog.get_by_id(product_id)
-    if not prod:
+    """Retrieve product details by ID."""
+    product = catalog.get_by_id(product_id)
+    if not product:
         raise HTTPException(status_code=404, detail="Product not found in catalog")
-    return prod
+    return product
 
 
 @router.get("/saved")
 async def list_saved_products(user: AuthenticatedUser = Depends(require_scopes("read:products"))):
-    """List personal saved digital product shortlist for the authenticated user."""
+    """List the authenticated user's saved shortlist."""
     records = saved_store.list_for_user(user.user_id)
     enriched = []
-    for rec in records:
-        prod = catalog.get_by_id(rec.product_id)
-        if prod:
-            enriched.append({
-                "product": prod,
-                "note": rec.note,
-                "saved_at": rec.saved_at,
-            })
+    for record in records:
+        product = catalog.get_by_id(record.product_id)
+        if product:
+            enriched.append(
+                {"product": product, "note": record.note, "saved_at": record.saved_at}
+            )
     return {"count": len(enriched), "items": enriched}
 
 
@@ -113,7 +173,7 @@ async def save_product_to_shortlist(
     payload: SavedProductCreate,
     user: AuthenticatedUser = Depends(require_scopes("write:saved")),
 ):
-    """Bookmark a verified catalog product into the authenticated user's shortlist."""
+    """Bookmark a catalog product into the authenticated user's shortlist."""
     if not catalog.get_by_id(payload.product_id):
         raise HTTPException(status_code=404, detail="Product not found in catalog")
     record = saved_store.save_for_user(user.user_id, payload.product_id, payload.note)
@@ -126,15 +186,14 @@ async def remove_saved_product(
     user: AuthenticatedUser = Depends(require_scopes("write:saved")),
 ):
     """Remove a product from the authenticated user's shortlist."""
-    removed = saved_store.remove_for_user(user.user_id, product_id)
-    if not removed:
+    if not saved_store.remove_for_user(user.user_id, product_id):
         raise HTTPException(status_code=404, detail="Saved product not found")
     return {"status": "removed", "product_id": product_id}
 
 
 @router.get("/vault")
 async def list_vault_items(user: AuthenticatedUser = Depends(require_scopes("read:products"))):
-    """List all saved Vault items (including live web search results) for the authenticated user."""
+    """List Vault items for the authenticated user."""
     items = vault_store.list_for_user(user.user_id)
     return {"count": len(items), "items": items}
 
@@ -144,8 +203,14 @@ async def save_to_vault(
     payload: VaultItemCreate,
     user: AuthenticatedUser = Depends(require_scopes("write:saved")),
 ):
-    """Save any recommended product (live web or catalog) into the user's Vault."""
-    record = vault_store.save_item(user.user_id, payload.product, payload.note)
+    """Save a product snapshot into the user's Vault.
+
+    A catalog product is re-read server-side so the stored snapshot cannot be
+    fabricated; a non-catalog snapshot is marked unverified and client-supplied.
+    """
+    catalog_product = catalog.get_by_id(payload.product.id)
+    product = catalog_product.model_copy(deep=True) if catalog_product else _sanitize_client_product(payload.product)
+    record = vault_store.save_item(user.user_id, product, payload.note)
     return {"status": "saved", "record": record}
 
 
@@ -154,9 +219,8 @@ async def remove_from_vault(
     product_id: str,
     user: AuthenticatedUser = Depends(require_scopes("write:saved")),
 ):
-    """Remove an item from the user's Vault."""
-    removed = vault_store.remove_item(user.user_id, product_id)
-    if not removed:
+    """Remove an item from the authenticated user's Vault."""
+    if not vault_store.remove_item(user.user_id, product_id):
         raise HTTPException(status_code=404, detail="Vault item not found")
     return {"status": "removed", "product_id": product_id}
 
@@ -166,7 +230,7 @@ async def list_viewing_history(
     limit: int = 40,
     user: AuthenticatedUser = Depends(require_scopes("read:products")),
 ):
-    """List the authenticated user's search and viewing history."""
+    """List the authenticated user's search history."""
     entries = history_store.list_for_user(user.user_id, limit=limit)
     return {"count": len(entries), "items": entries}
 
@@ -180,36 +244,48 @@ async def clear_viewing_history(user: AuthenticatedUser = Depends(require_scopes
 
 @router.post("/crawl")
 async def crawl_and_index_product(
+    request: Request,
     url: str = Query(..., description="Target product webpage"),
     user: AuthenticatedUser = Depends(require_scopes("write:crawl")),
 ):
-    """Crawl live webpage via Firecrawl or Playwright MCP and ingest into catalog (Admin scope required)."""
+    """Crawl a public page, extract a product, and index it (Admin scope required)."""
+    _throttle(_CRAWL_LIMITER, request, user)
     try:
         scraped = await crawler.scrape_url(url)
         product = await crawler.extract_product_schema(scraped)
         catalog.add_product(product)
         catalog.save()
+        # Re-index in-process so the new product is immediately searchable.
+        orchestrator.refresh_retriever()
         audit_logger.record_event(
             event_type="authorized_crawl_completed",
             agent_name="WebResearcher",
             payload={"url": url, "product_id": product.id, "user_id": user.user_id},
         )
-        return {"status": "success", "message": f"Crawled and indexed {product.name}", "product": product}
-    except Exception as e:
-        capture_exception(e, {"url": url})
-        raise HTTPException(status_code=500, detail=f"Crawl failed: {str(e)}")
+        return {
+            "status": "success",
+            "message": f"Crawled and indexed {product.name}",
+            "product": product,
+        }
+    except BlockedURLError as exc:
+        raise HTTPException(status_code=422, detail=f"Crawl URL is not allowed: {exc}") from exc
+    except CrawlError as exc:
+        raise HTTPException(status_code=502, detail=f"Crawl failed: {exc}") from exc
+    except Exception as exc:  # noqa: BLE001 - translate to a safe HTTP error
+        raise _internal_error("Crawl", exc) from exc
 
 
 @router.get("/evaluate", response_model=ModelComparisonReport)
 async def run_benchmark_evaluation(
-    _: Optional[AuthenticatedUser] = Depends(require_scopes("read:evaluate", optional_when_anonymous=True)),
+    _: Optional[AuthenticatedUser] = Depends(
+        require_scopes("read:evaluate", optional_when_anonymous=True)
+    ),
 ):
-    """Run comparative benchmark: Baseline Zero-shot vs Baseline RAG vs LoRA+RAG."""
+    """Run the measured benchmark: no-retrieval baseline vs Hybrid RAG vs LoRA+RAG."""
     try:
         return await evaluator.run_comparative_benchmark()
-    except Exception as e:
-        capture_exception(e)
-        raise HTTPException(status_code=500, detail=f"Evaluation failed: {str(e)}")
+    except Exception as exc:  # noqa: BLE001 - translate to a safe HTTP error
+        raise _internal_error("Evaluation", exc) from exc
 
 
 @router.get("/audit")
@@ -218,55 +294,143 @@ async def get_audit_trail(
     trace_id: Optional[str] = None,
     user: AuthenticatedUser = Depends(require_scopes("read:audit")),
 ):
-    """Retrieve OpenTelemetry audit log events (self-scoped unless admin:users)."""
+    """Retrieve audit events (self-scoped unless admin:users)."""
     if trace_id:
         events = audit_logger.get_events_for_trace(trace_id)
     else:
         events = audit_logger.get_recent_events(limit=limit)
     if "admin:users" not in user.scopes:
-        events = [e for e in events if e.payload.get("user_id") == user.user_id]
+        events = [event for event in events if event.payload.get("user_id") == user.user_id]
     return {"count": len(events), "events": events}
+
+
+@router.post("/mcp")
+async def mcp_jsonrpc(
+    payload: Dict[str, Any],
+    request: Request,
+    user: AuthenticatedUser = Depends(require_scopes("read:products")),
+):
+    """MCP JSON-RPC 2.0 endpoint over HTTP."""
+    method = payload.get("method")
+    if method == "tools/call":
+        tool_name = (payload.get("params") or {}).get("name")
+        required = TOOL_SCOPES.get(str(tool_name))
+        if required and required not in user.scopes:
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "error": "insufficient_scope",
+                    "message": f"MCP tool '{tool_name}' requires scope '{required}'.",
+                },
+            )
+    try:
+        response = await mcp_server.handle_message(payload)
+    except MCPProtocolError as exc:
+        response = mcp_server._error(payload.get("id"), exc.code, exc.message, exc.data)
+    return response if response is not None else {"jsonrpc": "2.0", "id": None, "result": {}}
 
 
 @router.get("/lora/status")
 async def get_lora_status(
-    _: Optional[AuthenticatedUser] = Depends(require_scopes("read:products", optional_when_anonymous=True)),
+    _: Optional[AuthenticatedUser] = Depends(
+        require_scopes("read:products", optional_when_anonymous=True)
+    ),
 ):
-    """Get LoRA adapter fine-tuning configuration and status."""
+    """Report real adapter artifacts and whether genuine training can run."""
     from src.lora.config import default_lora_config
     from src.lora.inference import lora_inference
+
+    readiness = training_readiness()
+    adapter_dir = lora_inference.adapter_path
+    adapter_files = (
+        sorted(path.name for path in adapter_dir.iterdir() if path.is_file())
+        if adapter_dir.exists()
+        else []
+    )
     return {
         "adapter_loaded": lora_inference.is_loaded,
-        "base_model": "meta-llama/Meta-Llama-3-8B-Instruct",
+        "adapter_path": str(adapter_dir),
+        "adapter_files": adapter_files,
+        "base_model": readiness["model"],
         "hyperparameters": default_lora_config.model_dump(),
+        "training_ready": readiness["ready"],
+        "training_blockers": readiness["blockers"],
+        "training_notes": readiness["notes"],
+        "quantization": readiness["quantization"],
     }
 
 
 @router.post("/lora/train")
 async def trigger_lora_training(user: AuthenticatedUser = Depends(require_scopes("admin:lora"))):
-    """Trigger LoRA/QLoRA adapter fine-tuning pipeline (Admin scope required)."""
+    """Run genuine PEFT/QLoRA training (Admin scope required)."""
+    if not _LORA_TRAINING_LOCK.acquire(blocking=False):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "lora_training_in_progress",
+                "message": "A LoRA training run is already in progress.",
+            },
+        )
     try:
         trainer = LoRATrainer()
-        result = trainer.train()
+        result = await run_in_threadpool(trainer.train, settings.lora_dataset_file)
         audit_logger.record_event(
             event_type="authorized_lora_training",
             agent_name="LoRATrainer",
-            payload={"user_id": user.user_id, "status": result.get("status")},
+            payload={
+                "user_id": user.user_id,
+                "status": result.get("status"),
+                "adapter_type": result.get("adapter_type"),
+                "train_loss": result.get("train_loss"),
+                "eval_loss": result.get("eval_loss"),
+            },
         )
         return {"status": "success", "training_results": result}
-    except Exception as e:
-        capture_exception(e)
-        raise HTTPException(status_code=500, detail=f"LoRA training failed: {str(e)}")
+    except LoRATrainingUnavailable as exc:
+        audit_logger.record_event(
+            event_type="lora_training_unavailable",
+            agent_name="LoRATrainer",
+            payload={"user_id": user.user_id, "reason": exc.reason},
+            status="WARNING",
+        )
+        raise HTTPException(
+            status_code=501,
+            detail={
+                "error": "lora_training_unavailable",
+                "message": exc.reason,
+                "remediation": exc.remediation,
+            },
+        ) from exc
+    except Exception as exc:  # noqa: BLE001 - translate to a safe HTTP error
+        raise _internal_error("LoRA training", exc) from exc
+    finally:
+        _LORA_TRAINING_LOCK.release()
 
 
 @router.get("/health")
 async def health_check():
-    """Service health check with telemetry and OAuth 2.0 status."""
+    """Service health, capability, and telemetry status."""
+    from src.lora.inference import lora_inference
+
+    # Report the actual retrieval backend without building a throwaway index.
+    backend = "tfidf"
+    try:
+        from src.retrieval.vector_store import SentenceTransformer
+
+        if SentenceTransformer is not None and settings.embedding_backend != "tfidf":
+            backend = "sentence-transformers"
+    except Exception:  # noqa: BLE001 - optional dependency
+        backend = "tfidf"
+
     return {
         "status": "healthy",
         "service": "Agentic Digital Product Recommender",
         "catalog_size": len(catalog.get_all()),
-        "opentelemetry_enabled": True,
-        "sentry_enabled": True,
+        "embeddings_backend": backend,
+        "web_search_enabled": settings.web_search_enabled,
+        "auth_enforced": settings.auth_enforce_all,
+        "lora_adapter_loaded": lora_inference.is_loaded,
+        "opentelemetry_enabled": bool(settings.otel_exporter_otlp_endpoint),
+        "sentry_enabled": bool(settings.sentry_dsn),
         "oauth2_enabled": True,
     }

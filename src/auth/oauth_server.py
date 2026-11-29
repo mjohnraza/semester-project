@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Set
 from urllib.parse import urlparse
 
 from src.auth.email_service import send_verification_email
+from src.data.persistence import atomic_write_json
 from src.auth.oauth_state import oauth_state
 from src.auth.security import (
     TokenValidationError,
@@ -130,32 +131,51 @@ class OAuth2IdentityStore:
                 except Exception as exc:
                     logger.warning("Failed to load %s, reseeding defaults: %s", self.users_file, exc)
 
-            # Seed default service accounts representing each RBAC tier
-            seed_specs = [
-                ("usr_admin_01", "admin@recommender.local", "Ada Sterling", UserRole.ADMIN, "AdminPass!2026"),
-                ("usr_analyst_01", "analyst@recommender.local", "Marcus Vance", UserRole.ANALYST, "AnalystPass!2026"),
-                ("usr_viewer_01", "viewer@recommender.local", "Elena Rostova", UserRole.VIEWER, "ViewerPass!2026"),
-            ]
-            for uid, email, name, role, pw in seed_specs:
-                pw_hash, salt = hash_password(pw)
-                rec = UserRecord(
-                    id=uid,
-                    email=email,
-                    name=name,
-                    role=role,
-                    password_hash=pw_hash,
-                    password_salt=salt,
-                    provider="local",
-                    email_verified=True,
+            # Development-only seed accounts. Well-known passwords must never
+            # exist outside a local environment, so seeding requires both a
+            # development APP_ENV and an explicit SEED_DEV_USERS=true opt-in.
+            environment = (settings.app_env or "development").strip().lower()
+            if settings.seed_dev_users and environment in {
+                "development",
+                "dev",
+                "test",
+                "testing",
+                "local",
+            }:
+                seed_specs = [
+                    ("usr_admin_01", "admin@recommender.local", "Ada Sterling", UserRole.ADMIN, "AdminPass!2026"),
+                    ("usr_analyst_01", "analyst@recommender.local", "Marcus Vance", UserRole.ANALYST, "AnalystPass!2026"),
+                    ("usr_viewer_01", "viewer@recommender.local", "Elena Rostova", UserRole.VIEWER, "ViewerPass!2026"),
+                ]
+                for uid, email, name, role, pw in seed_specs:
+                    pw_hash, salt = hash_password(pw)
+                    rec = UserRecord(
+                        id=uid,
+                        email=email,
+                        name=name,
+                        role=role,
+                        password_hash=pw_hash,
+                        password_salt=salt,
+                        provider="local",
+                        email_verified=True,
+                    )
+                    self._users_by_id[rec.id] = rec
+                    self._users_by_email[rec.email.lower()] = rec.id
+                self._save_users()
+                logger.warning(
+                    "Seeded development accounts with well-known passwords because "
+                    "SEED_DEV_USERS=true. Never enable this outside local development."
                 )
-                self._users_by_id[rec.id] = rec
-                self._users_by_email[rec.email.lower()] = rec.id
-            self._save_users()
+            else:
+                logger.warning(
+                    "No user records found at %s and development seeding is disabled; "
+                    "register an account or set SEED_DEV_USERS=true only in local development.",
+                    self.users_file,
+                )
 
     def _save_users(self) -> None:
-        self.users_file.parent.mkdir(parents=True, exist_ok=True)
         payload = [u.model_dump(mode="json") for u in self._users_by_id.values()]
-        self.users_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        atomic_write_json(self.users_file, payload)
 
     @staticmethod
     def _to_public(user: UserRecord, scopes: Optional[List[str]] = None) -> UserPublic:

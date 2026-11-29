@@ -9,7 +9,7 @@ from src.agents.orchestrator import orchestrator
 from src.config import settings
 from src.models.query import UserQuery
 from src.lora.evaluation import evaluator
-from src.lora.trainer import LoRATrainer
+from src.lora.trainer import LoRATrainer, LoRATrainingUnavailable
 from src.telemetry.otel_audit import audit_logger
 from src.data.crawler import crawler
 
@@ -90,11 +90,21 @@ def evaluate_command(args):
 
 
 def train_lora_command(args):
-    """Execute LoRA adapter training."""
+    """Execute real PEFT/QLoRA adapter training."""
     console.print("[bold cyan]🚀 Initializing LoRA Adapter Fine-Tuning Pipeline...[/bold cyan]")
-    trainer = LoRATrainer()
-    result = trainer.train()
-    console.print(f"[bold green]✓ Training Complete![/bold green] Adapter status: {result['status']}, Train loss: {result['train_loss']}")
+    try:
+        trainer = LoRATrainer()
+        result = trainer.train(settings.lora_dataset_file)
+    except LoRATrainingUnavailable as exc:
+        console.print(f"[bold red]Training unavailable:[/bold red] {exc.reason}")
+        console.print(f"[yellow]Remediation:[/yellow] {exc.remediation}")
+        raise SystemExit(2) from exc
+
+    console.print(
+        f"[bold green]✓ Training complete[/bold green] · adapter={result.get('adapter_type')} "
+        f"· train_loss={result.get('train_loss')} · eval_loss={result.get('eval_loss')} "
+        f"· files={result.get('adapter_files')}"
+    )
 
 
 def audit_command(args):

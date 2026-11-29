@@ -18,6 +18,15 @@ os.environ["OAUTH_STATE_FILE"] = os.path.join(_TEST_DATA_DIR, "oauth_state.sqlit
 os.environ["OTEL_AUDIT_LOG_FILE"] = os.path.join(_TEST_DATA_DIR, "audit_telemetry.log")
 # Keep the ranking agent offline: no vLLM server is available during tests.
 os.environ["VLLM_BASE_URL"] = ""
+# Never download a model or launch a real training run from the test suite.
+os.environ["LORA_TRAINING_ENABLED"] = "false"
+os.environ["LORA_ALLOW_MODEL_DOWNLOAD"] = "false"
+# No live DuckDuckGo/Firecrawl traffic or source re-fetching in tests.
+os.environ["WEB_SEARCH_ENABLED"] = "false"
+os.environ["EVIDENCE_LIVE_VERIFICATION"] = "false"
+# Tests exercise the development seed accounts on purpose; production requires
+# a real user database and refuses this flag outside a development APP_ENV.
+os.environ["SEED_DEV_USERS"] = "true"
 
 
 def pytest_sessionfinish(session, exitstatus):
@@ -31,7 +40,7 @@ import pytest  # noqa: E402  (import after the environment is configured)
 @pytest.fixture(autouse=True)
 def _reset_auth_rate_limiters():
     """Give every test a clean authentication throttle budget."""
-    from src.api import auth_routes
+    from src.api import auth_routes, routes
 
     limiters = (
         auth_routes._login_limiter,
@@ -40,6 +49,8 @@ def _reset_auth_rate_limiters():
         auth_routes._token_limiter,
         auth_routes._verify_limiter,
         auth_routes._resend_limiter,
+        routes._RECOMMEND_LIMITER,
+        routes._CRAWL_LIMITER,
     )
     for limiter in limiters:
         limiter.reset()

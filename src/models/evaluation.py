@@ -29,3 +29,8 @@ class ModelComparisonReport(BaseModel):
     improvement_ndcg_pct: float
     improvement_mrr_pct: float
     summary: str
+    # Provenance of the numbers above: which arms were really executed, how
+    # each metric is defined, and whether a trained adapter took part.
+    lora_adapter_loaded: bool = False
+    evaluation_notes: List[str] = Field(default_factory=list)
+    metric_definitions: Dict[str, str] = Field(default_factory=dict)

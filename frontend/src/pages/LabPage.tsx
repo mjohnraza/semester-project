@@ -125,7 +125,7 @@ export const LabPage: React.FC = () => {
               <div className="row-between">
                 <span className="italic-label">Base Model &amp; Config</span>
                 <span className={`tag ${loraStatus.adapter_loaded ? 'tag-success' : 'tag-gold'}`}>
-                  {loraStatus.adapter_loaded ? 'Adapter Loaded' : 'Fallback Ready'}
+                  {loraStatus.adapter_loaded ? 'Adapter Loaded' : 'No Trained Adapter'}
                 </span>
               </div>
               <div className="mono small" style={{ fontSize: '0.78rem' }}>
@@ -137,6 +137,26 @@ export const LabPage: React.FC = () => {
                 {String(loraStatus.hyperparameters.lora_dropout)} · 4-bit=
                 {String(loraStatus.hyperparameters.use_qlora_4bit)}
               </div>
+              {loraStatus.adapter_files && loraStatus.adapter_files.length > 0 && (
+                <div className="mono small" style={{ fontSize: '0.72rem' }}>
+                  Files: {loraStatus.adapter_files.join(', ')}
+                </div>
+              )}
+              {!loraStatus.training_ready && (
+                <div className="small" style={{ color: 'var(--status-warning)' }}>
+                  Training unavailable:
+                  <ul className="editorial-list" style={{ margin: '4px 0 0' }}>
+                    {(loraStatus.training_blockers || ['Configuration incomplete']).map((blocker) => (
+                      <li key={blocker}>{blocker}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {(loraStatus.training_notes || []).map((note) => (
+                <div key={note} className="small" style={{ color: 'var(--ink-soft)' }}>
+                  {note}
+                </div>
+              ))}
             </div>
           )}
 
@@ -151,8 +171,9 @@ export const LabPage: React.FC = () => {
 
           {trainResult && (
             <div className="status-callout success mono" style={{ fontSize: '0.78rem' }}>
-              Status: {String(trainResult.status)} · Train Loss: {String(trainResult.train_loss)} · Eval Loss:{' '}
-              {String(trainResult.eval_loss)}
+              Status: {String(trainResult.status)} · Adapter: {String(trainResult.adapter_type)} · Train Loss:{' '}
+              {String(trainResult.train_loss)} · Eval Loss: {String(trainResult.eval_loss)} · Device:{' '}
+              {String(trainResult.device)}
             </div>
           )}
         </section>

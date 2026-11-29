@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src.config import settings
+from src.data.persistence import atomic_write_json
 from src.models.auth import HistoryEntryRecord, SavedProductRecord, VaultItemRecord
 from src.models.product import DigitalProduct
 
@@ -31,9 +32,8 @@ class SavedProductsStore:
                 self._items = []
 
     def _save(self) -> None:
-        self.data_file.parent.mkdir(parents=True, exist_ok=True)
         payload = [item.model_dump(mode="json") for item in self._items]
-        self.data_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        atomic_write_json(self.data_file, payload)
 
     def list_for_user(self, user_id: str) -> List[SavedProductRecord]:
         with self._lock:
@@ -85,9 +85,8 @@ class VaultStore:
                 self._items = []
 
     def _save(self) -> None:
-        self.data_file.parent.mkdir(parents=True, exist_ok=True)
         payload = [item.model_dump(mode="json") for item in self._items]
-        self.data_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        atomic_write_json(self.data_file, payload)
 
     def list_for_user(self, user_id: str) -> List[VaultItemRecord]:
         with self._lock:
@@ -145,9 +144,8 @@ class ViewingHistoryStore:
                 self._entries = []
 
     def _save(self) -> None:
-        self.data_file.parent.mkdir(parents=True, exist_ok=True)
         payload = [entry.model_dump(mode="json") for entry in self._entries[-200:]]
-        self.data_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        atomic_write_json(self.data_file, payload)
 
     def record_search(
         self,

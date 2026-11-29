@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from src.config import settings
 from src.models.product import DigitalProduct, ProductCategory
+from src.data.persistence import atomic_write_json
 from src.data.preprocessor import DataPreprocessor
 
 logger = logging.getLogger(__name__)
@@ -53,10 +54,8 @@ class ProductCatalog:
 
     def save(self) -> None:
         """Persist catalog back to file."""
-        self.data_file.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.data_file, "w", encoding="utf-8") as f:
-            data = [p.model_dump(mode="json") for p in self._products.values()]
-            json.dump(data, f, indent=2, default=str)
+        data = [p.model_dump(mode="json") for p in self._products.values()]
+        atomic_write_json(self.data_file, data)
 
 
 # Global singleton instance

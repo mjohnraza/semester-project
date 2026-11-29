@@ -212,7 +212,11 @@ export const StudioPage: React.FC = () => {
               <label className="field-label" htmlFor="studioBudget">
                 Max Budget:{' '}
                 <strong style={{ color: 'var(--gold)' }}>
-                  {budget === 0 ? 'Any / Free' : `$${budget}/mo`}
+                  {budget === 0
+                    ? mustOss
+                      ? 'Free ($0, OSS only)'
+                      : 'No limit'
+                    : `$${budget}/mo`}
                 </strong>
               </label>
               <input
