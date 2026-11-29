@@ -360,9 +360,9 @@ def test_user_registration_role_update_and_spa_serving():
     root_res = client.get("/")
     assert root_res.status_code == 200
     assert "text/html" in root_res.headers.get("content-type", "")
-    assets = re.findall(r'/assets/[^"\']+', root_res.text)
-    assert len(assets) >= 2
-    for asset_path in assets:
+    asset_paths = re.findall(r'/assets/[^"\'&]+', root_res.text)
+    assert len(asset_paths) >= 2
+    for asset_path in asset_paths:
         assert client.get(asset_path).status_code == 200
 
     oauth_route_res = client.get("/oauth/authorize")
