@@ -69,17 +69,48 @@ flowchart TD
 
 ## 🧮 Cost-Control Layers
 
-The workflow applies seven production cost controls, implemented under `src/optimization/`:
+The workflow applies seven production cost controls, implemented under `src/optimization/`. Responses now expose `deterministic`, `cache_hit`, `model_tier`, `model_routing_reason`, and `guardrails` so routing decisions stay auditable.
 
-1. **Deterministic first** — exact product IDs and structured catalog lookups/filters bypass web research and model reranking (`DETERMINISTIC_FIRST_ENABLED`).
-2. **Model tiering** — ranking chooses a small/mid/large model alias from query complexity (`MODEL_TIER_SMALL`, `MODEL_TIER_MID`, `MODEL_TIER_LARGE`; blank falls back to `VLLM_MODEL`).
-3. **Context engineering** — only surviving candidates and provenance enter the ranking stage; evidence and audit notes are bounded (`CONTEXT_MAX_EVIDENCE_ENTRIES`, `CONTEXT_MAX_NOTES`).
-4. **Tool-call optimization** — web-search, URL-fetch, and live-verification calls are cached, validated, and loop-guarded (`TOOL_LOOP_WINDOW_SECONDS`, `TOOL_LOOP_MAX_REPEATS`).
+1. **Deterministic first** — exact product IDs and structured catalog lookups/filters bypass web research and model reranking when `DETERMINISTIC_FIRST_ENABLED=true`.
+2. **Model tiering** — ranking selects a small/mid/large model alias from query complexity via `MODEL_TIER_SMALL`, `MODEL_TIER_MID`, `MODEL_TIER_LARGE` (blank falls back to `VLLM_MODEL`).
+3. **Context engineering** — only surviving candidates and provenance enter ranking; evidence and audit notes are bounded by `CONTEXT_MAX_EVIDENCE_ENTRIES` and `CONTEXT_MAX_NOTES`.
+4. **Tool-call optimization** — web-search, URL-fetch, and live-verification calls are cached, validated, and loop-guarded by `TOOL_LOOP_WINDOW_SECONDS` and `TOOL_LOOP_MAX_REPEATS`.
 5. **Async/parallel execution** — BM25 and vector retrieval run together; independent URL fetches and verification re-fetches run concurrently.
 6. **Caching** — response, retrieval, query-embedding, and tool-result caches with bounded TTLs (`RESPONSE_CACHE_TTL_SECONDS`, `RETRIEVAL_CACHE_TTL_SECONDS`, `TOOL_CACHE_TTL_SECONDS`, `EMBEDDING_CACHE_MAX_ENTRIES`). Catalog reloads clear all pipeline caches.
-7. **Guardrails and early exit** — maximum stage count, per-stage and total timeouts, and early exit when retrieval yields nothing (`AGENT_MAX_STEPS`, `AGENT_STEP_TIMEOUT_SECONDS`, `AGENT_TOTAL_TIMEOUT_SECONDS`).
+7. **Guardrails and early exit** — maximum stage count, per-stage and total timeouts, and early exit when retrieval yields nothing via `AGENT_MAX_STEPS`, `AGENT_STEP_TIMEOUT_SECONDS`, and `AGENT_TOTAL_TIMEOUT_SECONDS`.
 
-Responses expose `deterministic`, `cache_hit`, `model_tier`, `model_routing_reason`, and `guardrails` so routing decisions stay auditable.
+New cost-control settings are added under `src/config.py` and examples in `.env.example`:
+
+- `DETERMINISTIC_FIRST_ENABLED` — enable catalog-only routing for lookups and filters.
+- `MODEL_TIER_SMALL` / `MODEL_TIER_MID` / `MODEL_TIER_LARGE` — per-tier model aliases (blank == `VLLM_MODEL`).
+- `CACHE_ENABLED` / `RESPONSE_CACHE_TTL_SECONDS` / `RESPONSE_CACHE_MAX_ENTRIES`
+- `RETRIEVAL_CACHE_TTL_SECONDS` / `RETRIEVAL_CACHE_MAX_ENTRIES`
+- `EMBEDDING_CACHE_MAX_ENTRIES`
+- `TOOL_CACHE_TTL_SECONDS` / `TOOL_CACHE_MAX_ENTRIES` / `TOOL_LOOP_WINDOW_SECONDS` / `TOOL_LOOP_MAX_REPEATS`
+- `AGENT_MAX_STEPS` / `AGENT_STEP_TIMEOUT_SECONDS` / `AGENT_TOTAL_TIMEOUT_SECONDS`
+- `CONTEXT_MAX_EVIDENCE_ENTRIES` / `CONTEXT_MAX_EVIDENCE_CHARS` / `CONTEXT_MAX_NOTES`
+
+New or updated source modules:
+
+- `src/optimization/` — caching, deterministic routing, model-tier router, context compaction, tool-guard, and workflow guardrails.
+- `src/optimization/cache.py` — bounded TTL caches with `response_cache`, `retrieval_cache`, `embedding_cache`, `tool_cache`, invalidation on catalog reload, and `clear_pipeline_caches()`.
+- `src/optimization/deterministic.py` — exact-ID lookups and structured catalog filters that skip search and model calls.
+- `src/optimization/model_router.py` — explicit small/mid/large model selection per request.
+- `src/optimization/context.py` — context compaction that keeps only surviving candidates and bounded evidence excerpts.
+- `src/optimization/tool_guard.py` — cache, output validation, and repeat-loop guards for tool calls.
+- `src/optimization/guardrails.py` — step-count, per-stage and total-timeout limits with early exit.
+- `src/agents/orchestrator.py` — deterministic fast path, context compaction, caching, and guardrails wired into the workflow.
+- `src/agents/ranking_agent.py` — model-tier routing, deterministic skip of the model, and tier-informed ranking result.
+- `src/agents/web_researcher.py` — guarded, cached, parallel direct-URL fetches and guarded web search.
+- `src/agents/verifier_agent.py` — parallel, guarded live verification calls.
+- `src/retrieval/hybrid_retriever.py` — concurrent BM25 + vector retrieval and retrieval cache.
+- `src/retrieval/vector_store.py` — query-embedding cache with corpus-aware keys.
+- `src/lora/vllm_client.py` — optional `model_name` parameter on rerank.
+- `src/agents/state.py`, `src/models/recommendation.py` — new cost-control diagnostics fields.
+- `src/config.py` — new cost-control settings.
+- `tests/test_optimization.py` — new tests for routing, tiering, caching, tools guards, and guardrail limits.
+- `.env.example` — examples for the new settings.
+- `README.md` — documented cost-control layers.
 
 ---
 
