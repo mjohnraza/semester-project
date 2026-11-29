@@ -2,7 +2,14 @@
 from src.lora.config import LoRAHyperparameters, default_lora_config
 from src.lora.dataset import LoRADatasetGenerator
 from src.lora.trainer import LoRATrainer
-from src.lora.inference import LoRAInferenceEngine, lora_inference
+from src.lora.inference import (
+    LoRAInferenceEngine,
+    clear_model_cache,
+    invalidate_adapter_cache,
+    invalidate_model_cache,
+    lora_inference,
+    reset_model_cache,
+)
 from src.lora.evaluation import RecommendationEvaluator, evaluator
 from src.lora.vllm_client import (
     VLLMLoRAClient,
@@ -16,7 +23,11 @@ __all__ = [
     "LoRADatasetGenerator",
     "LoRATrainer",
     "LoRAInferenceEngine",
+    "clear_model_cache",
+    "invalidate_adapter_cache",
+    "invalidate_model_cache",
     "lora_inference",
+    "reset_model_cache",
     "RecommendationEvaluator",
     "evaluator",
     "VLLMLoRAClient",

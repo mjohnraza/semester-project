@@ -516,6 +516,16 @@ class LoRATrainer:
                 f"{out_dir}. Refusing to report success."
             )
 
+        # Drop any cached model/tokenizer so the new weights are loaded.
+        try:
+            from src.lora.inference import invalidate_model_cache
+
+            invalidate_model_cache(out_dir)
+            if str(settings.lora_adapter_path) != str(out_dir):
+                invalidate_model_cache(settings.lora_adapter_path)
+        except Exception:  # pragma: no cover - cache invalidation is best-effort
+            logger.debug("Could not invalidate LoRA model cache", exc_info=True)
+
         duration = round(time.perf_counter() - started, 2)
         train_loss = train_result.metrics.get("train_loss")
         eval_loss = eval_metrics.get("eval_loss")

@@ -82,4 +82,12 @@ def rollback_adapter(version_name: str, target: str | Path | None = None) -> Pat
     if target_path.exists():
         shutil.rmtree(target_path)
     shutil.copytree(source_path, target_path)
+
+    # Drop any cached model/tokenizer so the restored weights are loaded.
+    try:
+        from src.lora.inference import invalidate_model_cache
+
+        invalidate_model_cache(target_path)
+    except Exception:  # pragma: no cover - cache invalidation is best-effort
+        pass
     return target_path
