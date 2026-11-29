@@ -81,6 +81,13 @@ def resolve_training_model() -> str:
     return (settings.lora_training_model or settings.base_llm_model).strip()
 
 
+def effective_lora_config() -> LoRAHyperparameters:
+    """Return the hyperparameters a training run will actually use."""
+    return default_lora_config.model_copy(
+        update={"num_train_epochs": settings.lora_train_epochs}
+    )
+
+
 def training_readiness() -> Dict[str, Any]:
     """Describe whether training can run, with every blocker and its fix."""
     model_name = resolve_training_model()
@@ -267,8 +274,9 @@ def _build_collator(tokenizer: Any):
 class LoRATrainer:
     """Trains a PEFT LoRA adapter and persists real weight tensors."""
 
-    def __init__(self, config: LoRAHyperparameters = default_lora_config):
-        self.config = config
+    def __init__(self, config: Optional[LoRAHyperparameters] = None):
+        # An explicit config wins; otherwise honour LORA_TRAIN_EPOCHS.
+        self.config = config or effective_lora_config()
 
     def _load_model_and_tokenizer(self, model_name: str, use_4bit: bool):
         import torch

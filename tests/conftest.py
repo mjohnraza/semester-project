@@ -21,6 +21,9 @@ os.environ["VLLM_BASE_URL"] = ""
 # Never download a model or launch a real training run from the test suite.
 os.environ["LORA_TRAINING_ENABLED"] = "false"
 os.environ["LORA_ALLOW_MODEL_DOWNLOAD"] = "false"
+# Point at a directory with no adapter artifacts so a developer's locally trained
+# adapter cannot change benchmark/status expectations or make tests load it.
+os.environ["LORA_ADAPTER_PATH"] = os.path.join(_TEST_DATA_DIR, "no-adapter")
 # No live DuckDuckGo/Firecrawl traffic or source re-fetching in tests.
 os.environ["WEB_SEARCH_ENABLED"] = "false"
 os.environ["EVIDENCE_LIVE_VERIFICATION"] = "false"

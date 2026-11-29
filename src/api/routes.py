@@ -337,8 +337,8 @@ async def get_lora_status(
     ),
 ):
     """Report real adapter artifacts and whether genuine training can run."""
-    from src.lora.config import default_lora_config
     from src.lora.inference import lora_inference
+    from src.lora.trainer import effective_lora_config
 
     readiness = training_readiness()
     adapter_dir = lora_inference.adapter_path
@@ -352,7 +352,7 @@ async def get_lora_status(
         "adapter_path": str(adapter_dir),
         "adapter_files": adapter_files,
         "base_model": readiness["model"],
-        "hyperparameters": default_lora_config.model_dump(),
+        "hyperparameters": effective_lora_config().model_dump(),
         "training_ready": readiness["ready"],
         "training_blockers": readiness["blockers"],
         "training_notes": readiness["notes"],

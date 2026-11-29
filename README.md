@@ -136,6 +136,9 @@ LORA_TRAINING_ENABLED=true
 LORA_TRAINING_MODEL="Qwen/Qwen2.5-0.5B-Instruct"
 LORA_ALLOW_MODEL_DOWNLOAD=true
 LORA_DATASET_FILE="data/lora_train_dataset.jsonl"
+# The curated starter dataset is tiny; a few dozen epochs are often needed
+# before the adapter reliably emits JSON rankings.
+LORA_TRAIN_EPOCHS=20
 ```
 
 Then run training from the CLI or the admin Lab:

@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     lora_allow_model_download: bool = False
     lora_training_model: Optional[str] = None
     lora_dataset_file: str = "data/lora_train_dataset.jsonl"
+    # Epochs for a training run. The curated starter dataset is tiny, so more
+    # epochs than the library default are often needed for a usable adapter.
+    lora_train_epochs: int = 3
     lora_eval_ratio: float = 0.25
     lora_gradient_accumulation_steps: int = 1
 

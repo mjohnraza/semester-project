@@ -60,6 +60,9 @@ telemetry_audit.log
 *.swp
 *.swo
 
+# Locally downloaded base models (hundreds of MB; re-fetch instead)
+models/base/
+
 # Frontend & runtime user data
 frontend/node_modules/
 data/users.json

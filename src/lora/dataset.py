@@ -1,4 +1,5 @@
 """Instruction-tuning dataset generator for digital product recommendations."""
+import itertools
 import json
 from pathlib import Path
 from typing import Any, Dict, List
@@ -62,48 +63,68 @@ class LoRADatasetGenerator:
 
         samples: List[Dict[str, Any]] = []
 
+        def add_samples(
+            user_prompt: str,
+            candidates: List[DigitalProduct],
+            preferred_ranking: List[str],
+            explanation: str,
+        ) -> None:
+            """Add one example per candidate listing order.
+
+            The target ranking never changes, so the adapter cannot learn to
+            copy the order in which the candidates happen to be listed.
+            """
+            by_id = {product.id: product for product in candidates}
+            orders = list(
+                dict.fromkeys(
+                    tuple(product.id for product in order)
+                    for order in itertools.permutations(candidates)
+                )
+            )
+            for order in orders:
+                samples.append(
+                    cls.generate_instruction_example(
+                        user_prompt=user_prompt,
+                        candidates=[by_id[product_id] for product_id in order],
+                        preferred_ranking=preferred_ranking,
+                        explanation=explanation,
+                    )
+                )
+
         # Sample 1: Vector DB
         if "qdrant-vector-db" in prod_map and "chroma-vector-db" in prod_map:
-            samples.append(
-                cls.generate_instruction_example(
-                    user_prompt="I need an open-source vector database for Python with metadata filtering and zero budget",
-                    candidates=[prod_map["qdrant-vector-db"], prod_map["chroma-vector-db"], prod_map.get("pinecone-vector-db", products[0])],
-                    preferred_ranking=["qdrant-vector-db", "chroma-vector-db", "pinecone-vector-db"],
-                    explanation="Qdrant and Chroma are 100% open-source under Apache-2.0 with rich filtering; Pinecone is closed-source cloud.",
-                )
+            add_samples(
+                user_prompt="I need an open-source vector database for Python with metadata filtering and zero budget",
+                candidates=[prod_map["qdrant-vector-db"], prod_map["chroma-vector-db"], prod_map.get("pinecone-vector-db", products[0])],
+                preferred_ranking=["qdrant-vector-db", "chroma-vector-db", "pinecone-vector-db"],
+                explanation="Qdrant and Chroma are 100% open-source under Apache-2.0 with rich filtering; Pinecone is closed-source cloud.",
             )
 
         # Sample 2: Web Scraping & Crawling
         if "firecrawl-crawler" in prod_map and "playwright-framework" in prod_map:
-            samples.append(
-                cls.generate_instruction_example(
-                    user_prompt="Best tool for web scraping dynamic JavaScript pages to extract markdown for LLMs",
-                    candidates=[prod_map["firecrawl-crawler"], prod_map["playwright-framework"]],
-                    preferred_ranking=["firecrawl-crawler", "playwright-framework"],
-                    explanation="Firecrawl directly outputs clean markdown tailored for LLM contexts; Playwright is ideal for low-level browser automation.",
-                )
+            add_samples(
+                user_prompt="Best tool for web scraping dynamic JavaScript pages to extract markdown for LLMs",
+                candidates=[prod_map["firecrawl-crawler"], prod_map["playwright-framework"]],
+                preferred_ranking=["firecrawl-crawler", "playwright-framework"],
+                explanation="Firecrawl directly outputs clean markdown tailored for LLM contexts; Playwright is ideal for low-level browser automation.",
             )
 
         # Sample 3: Multi-agent orchestration
         if "langgraph-agent-framework" in prod_map:
-            samples.append(
-                cls.generate_instruction_example(
-                    user_prompt="Framework for building stateful multi-agent workflows with human in the loop",
-                    candidates=[prod_map["langgraph-agent-framework"]],
-                    preferred_ranking=["langgraph-agent-framework"],
-                    explanation="LangGraph offers native cyclic graph orchestration with state persistence and human-in-the-loop checkpoints.",
-                )
+            add_samples(
+                user_prompt="Framework for building stateful multi-agent workflows with human in the loop",
+                candidates=[prod_map["langgraph-agent-framework"]],
+                preferred_ranking=["langgraph-agent-framework"],
+                explanation="LangGraph offers native cyclic graph orchestration with state persistence and human-in-the-loop checkpoints.",
             )
 
         # Sample 4: Observability & APM
         if "opentelemetry-standard" in prod_map and "sentry-monitoring" in prod_map:
-            samples.append(
-                cls.generate_instruction_example(
-                    user_prompt="Vendor-neutral standard for audit telemetry and distributed tracing across microservices",
-                    candidates=[prod_map["opentelemetry-standard"], prod_map["sentry-monitoring"]],
-                    preferred_ranking=["opentelemetry-standard", "sentry-monitoring"],
-                    explanation="OpenTelemetry is the vendor-neutral CNCF open standard for traces and audit events, while Sentry excels in application error tracking.",
-                )
+            add_samples(
+                user_prompt="Vendor-neutral standard for audit telemetry and distributed tracing across microservices",
+                candidates=[prod_map["opentelemetry-standard"], prod_map["sentry-monitoring"]],
+                preferred_ranking=["opentelemetry-standard", "sentry-monitoring"],
+                explanation="OpenTelemetry is the vendor-neutral CNCF open standard for traces and audit events, while Sentry excels in application error tracking.",
             )
 
         # Write to JSONL

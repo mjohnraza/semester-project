@@ -215,6 +215,8 @@ class RecommendationEvaluator:
         adapter_loaded = lora_inference.is_loaded
         lora_lists: List[List[DigitalProduct]] = []
         lora_latencies: List[float] = []
+        adapter_measured = 0
+        adapter_reordered = 0
 
         if adapter_loaded:
             for query, rag_products in zip(user_queries, rag_lists):
@@ -227,11 +229,20 @@ class RecommendationEvaluator:
                     # Keep any candidate the model omitted at the end.
                     ordered.extend(product for product in rag_products if product not in ordered)
                     lora_lists.append(ordered[: query.top_k])
+                    adapter_measured += 1
+                    rag_ids = [product.id for product in rag_products[: query.top_k]]
+                    if [product.id for product in ordered[: query.top_k]] != rag_ids:
+                        adapter_reordered += 1
                 except (LoRAInferenceUnavailable, RuntimeError, OSError) as exc:
                     logger.warning("LoRA adapter inference failed during evaluation: %s", exc)
                     notes.append(f"LoRA arm fell back to RAG ordering: {exc}")
                     lora_lists.append(list(rag_products))
                 lora_latencies.append((time.perf_counter() - started) * 1000.0)
+            notes.append(
+                f"The trained adapter produced the LoRA+RAG ordering for "
+                f"{adapter_measured}/{len(user_queries)} benchmark queries; "
+                f"{adapter_reordered} of those orderings differ from Hybrid RAG."
+            )
         else:
             notes.append(
                 "No trained adapter weights are present, so the LoRA+RAG arm mirrors "
