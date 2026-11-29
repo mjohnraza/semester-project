@@ -19,6 +19,7 @@ import math
 import time
 from typing import Any, Dict, List, Sequence, Set
 
+from src.config import settings
 from src.data.loader import catalog
 from src.lora.inference import LoRAInferenceUnavailable, lora_inference
 from src.lora.vllm_client import filter_hard_constraints
@@ -212,7 +213,7 @@ class RecommendationEvaluator:
             rag_latencies.append((time.perf_counter() - started) * 1000.0)
 
         # --- Arm 3: LoRA + RAG -------------------------------------------------
-        adapter_loaded = lora_inference.is_loaded
+        adapter_loaded = lora_inference.is_loaded and settings.lora_arm_enabled
         lora_lists: List[List[DigitalProduct]] = []
         lora_latencies: List[float] = []
         adapter_measured = 0

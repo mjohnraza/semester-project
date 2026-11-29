@@ -24,6 +24,8 @@ os.environ["LORA_ALLOW_MODEL_DOWNLOAD"] = "false"
 # Point at a directory with no adapter artifacts so a developer's locally trained
 # adapter cannot change benchmark/status expectations or make tests load it.
 os.environ["LORA_ADAPTER_PATH"] = os.path.join(_TEST_DATA_DIR, "no-adapter")
+# Keep tests hermetic: no local base model and no downloads.
+os.environ["LORA_TRAINING_MODEL"] = os.path.join(_TEST_DATA_DIR, "no-base-model")
 # No live DuckDuckGo/Firecrawl traffic or source re-fetching in tests.
 os.environ["WEB_SEARCH_ENABLED"] = "false"
 os.environ["EVIDENCE_LIVE_VERIFICATION"] = "false"

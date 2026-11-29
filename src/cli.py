@@ -2,14 +2,17 @@
 import argparse
 import asyncio
 import sys
+from pathlib import Path
 from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
 from src.agents.orchestrator import orchestrator
 from src.config import settings
 from src.models.query import UserQuery
+from src.lora.bootstrap import BASE_MODEL_FILES, base_model_status, download_base_model
 from src.lora.evaluation import evaluator
 from src.lora.trainer import LoRATrainer, LoRATrainingUnavailable
+from src.lora.versions import list_adapter_versions, rollback_adapter
 from src.telemetry.otel_audit import audit_logger
 from src.data.crawler import crawler
 
@@ -85,6 +88,9 @@ def evaluate_command(args):
 
         console.print(table)
         console.print(Panel(f"[bold green]Summary:[/bold green] {report.summary}", title="Benchmark Summary"))
+        if getattr(args, "output", None):
+            Path(args.output).write_text(report.model_dump_json(indent=2), encoding="utf-8")
+            console.print(f"[bold]Wrote evaluation report to {args.output}[/bold]")
 
     asyncio.run(_run())
 
@@ -105,6 +111,61 @@ def train_lora_command(args):
         f"· train_loss={result.get('train_loss')} · eval_loss={result.get('eval_loss')} "
         f"· files={result.get('adapter_files')}"
     )
+
+
+def doctor_command(args):
+    """Check whether the LoRA training/inference stack is usable."""
+    import importlib.util
+
+    from src.lora.trainer import missing_training_dependencies, training_readiness
+
+    console.print("[bold cyan]🩺 LoRA environment doctor[/bold cyan]")
+    missing = missing_training_dependencies()
+    console.print(f"Optional ML dependencies: {'OK' if not missing else 'MISSING: ' + ', '.join(missing)}")
+    readiness = training_readiness()
+    console.print(f"Training ready: {readiness['ready']}")
+    for blocker in readiness["blockers"]:
+        console.print(f"  [red]blocker[/red]: {blocker}")
+    for note in readiness["notes"]:
+        console.print(f"  [yellow]note[/yellow]: {note}")
+    status = base_model_status(readiness["model"])
+    console.print(
+        f"Base model {status['path']}: "
+        f"{'complete' if status['complete'] else 'incomplete'} "
+        f"(missing: {', '.join(status['missing_files']) or 'none'})"
+    )
+    console.print(f"Adapter versions: {len(list_adapter_versions())}")
+
+
+def download_base_model_command(args):
+    """Download the small SmolLM2 base model used for local CPU training."""
+    target = args.target or "models/base/SmolLM2-135M-Instruct"
+    console.print(f"[bold cyan]Downloading base model to {target}...[/bold cyan]")
+    path = download_base_model(target, overwrite=args.force)
+    status = base_model_status(str(path))
+    console.print(f"Downloaded {len(status['present_files'])}/{len(BASE_MODEL_FILES)} files")
+    if status["missing_files"]:
+        console.print(f"[red]Still missing: {', '.join(status['missing_files'])}[/red]")
+        raise SystemExit(1)
+
+
+def rollback_adapter_command(args):
+    """Restore a previously archived adapter version."""
+    path = rollback_adapter(args.version)
+    console.print(f"[bold green]Restored adapter version {args.version} to {path}[/bold green]")
+
+
+def list_versions_command(args):
+    """List archived adapter versions."""
+    versions = list_adapter_versions()
+    if not versions:
+        console.print("No archived adapter versions.")
+        return
+    for version in versions:
+        console.print(
+            f"{version['name']}  {version['adapter_type'] or '?'}  "
+            f"train_loss={version['train_loss']}  complete={version['complete']}"
+        )
 
 
 def audit_command(args):
@@ -156,7 +217,21 @@ def main():
     serve_p.add_argument("--reload", action="store_true")
 
     # Evaluate
-    subparsers.add_parser("evaluate", help="Run comparative benchmark")
+    evaluate_p = subparsers.add_parser("evaluate", help="Run comparative benchmark")
+    evaluate_p.add_argument("--output", type=str, default=None, help="Write JSON report to this path")
+
+    # Doctor
+    subparsers.add_parser("doctor", help="Check LoRA training/inference readiness")
+
+    # Download base model
+    download_p = subparsers.add_parser("download-base-model", help="Download SmolLM2-135M-Instruct")
+    download_p.add_argument("--target", type=str, default=None, help="Target directory")
+    download_p.add_argument("--force", action="store_true", help="Overwrite existing files")
+
+    # Adapter versions
+    subparsers.add_parser("list-adapter-versions", help="List archived adapter versions")
+    rollback_p = subparsers.add_parser("rollback-adapter", help="Restore an archived adapter version")
+    rollback_p.add_argument("version", type=str, help="Archived version directory name")
 
     # Train LoRA
     subparsers.add_parser("train-lora", help="Run LoRA fine-tuning")
@@ -173,6 +248,14 @@ def main():
         serve_command(args)
     elif args.command == "evaluate":
         evaluate_command(args)
+    elif args.command == "doctor":
+        doctor_command(args)
+    elif args.command == "download-base-model":
+        download_base_model_command(args)
+    elif args.command == "list-adapter-versions":
+        list_versions_command(args)
+    elif args.command == "rollback-adapter":
+        rollback_adapter_command(args)
     elif args.command == "train-lora":
         train_lora_command(args)
     elif args.command == "audit":

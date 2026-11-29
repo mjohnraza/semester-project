@@ -32,3 +32,9 @@ def test_cli_without_command_prints_help(monkeypatch, capsys):
     _run(monkeypatch)
     output = capsys.readouterr().out
     assert "Available commands" in output
+
+
+def test_cli_doctor(monkeypatch, capsys):
+    _run(monkeypatch, "doctor")
+    output = capsys.readouterr().out
+    assert "LoRA environment doctor" in output

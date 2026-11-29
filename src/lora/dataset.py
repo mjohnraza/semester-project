@@ -2,7 +2,8 @@
 import itertools
 import json
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
+
 from src.data.loader import catalog
 from src.models.product import DigitalProduct
 
@@ -135,3 +136,44 @@ class LoRADatasetGenerator:
                 f.write(json.dumps(s) + "\n")
 
         return len(samples)
+
+
+def validate_instruction_dataset(path: str) -> List[str]:
+    """Return validation errors for a LoRA instruction dataset (empty means valid)."""
+    dataset_path = Path(path)
+    errors: List[str] = []
+    if not dataset_path.exists():
+        return [f"{dataset_path} does not exist"]
+    records = 0
+    try:
+        with open(dataset_path, "r", encoding="utf-8") as handle:
+            for line_number, line in enumerate(handle, 1):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    errors.append(f"line {line_number}: invalid JSON ({exc})")
+                    continue
+                if not isinstance(item, dict):
+                    errors.append(f"line {line_number}: record must be an object")
+                    continue
+                missing = {"instruction", "input", "output"} - set(item)
+                if missing:
+                    errors.append(f"line {line_number}: missing fields {sorted(missing)}")
+                    continue
+                try:
+                    payload = json.loads(item["output"])
+                except (TypeError, json.JSONDecodeError) as exc:
+                    errors.append(f"line {line_number}: output is not JSON ({exc})")
+                    continue
+                if not isinstance(payload, dict) or not payload.get("ranked_ids"):
+                    errors.append(f"line {line_number}: output must contain ranked_ids")
+                    continue
+                records += 1
+    except OSError as exc:
+        return [f"could not read {dataset_path}: {exc}"]
+    if records < 2:
+        errors.append(f"{dataset_path} has {records} usable record(s); at least 2 are required")
+    return errors

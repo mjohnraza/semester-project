@@ -23,7 +23,8 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from src.config import settings
 from src.lora.config import LoRAHyperparameters, default_lora_config
-from src.lora.dataset import LoRADatasetGenerator
+from src.lora.dataset import LoRADatasetGenerator, validate_instruction_dataset
+from src.lora.versions import archive_adapter
 
 logger = logging.getLogger(__name__)
 
@@ -391,6 +392,14 @@ class LoRATrainer:
             generated = LoRADatasetGenerator.create_curated_dataset(str(dataset_file))
             logger.info("Generated curated LoRA dataset with %s samples", generated)
 
+        dataset_errors = validate_instruction_dataset(str(dataset_file))
+        if dataset_errors:
+            raise LoRATrainingUnavailable(
+                "Invalid LoRA dataset: " + "; ".join(dataset_errors),
+                "Regenerate the dataset with src.lora.dataset.LoRADatasetGenerator or fix "
+                "the JSONL file.",
+            )
+
         records = _load_records(dataset_file)
         if len(records) < 2:
             raise LoRATrainingUnavailable(
@@ -405,6 +414,11 @@ class LoRATrainer:
 
         started_at = datetime.now(timezone.utc)
         started = time.perf_counter()
+        import torch as _torch_for_seed
+        _torch_for_seed.manual_seed(settings.lora_random_seed)
+        if _torch_for_seed.cuda.is_available():
+            _torch_for_seed.cuda.manual_seed_all(settings.lora_random_seed)
+        del _torch_for_seed
         use_4bit = bool(self.config.use_qlora_4bit and torch.cuda.is_available())
         if use_4bit:
             import importlib.util
@@ -435,7 +449,7 @@ class LoRATrainer:
             )
 
         split = Dataset.from_list(tokenized).train_test_split(
-            test_size=settings.lora_eval_ratio, seed=42
+            test_size=settings.lora_eval_ratio, seed=settings.lora_random_seed
         )
         train_dataset = split["train"]
         eval_dataset = split["test"] if len(split["test"]) > 0 else None
@@ -484,6 +498,9 @@ class LoRATrainer:
         eval_metrics = trainer.evaluate() if eval_dataset is not None else {}
 
         out_dir = Path(self.config.output_dir)
+        archived_previous = archive_adapter(out_dir)
+        if archived_previous is not None:
+            logger.info("Archived previous adapter to %s", archived_previous)
         out_dir.mkdir(parents=True, exist_ok=True)
         model.save_pretrained(str(out_dir))
         tokenizer.save_pretrained(str(out_dir))
@@ -521,6 +538,8 @@ class LoRATrainer:
             "eval_samples": len(eval_dataset) if eval_dataset is not None else 0,
             "epochs": self.config.num_train_epochs,
             "duration_seconds": duration,
+            "adapter_version": started_at.isoformat(),
+            "random_seed": settings.lora_random_seed,
             "started_at": started_at.isoformat(),
             "finished_at": datetime.now(timezone.utc).isoformat(),
             "hyperparameters": self.config.model_dump(),

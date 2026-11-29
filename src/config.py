@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     # Epochs for a training run. The curated starter dataset is tiny, so more
     # epochs than the library default are often needed for a usable adapter.
     lora_train_epochs: int = 3
+    lora_random_seed: int = 42
+    lora_arm_enabled: bool = True
     lora_eval_ratio: float = 0.25
     lora_gradient_accumulation_steps: int = 1
 

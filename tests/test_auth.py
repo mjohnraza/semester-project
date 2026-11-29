@@ -248,6 +248,7 @@ def test_rbac_scope_authorization_enforcement():
     status_res = client.get("/api/lora/status", headers=admin_headers)
     assert status_res.status_code == 200
     assert status_res.json()["adapter_loaded"] is False
+    assert status_res.json()["base_model_available"] is False
     assert "training_ready" in status_res.json()
 
 

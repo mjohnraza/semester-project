@@ -161,6 +161,20 @@ weights and this base model directory exist; otherwise it reports
 `base_model_available: false` and the LoRA arm falls back to RAG. Train with
 `recommender train-lora` or `POST /api/lora/train` (admin scope).
 
+Check the local setup before training:
+```bash
+recommender doctor
+recommender download-base-model
+```
+
+Adapter snapshots are archived under `models/adapters/archive/` before each new
+training run; restore one with `recommender rollback-adapter <version>`.
+
+The base model (SmolLM2-135M-Instruct) is distributed by Hugging Face under
+its own license. Keep its license terms and any required attribution when
+redistributing or deploying this project; model weights are intentionally not
+committed to this repository.
+
 Then run training from the CLI or the admin Lab:
 
 ```bash

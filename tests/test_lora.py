@@ -6,7 +6,7 @@ import pytest
 from src.config import settings
 from src.lora import trainer as trainer_module
 from src.lora.config import LoRAHyperparameters
-from src.lora.dataset import LoRADatasetGenerator
+from src.lora.dataset import LoRADatasetGenerator, validate_instruction_dataset
 from src.lora.evaluation import RecommendationEvaluator
 from src.lora.inference import LoRAInferenceEngine
 from src.lora.trainer import (
@@ -133,3 +133,29 @@ async def test_benchmark_measures_every_arm_honestly():
     assert report.improvement_ndcg_pct == 0.0
     assert report.fine_tuned_lora_rag.ndcg_at_5 == report.baseline_rag.ndcg_at_5
     assert any("adapter" in note.lower() for note in report.evaluation_notes)
+
+
+def test_validate_instruction_dataset_catches_bad_records(tmp_path):
+    dataset = tmp_path / "bad.jsonl"
+    dataset.write_text('{"instruction": "x", "input": "y", "output": "not-json"}\n', encoding="utf-8")
+    errors = validate_instruction_dataset(str(dataset))
+    assert errors
+    assert any("output is not JSON" in error for error in errors)
+
+
+def test_validate_instruction_dataset_accepts_curated_dataset(tmp_path):
+    dataset = tmp_path / "train.jsonl"
+    LoRADatasetGenerator.create_curated_dataset(str(dataset))
+    assert validate_instruction_dataset(str(dataset)) == []
+
+
+def test_engine_reports_unloaded_when_base_model_missing(tmp_path):
+    adapter_dir = tmp_path / "adapter"
+    adapter_dir.mkdir()
+    (adapter_dir / "adapter_config.json").write_text(
+        json.dumps({"base_model_name_or_path": str(tmp_path / "missing-base")}), encoding="utf-8"
+    )
+    (adapter_dir / "adapter_model.safetensors").write_bytes(b"weights")
+    engine = LoRAInferenceEngine(adapter_path=str(adapter_dir))
+    assert engine.is_loaded is False
+    assert engine.base_model_available is False

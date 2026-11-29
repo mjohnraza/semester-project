@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: no-large-files
+        name: Block large model artifacts
+        entry: python scripts/check_large_files.py
+        language: system
+        pass_filenames: false
+"""
