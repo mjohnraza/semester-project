@@ -38,7 +38,7 @@ flowchart TD
     subgraph Agentic Collective
         Orchestrator --> ReqAgent[1. Requirement Analysis Agent]
         ReqAgent --> WebAgent[2. Web Research Agent Firecrawl guarded HTTP]
-        WebAgent --> RetAgent[3. Hybrid Retrieval Agent (BM25 + Semantic Vector)]
+        WebAgent --> RetAgent[3. Hybrid Retrieval Agent BM25 Semantic Vector]
         RetAgent --> RankAgent[4. Product Ranking Agent Multi-factor LoRA Adapter]
         RankAgent --> VerifAgent[5. Evidence Verification Agent]
     end
