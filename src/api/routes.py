@@ -18,6 +18,13 @@ from src.lora.evaluation import evaluator
 from src.lora.trainer import LoRATrainer, LoRATrainingUnavailable, training_readiness
 from src.mcp.server import TOOL_SCOPES, MCPProtocolError, mcp_server
 from src.models.auth import AuthenticatedUser, SavedProductCreate, VaultItemCreate
+from src.models.product import DigitalProduct, ProductCategory
+from src.models.query import UserQuery
+from src.api.create_request import (
+    CreateProductRequest,
+    CreateProductResponse,
+    enrich_with_available_free_model,
+)
 from src.models.evaluation import ModelComparisonReport
 from src.models.product import DigitalProduct, ProductCategory
 from src.models.query import UserQuery
@@ -212,6 +219,28 @@ async def save_to_vault(
     product = catalog_product.model_copy(deep=True) if catalog_product else _sanitize_client_product(payload.product)
     record = vault_store.save_item(user.user_id, product, payload.note)
     return {"status": "saved", "record": record}
+
+@router.post("/products/create", response_model=CreateProductResponse)
+async def create_product(
+    request: CreateProductRequest,
+    user: Optional[AuthenticatedUser] = Depends(
+        require_scopes("read:products", optional_when_anonymous=True)
+    ),
+):
+    """Create a draft digital product from a short brief.
+
+    The caller chooses a category (something to show / teach / do). If the caller
+    passes an optional multimodal free model, the backend tries to use the first
+    server-advertised free multimodal adapter that is actually available: a trained
+    LoRA adapter (via the local inference engine) or a vLLM-hosted free model.
+    If no free multimodal model is reachable, the request falls back to a server-only
+    draft and the response reports which model, if any, was used.
+    """
+    try:
+        enriched = enrich_with_available_free_model(request)
+        return CreateProductResponse(**enriched)
+    except Exception as exc:  # noqa: BLE001 - translate to a safe HTTP error
+        raise _internal_error("Create product", exc) from exc
 
 
 @router.delete("/vault/{product_id}")

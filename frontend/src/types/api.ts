@@ -222,3 +222,14 @@ export interface LoRAStatusResponse {
   training_notes?: string[];
   quantization?: string;
 }
+
+export interface CreateProductRequest {
+  brief: string;
+  category: string;
+  model?: { id: string; label: string; source: string } | null;
+}
+
+export interface CreateProductResponse {
+  product: DigitalProduct;
+  model_used: string | null;
+}

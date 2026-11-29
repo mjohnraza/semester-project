@@ -19,6 +19,7 @@ const OAuthCallbackPage = lazy(() =>
 );
 const StudioPage = lazy(() => import('./pages/StudioPage').then((m) => ({ default: m.StudioPage })));
 const VaultPage = lazy(() => import('./pages/VaultPage').then((m) => ({ default: m.VaultPage })));
+const CreatePage = lazy(() => import('./pages/CreatePage').then((m) => ({ default: m.CreatePage })));
 
 export interface Auth0RuntimeConfig {
   configured: boolean;
@@ -72,6 +73,14 @@ const RoutedContent: React.FC = () => {
           }
         />
         <Route
+          path="/create"
+          element={
+            <ProtectedRoute requiredScopes={['read:products']}>
+              <CreatePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/admin-lab"
           element={
             <ProtectedRoute requiredScopes={['admin:lora']}>
@@ -108,6 +117,8 @@ const RoutedContent: React.FC = () => {
     </div>
   );
 };
+
+export { CreatePage };
 
 const AppRoutes: React.FC = () => (
   <BrowserRouter>

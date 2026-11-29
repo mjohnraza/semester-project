@@ -1,4 +1,4 @@
-import type { OAuthTokenResponse } from '../types/api';
+import type { OAuthTokenResponse, CreateProductRequest, CreateProductResponse } from '../types/api';
 
 export class ApiError extends Error {
   status: number;
@@ -77,4 +77,15 @@ export async function apiFetch<T>(
   }
 
   return (await response.json()) as T;
+}
+
+/** Shared helper for the create-your-product flow. */
+export async function createProduct(
+  request: CreateProductRequest,
+): Promise<CreateProductResponse> {
+  const data = await apiFetch<CreateProductResponse>('/api/products/create', {
+    method: 'POST',
+    body: JSON.stringify(request),
+  });
+  return data;
 }
