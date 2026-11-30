@@ -3,36 +3,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { CheckCircle2, MailCheck } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { DiamondRule } from '../components/DiamondRule';
-import type { OAuthProviderInfo, OAuthProvidersResponse, RegisterResponse } from '../types/api';
-
-const GoogleMark: React.FC = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-    <path
-      fill="#4285F4"
-      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-    />
-    <path
-      fill="#34A853"
-      d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.05c-1.08.72-2.46 1.16-4.23 1.16-3.26 0-6.02-2.2-7-5.16H1.01v3.14C3.05 21.18 7.21 24 12 24Z"
-    />
-    <path
-      fill="#FBBC05"
-      d="M5 13.99c-.25-.72-.39-1.49-.39-2.29s.14-1.57.39-2.29V6.27H1.01A11.97 11.97 0 0 0 0 11.7c0 1.93.46 3.76 1.01 5.43l3.99-3.14Z"
-    />
-    <path
-      fill="#EA4335"
-      d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.82 1.01 6.27l3.99 3.14c.98-2.96 3.74-5.16 7-5.16Z"
-    />
-  </svg>
-);
+import type { RegisterResponse } from '../types/api';
 
 export const LoginPage: React.FC = () => {
-  const { startOAuthFlow, loginWithAuth0, auth0Enabled, loginWithEmail, verifyEmailCode, isAuthenticated } = useAuth();
+  const { loginWithEmail, verifyEmailCode, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = (location.state as { from?: string } | null)?.from || '/';
 
-  const [googleProvider, setGoogleProvider] = useState<OAuthProviderInfo | null>(null);
   const [tab, setTab] = useState<'signin' | 'signup' | 'verify'>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -48,40 +26,6 @@ export const LoginPage: React.FC = () => {
       navigate(returnTo, { replace: true });
     }
   }, [isAuthenticated, navigate, returnTo]);
-
-  useEffect(() => {
-    fetch('/api/auth/oauth/providers')
-      .then((r) => r.json())
-      .then((data: OAuthProvidersResponse) => {
-        const g = (data.providers || []).find((p) => p.id === 'google') || null;
-        setGoogleProvider(g);
-      })
-      .catch(() => {});
-  }, []);
-
-  const handleGoogleSignIn = async () => {
-    setNotice(null);
-    if (auth0Enabled) {
-      setBusy(true);
-      await loginWithAuth0({ connection: 'google-oauth2' });
-      return;
-    }
-    if (!googleProvider?.configured) {
-      setNotice({
-        kind: 'error',
-        text: 'Google Sign-In is not configured yet. Set AUTH0_DOMAIN and AUTH0_CLIENT_ID in .env.',
-      });
-      return;
-    }
-    setBusy(true);
-    try {
-      const url = await startOAuthFlow({ provider: 'google', returnTo });
-      window.location.href = url;
-    } catch (err) {
-      setNotice({ kind: 'error', text: err instanceof Error ? err.message : 'Unable to start Google sign in' });
-      setBusy(false);
-    }
-  };
 
   const handleResendCode = async (targetEmail: string) => {
     try {
@@ -179,7 +123,7 @@ export const LoginPage: React.FC = () => {
         <h1 style={{ marginBottom: 14 }}>Welcome</h1>
         <DiamondRule />
         <p className="intro" style={{ margin: '0 auto', fontSize: '1.02rem' }}>
-          Sign in with Google or create an account to explore verified digital product recommendations.
+          Sign in or create an account with your email to explore verified digital product recommendations.
         </p>
       </header>
 
@@ -192,27 +136,6 @@ export const LoginPage: React.FC = () => {
       <section className="tool-panel stack-md">
         {tab !== 'verify' && (
           <>
-            <button
-              type="button"
-              onClick={() => void handleGoogleSignIn()}
-              disabled={busy}
-              style={{
-                width: '100%',
-                padding: '11px 16px',
-                background: 'var(--surface)',
-                border: '1px solid var(--rule)',
-                fontWeight: 600,
-                gap: 10,
-              }}
-            >
-              <GoogleMark />
-              {busy ? 'Redirecting to Google...' : 'Continue with Google'}
-            </button>
-
-            <div className="rule-orn" style={{ margin: '6px 0' }}>
-              <span />
-            </div>
-
             <div className="grid-2" style={{ gap: 8 }}>
               <button
                 type="button"

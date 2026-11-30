@@ -3,7 +3,6 @@ import logging
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
@@ -65,23 +64,9 @@ async def openid_configuration(request: Request):
     }
 
 
-@auth_router.get("/auth0/config")
-async def get_auth0_public_config():
-    """Return non-secret Auth0 SPA configuration loaded from environment."""
-    configured = bool(settings.auth0_domain and settings.auth0_client_id)
-    return {
-        "configured": configured,
-        "domain": settings.auth0_domain or "",
-        "clientId": settings.auth0_client_id or "",
-        "audience": settings.auth0_audience or "",
-    }
-
-
 @auth_router.get("/oauth/providers")
 async def list_oauth_providers():
     """Return available OAuth 2.0 identity providers and their configuration status."""
-    google_ready = bool(settings.google_oauth_client_id and settings.google_oauth_client_secret)
-    github_ready = bool(settings.github_oauth_client_id and settings.github_oauth_client_secret)
     return {
         "providers": [
             {
@@ -91,22 +76,6 @@ async def list_oauth_providers():
                 "supports_pkce": True,
                 "authorize_path": "/oauth/authorize",
                 "description": "Built-in RFC 6749 Authorization Code + S256 PKCE identity server with RBAC scopes.",
-            },
-            {
-                "id": "google",
-                "name": "Google OAuth 2.0",
-                "configured": google_ready,
-                "supports_pkce": True,
-                "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth",
-                "required_env": ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"],
-            },
-            {
-                "id": "github",
-                "name": "GitHub OAuth 2.0",
-                "configured": github_ready,
-                "supports_pkce": False,
-                "authorize_url": "https://github.com/login/oauth/authorize",
-                "required_env": ["GITHUB_OAUTH_CLIENT_ID", "GITHUB_OAUTH_CLIENT_SECRET"],
             },
         ],
         "scope_catalog": SCOPE_CATALOG,
@@ -123,9 +92,8 @@ async def oauth_authorize_endpoint(
     state: str = "",
     code_challenge: str = "",
     code_challenge_method: str = "S256",
-    provider: str = "local",
 ):
-    """Validate OAuth 2.0 authorization request or redirect to external OAuth 2.0 provider."""
+    """Validate an OAuth 2.0 authorization request with S256 PKCE."""
     if response_type != "code":
         raise HTTPException(status_code=400, detail="Only response_type=code is supported")
 
@@ -133,41 +101,6 @@ async def oauth_authorize_endpoint(
         client = oauth_store.validate_client_and_redirect(client_id, redirect_uri)
     except OAuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.description) from exc
-
-    if provider == "google":
-        if not settings.google_oauth_client_id:
-            raise HTTPException(
-                status_code=501,
-                detail="Google OAuth 2.0 is not configured. Set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in .env.",
-            )
-        params = urlencode(
-            {
-                "client_id": settings.google_oauth_client_id,
-                "redirect_uri": settings.google_oauth_redirect_uri,
-                "response_type": "code",
-                "scope": "openid email profile",
-                "state": f"google:{state}",
-                "access_type": "offline",
-                "prompt": "consent",
-            }
-        )
-        return RedirectResponse(url=f"https://accounts.google.com/o/oauth2/v2/auth?{params}")
-
-    if provider == "github":
-        if not settings.github_oauth_client_id:
-            raise HTTPException(
-                status_code=501,
-                detail="GitHub OAuth 2.0 is not configured. Set GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET in .env.",
-            )
-        params = urlencode(
-            {
-                "client_id": settings.github_oauth_client_id,
-                "redirect_uri": settings.github_oauth_redirect_uri,
-                "scope": "read:user user:email",
-                "state": f"github:{state}",
-            }
-        )
-        return RedirectResponse(url=f"https://github.com/login/oauth/authorize?{params}")
 
     if code_challenge_method != "S256" or not code_challenge:
         raise HTTPException(status_code=400, detail="code_challenge and code_challenge_method=S256 are required")
@@ -218,76 +151,6 @@ async def oauth_authorize_decision(payload: OAuthAuthorizeDecisionRequest, reque
     }
 
 
-async def _exchange_external_oauth_code(provider: str, code: str) -> OAuthTokenResponse:
-    """Exchange Google or GitHub authorization code for verified user identity and local JWT."""
-    async with httpx.AsyncClient(timeout=12.0) as client:
-        if provider == "google":
-            if not settings.google_oauth_client_id or not settings.google_oauth_client_secret:
-                raise OAuthError("server_error", "Google OAuth credentials are not configured", 501)
-            token_res = await client.post(
-                "https://oauth2.googleapis.com/token",
-                data={
-                    "code": code,
-                    "client_id": settings.google_oauth_client_id,
-                    "client_secret": settings.google_oauth_client_secret,
-                    "redirect_uri": settings.google_oauth_redirect_uri,
-                    "grant_type": "authorization_code",
-                },
-            )
-            if token_res.status_code != 200:
-                raise OAuthError("invalid_grant", "Google token exchange failed", 400)
-            access_token = token_res.json().get("access_token")
-            profile_res = await client.get(
-                "https://www.googleapis.com/oauth2/v3/userinfo",
-                headers={"Authorization": f"Bearer {access_token}"},
-            )
-            if profile_res.status_code != 200:
-                raise OAuthError("invalid_grant", "Failed to fetch Google user profile", 400)
-            profile = profile_res.json()
-            user = oauth_store.get_or_provision_external_user(
-                email=profile["email"],
-                name=profile.get("name", profile["email"]),
-                provider="google",
-                email_verified=bool(profile.get("email_verified", False)),
-            )
-            return oauth_store.issue_tokens_for_external_user(user)
-
-        if provider == "github":
-            if not settings.github_oauth_client_id or not settings.github_oauth_client_secret:
-                raise OAuthError("server_error", "GitHub OAuth credentials are not configured", 501)
-            token_res = await client.post(
-                "https://github.com/login/oauth/access_token",
-                headers={"Accept": "application/json"},
-                data={
-                    "client_id": settings.github_oauth_client_id,
-                    "client_secret": settings.github_oauth_client_secret,
-                    "code": code,
-                    "redirect_uri": settings.github_oauth_redirect_uri,
-                },
-            )
-            if token_res.status_code != 200 or "access_token" not in token_res.json():
-                raise OAuthError("invalid_grant", "GitHub token exchange failed", 400)
-            gh_token = token_res.json()["access_token"]
-            headers = {"Authorization": f"Bearer {gh_token}", "Accept": "application/vnd.github+json"}
-            profile_res = await client.get("https://api.github.com/user", headers=headers)
-            emails_res = await client.get("https://api.github.com/user/emails", headers=headers)
-            profile = profile_res.json()
-            email = profile.get("email")
-            if not email and emails_res.status_code == 200:
-                primary = next((e["email"] for e in emails_res.json() if e.get("primary")), None)
-                email = primary or (emails_res.json()[0]["email"] if emails_res.json() else None)
-            if not email:
-                raise OAuthError("invalid_grant", "GitHub account has no accessible email", 400)
-            user = oauth_store.get_or_provision_external_user(
-                email=email,
-                name=profile.get("name") or profile.get("login") or email,
-                provider="github",
-            )
-            return oauth_store.issue_tokens_for_external_user(user)
-
-    raise OAuthError("unsupported_grant_type", f"Unknown external provider '{provider}'", 400)
-
-
 @auth_router.post("/oauth/token", response_model=OAuthTokenResponse)
 async def oauth_token_endpoint(request: Request):
     """RFC 6749 OAuth 2.0 Token Endpoint supporting JSON and form-urlencoded bodies."""
@@ -304,9 +167,6 @@ async def oauth_token_endpoint(request: Request):
 
     try:
         if grant_type == "authorization_code":
-            provider = body.get("provider", "local")
-            if provider in {"google", "github"}:
-                return await _exchange_external_oauth_code(provider, body.get("code", ""))
             return oauth_store.exchange_authorization_code(
                 code=body.get("code", ""),
                 client_id=client_id,

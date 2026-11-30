@@ -69,8 +69,8 @@ def test_oauth_discovery_and_providers():
     assert prov.status_code == 200
     providers = {p["id"]: p for p in prov.json()["providers"]}
     assert providers["local"]["configured"] is True
-    assert "google" in providers
-    assert "github" in providers
+    # Google, GitHub and other external SSO providers are intentionally absent.
+    assert set(providers) == {"local"}
 
 
 def test_pkce_authorization_code_flow_and_replay_protection():
@@ -371,55 +371,3 @@ def test_user_registration_role_update_and_spa_serving():
 
     api_404 = client.get("/api/nonexistent-endpoint")
     assert api_404.status_code == 404
-
-
-def test_auth0_config_and_rs256_verification(monkeypatch):
-    from cryptography.hazmat.primitives.asymmetric import rsa
-    import jwt as pyjwt
-    import time
-    from src.auth.auth0_verifier import auth0_verifier
-
-    cfg = client.get("/api/auth/auth0/config")
-    assert cfg.status_code == 200
-    assert "configured" in cfg.json()
-
-    # Generate ephemeral RSA keypair and simulate Auth0 RS256 token verification
-    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    public_key = private_key.public_key()
-
-    monkeypatch.setattr(settings, "auth0_domain", "demo-tenant.us.auth0.com")
-    monkeypatch.setattr(settings, "auth0_client_id", "demo_client_123")
-    monkeypatch.setattr(settings, "auth0_audience", "")
-
-    class _FakeSigningKey:
-        key = public_key
-
-    class _FakeJWKSClient:
-        def get_signing_key_from_jwt(self, _token):
-            return _FakeSigningKey()
-
-    monkeypatch.setattr(auth0_verifier, "_get_jwks_client", lambda _domain: _FakeJWKSClient())
-
-    now = int(time.time())
-    rs256_token = pyjwt.encode(
-        {
-            "sub": "google-oauth2|1099887766",
-            "email": "auth0_google_user@gmail.com",
-            "name": "Auth0 Google User",
-            "email_verified": True,
-            "iss": "https://demo-tenant.us.auth0.com/",
-            "aud": "demo_client_123",
-            "iat": now,
-            "exp": now + 3600,
-        },
-        private_key,
-        algorithm="RS256",
-    )
-
-    me_res = client.get("/api/auth/me", headers={"Authorization": f"Bearer {rs256_token}"})
-    assert me_res.status_code == 200
-    me_data = me_res.json()
-    assert me_data["email"] == "auth0_google_user@gmail.com"
-    assert me_data["provider"] == "google"
-    assert me_data["email_verified"] is True
-

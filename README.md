@@ -100,6 +100,28 @@ The detailed node/state/routing reference is in [`docs/workflow-architecture.md`
 
 ---
 
+## 🔐 Authentication
+
+The app has exactly one identity path: its own **OAuth 2.0 Authorization Code + S256 PKCE** server with email/password accounts. Google and GitHub sign-in have been removed, and no external identity provider (or Auth0 tenant) is contacted.
+
+| Capability | Endpoint |
+| --- | --- |
+| OIDC discovery | `GET /api/auth/.well-known/openid-configuration` |
+| Provider list (local only) | `GET /api/auth/oauth/providers` |
+| Authorization request + consent | `GET /oauth/authorize`, `POST /api/auth/oauth/authorize/decision` |
+| Token exchange / refresh / password grant | `POST /api/auth/oauth/token` |
+| Sign in | `POST /api/auth/login` |
+| Register + 6-digit email verification | `POST /api/auth/register`, `/verify-email`, `/resend-verification` |
+| Session identity / revoke | `GET /api/auth/me`, `POST /api/auth/oauth/revoke` |
+
+- Access tokens are HS256 JWTs issued by `src/auth/oauth_server.py`; refresh tokens and revoked `jti`s are stored in SQLite (`src/auth/oauth_state.py`) so a restart cannot resurrect a revoked session.
+- New accounts confirm a 6-digit email code before the first sign-in. Without SMTP configured (`SMTP_HOST`, `SMTP_USER`, ...) the code is returned in the API response for local development.
+- RBAC scopes (`viewer` → `analyst` → `admin`) are enforced by `require_scopes` in `src/auth/dependencies.py`; every `/api` response is `Cache-Control: no-store`.
+- The frontend keeps the session in `localStorage`, refreshes it against `/api/auth/oauth/token`, and registers a bearer-token accessor with the API client.
+- No Google/GitHub/Auth0 environment variables are read. `GOOGLE_OAUTH_*`, `GITHUB_OAUTH_*` and `AUTH0_*` may be deleted from `.env` if an older copy still has them.
+
+---
+
 ## 🔎 Example: one auditable recommendation
 
 Run the real workflow offline against the seed catalog (web search and live re-fetch disabled so the output is reproducible):

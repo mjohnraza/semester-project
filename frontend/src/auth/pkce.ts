@@ -10,7 +10,6 @@ export interface PendingPkceTransaction {
   codeChallenge: string;
   redirectUri: string;
   clientId: string;
-  provider: string;
   requestedScopes: string;
   returnTo: string;
 }

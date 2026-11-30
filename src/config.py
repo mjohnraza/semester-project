@@ -175,14 +175,6 @@ class Settings(BaseSettings):
         "http://localhost:8000,http://127.0.0.1:8000"
     )
 
-    # External OAuth 2.0 Providers (Optional)
-    google_oauth_client_id: Optional[str] = None
-    google_oauth_client_secret: Optional[str] = None
-    google_oauth_redirect_uri: str = "http://localhost:8000/oauth/callback"
-    github_oauth_client_id: Optional[str] = None
-    github_oauth_client_secret: Optional[str] = None
-    github_oauth_redirect_uri: str = "http://localhost:8000/oauth/callback"
-
     # Gmail / SMTP Email Verification Settings
     smtp_host: Optional[str] = None
     smtp_port: int = 587
@@ -190,11 +182,6 @@ class Settings(BaseSettings):
     smtp_password: Optional[str] = None
     smtp_from_email: Optional[str] = None
     email_verification_ttl_seconds: int = 900
-
-    # Auth0 Integration Settings (Optional)
-    auth0_domain: Optional[str] = None
-    auth0_client_id: Optional[str] = None
-    auth0_audience: Optional[str] = None
 
 
 settings = Settings()

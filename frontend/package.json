@@ -9,7 +9,6 @@
     "preview": "vite preview --port 5173 --strictPort"
   },
   "dependencies": {
-    "@auth0/auth0-react": "^2.30.0",
     "lucide-react": "^0.546.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

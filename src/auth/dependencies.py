@@ -1,23 +1,14 @@
 """FastAPI authentication and OAuth 2.0 scope authorization dependencies."""
 from typing import Callable, Optional
-import jwt
 from fastapi import Depends, Header, HTTPException, status
 
-from src.auth.auth0_verifier import auth0_verifier
 from src.auth.oauth_server import OAuthError, oauth_store
 from src.config import settings
 from src.models.auth import AuthenticatedUser
 
 
 def _verify_any_bearer_token(token: str) -> AuthenticatedUser:
-    """Verify either an Auth0 RS256 token (when configured) or a local HS256 JWT."""
-    if auth0_verifier.is_configured:
-        try:
-            header = jwt.get_unverified_header(token)
-            if header.get("alg") == "RS256":
-                return auth0_verifier.verify_token(token)
-        except jwt.PyJWTError:
-            pass
+    """Verify a locally issued HS256 OAuth 2.0 access token."""
     return oauth_store.verify_access_token(token)
 
 

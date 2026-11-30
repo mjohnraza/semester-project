@@ -31,14 +31,12 @@ export interface OAuthTokenResponse {
 }
 
 export interface OAuthProviderInfo {
-  id: 'local' | 'google' | 'github';
+  id: 'local';
   name: string;
   configured: boolean;
   supports_pkce: boolean;
   authorize_path?: string;
-  authorize_url?: string;
   description?: string;
-  required_env?: string[];
 }
 
 export interface OAuthProvidersResponse {

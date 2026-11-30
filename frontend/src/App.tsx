@@ -1,7 +1,6 @@
 import React, { lazy, Suspense } from 'react';
-import { Auth0Provider } from '@auth0/auth0-react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { Auth0EnabledProvider, AuthProvider } from './auth/AuthContext';
+import { AuthProvider } from './auth/AuthContext';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { InstrumentBar } from './components/InstrumentBar';
 const AccessPage = lazy(() => import('./pages/AccessPage').then((m) => ({ default: m.AccessPage })));
@@ -23,15 +22,6 @@ const CreatePage = lazy(() => import('./pages/CreatePage').then((m) => ({ defaul
 const AppStorePage = lazy(() =>
   import('./pages/AppStorePage').then((m) => ({ default: m.AppStorePage })),
 );
-
-export interface Auth0RuntimeConfig {
-  configured: boolean;
-  domain: string;
-  clientId: string;
-  audience: string;
-  /** Optional override; must exactly match an Auth0 Allowed Callback URL. */
-  redirectUri?: string;
-}
 
 const RoutedContent: React.FC = () => {
   const location = useLocation();
@@ -156,30 +146,10 @@ const AppRoutes: React.FC = () => (
   </BrowserRouter>
 );
 
-export const App: React.FC<{ auth0Config: Auth0RuntimeConfig }> = ({ auth0Config }) => {
-  if (auth0Config.configured && auth0Config.domain && auth0Config.clientId) {
-    return (
-      <Auth0Provider
-        domain={auth0Config.domain}
-        clientId={auth0Config.clientId}
-        authorizationParams={{
-          redirect_uri: auth0Config.redirectUri || window.location.origin,
-          scope: 'openid profile email',
-          ...(auth0Config.audience ? { audience: auth0Config.audience } : {}),
-        }}
-      >
-        <Auth0EnabledProvider hasAudience={Boolean(auth0Config.audience)}>
-          <AppRoutes />
-        </Auth0EnabledProvider>
-      </Auth0Provider>
-    );
-  }
-
-  return (
-    <AuthProvider>
-      <AppRoutes />
-    </AuthProvider>
-  );
-};
+export const App: React.FC = () => (
+  <AuthProvider>
+    <AppRoutes />
+  </AuthProvider>
+);
 
 export default App;

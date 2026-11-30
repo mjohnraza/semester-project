@@ -67,10 +67,10 @@ def create_app() -> FastAPI:
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "img-src 'self' data: https:; "
             "font-src 'self' data: https://fonts.gstatic.com; "
-            "connect-src 'self' https://*.auth0.com; "
+            "connect-src 'self'; "
             "frame-ancestors 'none'; "
             "base-uri 'self'; "
-            "form-action 'self' https://*.auth0.com",
+            "form-action 'self'",
         )
         if settings.app_env.strip().lower() not in {"development", "dev", "test", "testing", "local"}:
             response.headers.setdefault(

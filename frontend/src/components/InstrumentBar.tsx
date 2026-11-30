@@ -51,7 +51,7 @@ export const InstrumentBar: React.FC = () => {
                 <div className="session-meta">
                   <span className="session-badge">
                     <CheckCircle2 size={10} strokeWidth={2.4} />
-                    {user.provider === 'google' ? 'Google Verified' : 'Verified'}
+                    Verified
                   </span>
                 </div>
               </div>

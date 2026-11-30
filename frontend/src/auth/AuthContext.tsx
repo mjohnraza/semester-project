@@ -1,5 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useAuth0 } from '@auth0/auth0-react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { apiFetch, registerTokenAccessor } from '../api/client';
 import {
   clearPendingPkce,
@@ -46,15 +45,9 @@ interface AuthContextValue {
   secondsRemaining: number;
   isAuthenticated: boolean;
   isLoading: boolean;
-  auth0Enabled: boolean;
   hasScope: (scope: string) => boolean;
   hasRole: (...roles: UserRole[]) => boolean;
-  startOAuthFlow: (options?: {
-    provider?: 'local' | 'google' | 'github';
-    scopes?: string;
-    returnTo?: string;
-  }) => Promise<string>;
-  loginWithAuth0: (options?: { connection?: 'google-oauth2'; screenHint?: 'signup' }) => Promise<void>;
+  startOAuthFlow: (options?: { scopes?: string; returnTo?: string }) => Promise<string>;
   loginWithEmail: (email: string, password: string) => Promise<OAuthTokenResponse>;
   verifyEmailCode: (email: string, code: string) => Promise<OAuthTokenResponse>;
   completeOAuthCallback: (code: string, state: string) => Promise<OAuthTokenResponse>;
@@ -77,24 +70,8 @@ function loadStoredSession(): StoredSession | null {
   }
 }
 
-interface Auth0BridgeProps {
-  enabled: boolean;
-  hasAudience: boolean;
-  isLoading: boolean;
-  isAuthenticated: boolean;
-  user?: { email?: string; name?: string; sub?: string; email_verified?: boolean };
-  getAccessTokenSilently: () => Promise<string | undefined>;
-  getIdTokenClaims: () => Promise<{ __raw?: string } | undefined>;
-  loginWithRedirect: (opts?: Record<string, unknown>) => Promise<void>;
-  logout: (opts?: Record<string, unknown>) => Promise<void>;
-}
-
-const AuthProviderInner: React.FC<{
-  children: React.ReactNode;
-  auth0Bridge: Auth0BridgeProps | null;
-}> = ({ children, auth0Bridge }) => {
+const AuthProviderInner: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<StoredSession | null>(() => loadStoredSession());
-  const [authSyncDone, setAuthSyncDone] = useState<boolean>(false);
   const [secondsRemaining, setSecondsRemaining] = useState<number>(() => {
     const initial = loadStoredSession();
     if (!initial) return 0;
@@ -218,8 +195,7 @@ const AuthProviderInner: React.FC<{
   }, []);
 
   const startOAuthFlow = useCallback(
-    async (options?: { provider?: 'local' | 'google' | 'github'; scopes?: string; returnTo?: string }) => {
-      const provider = options?.provider ?? 'local';
+    async (options?: { scopes?: string; returnTo?: string }) => {
       const requestedScopes = options?.scopes ?? DEFAULT_SCOPES;
       const returnTo = options?.returnTo ?? '/';
       const redirectUri = `${window.location.origin}/oauth/callback`;
@@ -233,7 +209,6 @@ const AuthProviderInner: React.FC<{
         codeChallenge,
         redirectUri,
         clientId: DEFAULT_CLIENT_ID,
-        provider,
         requestedScopes,
         returnTo,
       });
@@ -246,12 +221,8 @@ const AuthProviderInner: React.FC<{
         state,
         code_challenge: codeChallenge,
         code_challenge_method: 'S256',
-        provider,
       });
 
-      if (provider === 'google' || provider === 'github') {
-        return `/api/auth/oauth/authorize?${params.toString()}`;
-      }
       return `/oauth/authorize?${params.toString()}`;
     },
     [],
@@ -298,17 +269,9 @@ const AuthProviderInner: React.FC<{
   const completeOAuthCallback = useCallback(
     async (code: string, state: string): Promise<OAuthTokenResponse> => {
       const pending = readPendingPkce();
-      const isExternal = state.startsWith('google:') || state.startsWith('github:');
-      const provider = state.startsWith('google:')
-        ? 'google'
-        : state.startsWith('github:')
-          ? 'github'
-          : pending?.provider || 'local';
-
       const expectedState = pending?.state || '';
-      const cleanState = isExternal ? state.split(':', 2)[1] : state;
 
-      if (!pending || cleanState !== expectedState) {
+      if (!pending || state !== expectedState) {
         throw new Error('OAuth 2.0 state verification failed (CSRF protection). Please restart sign-in.');
       }
 
@@ -321,7 +284,6 @@ const AuthProviderInner: React.FC<{
           redirect_uri: pending.redirectUri,
           code,
           code_verifier: pending.codeVerifier,
-          provider,
         }),
       });
 
@@ -376,90 +338,9 @@ const AuthProviderInner: React.FC<{
     [session],
   );
 
-  // Sync Auth0 Universal Login session into app session & Bearer token
-  useEffect(() => {
-    if (!auth0Bridge?.enabled || auth0Bridge.isLoading) return;
-    if (!auth0Bridge.isAuthenticated) {
-      setAuthSyncDone(true);
-      return;
-    }
-    let cancelled = false;
-    setAuthSyncDone(false);
-    (async () => {
-      try {
-        let token = '';
-        if (auth0Bridge.hasAudience) {
-          token = (await auth0Bridge.getAccessTokenSilently()) || '';
-        } else {
-          const claims = await auth0Bridge.getIdTokenClaims();
-          token = claims?.__raw || '';
-        }
-        if (!token || cancelled) return;
-
-        const meRes = await fetch('/api/auth/me', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!meRes.ok || cancelled) return;
-        const me = (await meRes.json()) as {
-          user_id: string;
-          email: string;
-          name: string;
-          role: UserRole;
-          provider: string;
-          email_verified: boolean;
-          scopes: string[];
-          expires_at: number;
-        };
-        persistSession({
-          accessToken: token,
-          refreshToken: null,
-          idToken: null,
-          expiresAt: (me.expires_at || Math.floor(Date.now() / 1000) + 3600) * 1000,
-          scopes: me.scopes,
-          user: {
-            id: me.user_id,
-            email: me.email,
-            name: me.name,
-            role: me.role,
-            provider: me.provider,
-            email_verified: me.email_verified,
-            scopes: me.scopes,
-            disabled: false,
-            created_at: new Date().toISOString(),
-          },
-        });
-      } catch {
-        // Ignore transient token sync errors
-      } finally {
-        if (!cancelled) {
-          setAuthSyncDone(true);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [auth0Bridge, persistSession]);
-
-  const loginWithAuth0 = useCallback(
-    async (options?: { connection?: 'google-oauth2'; screenHint?: 'signup' }) => {
-      if (!auth0Bridge?.enabled) return;
-      const authorizationParams: Record<string, string> = {};
-      if (options?.connection) authorizationParams.connection = options.connection;
-      if (options?.screenHint) authorizationParams.screen_hint = options.screenHint;
-      await auth0Bridge.loginWithRedirect({
-        authorizationParams: Object.keys(authorizationParams).length > 0 ? authorizationParams : undefined,
-      });
-    },
-    [auth0Bridge],
-  );
-
   const handleLogout = useCallback(async () => {
     await logout();
-    if (auth0Bridge?.enabled && auth0Bridge.isAuthenticated) {
-      await auth0Bridge.logout({ logoutParams: { returnTo: window.location.origin } });
-    }
-  }, [auth0Bridge, logout]);
+  }, [logout]);
 
   const value: AuthContextValue = {
     user: session?.user ?? null,
@@ -470,12 +351,10 @@ const AuthProviderInner: React.FC<{
     expiresAt: session?.expiresAt ?? null,
     secondsRemaining,
     isAuthenticated: Boolean(session?.accessToken && session?.user),
-    isLoading: Boolean(auth0Bridge?.enabled && (auth0Bridge.isLoading || (auth0Bridge.isAuthenticated && !session?.user && !authSyncDone))),
-    auth0Enabled: Boolean(auth0Bridge?.enabled),
+    isLoading: false,
     hasScope,
     hasRole,
     startOAuthFlow,
-    loginWithAuth0,
     loginWithEmail,
     verifyEmailCode,
     completeOAuthCallback,
@@ -488,40 +367,8 @@ const AuthProviderInner: React.FC<{
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <AuthProviderInner auth0Bridge={null}>{children}</AuthProviderInner>
+  <AuthProviderInner>{children}</AuthProviderInner>
 );
-
-export const Auth0EnabledProvider: React.FC<{ children: React.ReactNode; hasAudience: boolean }> = ({
-  children,
-  hasAudience,
-}) => {
-  const {
-    isLoading,
-    isAuthenticated,
-    user,
-    getAccessTokenSilently,
-    getIdTokenClaims,
-    loginWithRedirect,
-    logout,
-  } = useAuth0();
-
-  const bridge = useMemo<Auth0BridgeProps>(
-    () => ({
-      enabled: true,
-      hasAudience,
-      isLoading,
-      isAuthenticated,
-      user,
-      getAccessTokenSilently: () => getAccessTokenSilently(),
-      getIdTokenClaims,
-      loginWithRedirect,
-      logout,
-    }),
-    [hasAudience, isLoading, isAuthenticated, user, getAccessTokenSilently, getIdTokenClaims, loginWithRedirect, logout],
-  );
-
-  return <AuthProviderInner auth0Bridge={bridge}>{children}</AuthProviderInner>;
-};
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);

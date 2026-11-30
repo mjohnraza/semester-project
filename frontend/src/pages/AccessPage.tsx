@@ -160,7 +160,7 @@ export const AccessPage: React.FC = () => {
 
                 <dt className="small" style={{ opacity: 0.6, alignSelf: 'center' }}>Provider</dt>
                 <dd className="mono small" style={{ margin: 0 }}>
-                  {user.provider === 'google' ? '🔵 Google' : user.provider === 'github' ? '⚫ GitHub' : '📧 Email'}
+                  📧 Email
                 </dd>
 
                 <dt className="small" style={{ opacity: 0.6, alignSelf: 'flex-start', paddingTop: 2 }}>Scopes</dt>

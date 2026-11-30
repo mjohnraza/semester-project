@@ -351,48 +351,6 @@ class OAuth2IdentityStore:
             )
         return user
 
-    def get_or_provision_external_user(
-        self,
-        email: str,
-        name: str,
-        provider: str,
-        email_verified: bool = True,
-    ) -> UserRecord:
-        """Look up or provision a user authenticated via Google or GitHub OAuth 2.0."""
-        if not email_verified:
-            raise OAuthError(
-                "email_not_verified",
-                f"Your {provider.title()} account email must be verified before signing in",
-                403,
-            )
-        normalized_email = email.strip().lower()
-        with self._lock:
-            uid = self._users_by_email.get(normalized_email)
-            if uid and uid in self._users_by_id:
-                user = self._users_by_id[uid]
-                if user.disabled:
-                    raise OAuthError("access_denied", "User account is disabled", 403)
-                if not user.email_verified:
-                    user.email_verified = True
-                    self._save_users()
-                return user
-
-            pw_hash, salt = hash_password(secrets.token_urlsafe(32))
-            rec = UserRecord(
-                id=f"usr_{secrets.token_hex(6)}",
-                email=normalized_email,
-                name=name or normalized_email.split("@")[0],
-                role=UserRole.ANALYST,
-                password_hash=pw_hash,
-                password_salt=salt,
-                provider=provider,
-                email_verified=True,
-            )
-            self._users_by_id[rec.id] = rec
-            self._users_by_email[normalized_email] = rec.id
-            self._save_users()
-            return rec
-
     def issue_authorization_code(
         self,
         user: UserRecord,
@@ -603,10 +561,6 @@ class OAuth2IdentityStore:
             payload={"grant_type": "password", "user_id": user.id, "role": user.role.value, "scopes": scopes},
         )
         return token_resp
-
-    def issue_tokens_for_external_user(self, user: UserRecord, client_id: str = "agentic-recommender-spa") -> OAuthTokenResponse:
-        scopes = list(ROLE_SCOPES.get(user.role, []))
-        return self._mint_tokens_for_user(user, scopes, client_id)
 
     def verify_access_token(self, token: str) -> AuthenticatedUser:
         try:

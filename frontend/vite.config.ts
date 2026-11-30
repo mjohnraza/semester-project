@@ -14,7 +14,6 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks: {
             react: ["react", "react-dom", "react-router-dom"],
-            auth: ["@auth0/auth0-react"],
           },
         },
       },
