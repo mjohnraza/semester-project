@@ -34,8 +34,8 @@ def _service() -> AppStoreService:
     return appstore_service
 
 
-def _throttle(request: Request, user: Optional[LocalUser]) -> None:
-    key = f"user:{user.user_id}" if user else f"ip:{client_key(request)}"
+def _throttle(request: Request) -> None:
+    key = client_key(request)
     _APPSTORE_LIMITER.check(key)
 
 
@@ -89,7 +89,6 @@ class MarketQuery(BaseModel):
 
 @router.get("/markets")
 async def list_markets(
-    _: LocalUser = Depends(get_local_user),
 ):
     """Supported storefronts with verified storefront/language ids."""
     return {"markets": storefront_catalog()}
@@ -108,7 +107,7 @@ async def add_tracked_app(
     request: Request,
     user: LocalUser = Depends(get_local_user),
 ):
-    _throttle(request, user)
+    _throttle(request)
     try:
         app = await _service().add_app(
             user.user_id, payload.input, kind=payload.kind, markets=payload.markets
@@ -180,7 +179,7 @@ async def run_check(
     user: LocalUser = Depends(get_local_user),
 ):
     """Measure tracked phrases on demand; skips pairs already measured today."""
-    _throttle(request, user)
+    _throttle(request)
     try:
         return await _service().run_check(
             user.user_id,
@@ -212,7 +211,7 @@ async def query_market(
     user: LocalUser = Depends(get_local_user),
 ):
     """App Store demand evidence for a query, plus related catalog recommendations."""
-    _throttle(request, user)
+    _throttle(request)
     try:
         return await _service().query_market(
             user.user_id, payload.query, payload.storefronts
@@ -242,7 +241,7 @@ async def scan_opportunities(
     a ranked list of opportunities with a verdict and rationale. The UI uses the
     score, verdict and reason to decide where to build, not which product to buy.
     """
-    _throttle(request, user)
+    _throttle(request)
     try:
         categories = [c for c in payload.categories if c.strip()]
         storefronts = payload.storefronts or ["us", "de", "jp"]

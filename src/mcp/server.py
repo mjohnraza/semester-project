@@ -27,25 +27,6 @@ logger = logging.getLogger("mcp_server")
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_INFO = {"name": "agentic-product-recommender", "version": "0.1.0"}
 
-# Tool name -> (required scope for the HTTP transport). The stdio transport is
-# a local process owned by the operator and needs no OAuth scope.
-TOOL_SCOPES: Dict[str, str] = {
-    "search_products": "read:products",
-    "crawl_product_page": "write:crawl",
-    "rank_recommendations": "run:recommend",
-    "verify_product_claims": "read:products",
-    "get_audit_telemetry": "read:audit",
-    "appstore_markets": "read:products",
-    "appstore_board": "read:products",
-    "appstore_term": "read:products",
-    "appstore_check": "write:crawl",
-    "opportunity_scan": "read:products",
-    "ledger_record_claim": "read:products",
-    "ledger_pending": "read:products",
-    "agent_handoff": "run:recommend",
-}
-
-
 class MCPProtocolError(Exception):
     """JSON-RPC error carrying a protocol error code."""
 

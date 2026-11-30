@@ -106,11 +106,12 @@ The detailed node/state/routing reference is in [`docs/workflow-architecture.md`
 
 ## 🔓 No Accounts
 
-There is no sign-up, sign-in, session, token or role system. Authentication was removed: every request runs as one built-in local user (`src/api/identity.py`), no credential is read, and no `/api/auth/*` route exists.
+There is no sign-up, sign-in, session, token, role or scope system. Authentication was removed: every request runs as one built-in local user (`src/api/identity.py`, a fixed `user_id = "local"`), no credential is read, no `/api/auth/*` route exists, and no endpoint checks a role, scope or owner.
 
-- The saved list, Vault, history, App Store tracking and preference pairs are all stored under the constant `local` user id.
-- Requests are throttled per client IP instead of per account (`src/api/rate_limit.py`).
-- `/api` responses are still `Cache-Control: no-store`, and security headers plus the SSRF guard are unchanged.
+- The saved list, Vault, history, App Store tracking and preference pairs are all stored under the constant `local` user id. There is no `data/users.json`.
+- MCP tools over HTTP are ungated; `TOOL_SCOPES` is gone.
+- Requests are throttled per client IP (`src/api/rate_limit.py`); the throttle helpers take only the request, not a user.
+- `/api` responses are still `Cache-Control: no-store`, and the security headers and SSRF guard are unchanged.
 - `AUTH_*`, `SMTP_*`, `SEED_DEV_USERS`, `OAUTH_STATE_FILE` and `USERS_DATA_FILE` are no longer read; delete them from an existing `.env`.
 
 > **Deployment note:** with accounts gone, anyone who can reach the app can read and modify the saved data and trigger crawls and training. Run it on a trusted network, or put an authenticating proxy in front of it.

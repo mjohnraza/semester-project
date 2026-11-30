@@ -20,7 +20,7 @@ from src.data.saved_store import history_store, saved_store, vault_store
 from src.appstore.store import data_store
 from src.lora.evaluation import evaluator
 from src.lora.trainer import LoRATrainer, LoRATrainingUnavailable, training_readiness
-from src.mcp.server import TOOL_SCOPES, MCPProtocolError, mcp_server
+from src.mcp.server import MCPProtocolError, mcp_server
 from src.models.user_data import SavedProductCreate, VaultItemCreate
 from src.models.product import DigitalProduct, ProductCategory
 from src.api.create_request import (
@@ -79,7 +79,7 @@ def _internal_error(context: str, exc: Exception) -> HTTPException:
     )
 
 
-def _throttle(limiter: SlidingWindowRateLimiter, request: Request, user: Optional[LocalUser]) -> None:
+def _throttle(limiter: SlidingWindowRateLimiter, request: Request) -> None:
     key = client_key(request)
     limiter.check(key)
 
@@ -103,38 +103,36 @@ def _sanitize_client_product(product: DigitalProduct) -> DigitalProduct:
 async def get_recommendations(
     query: UserQuery,
     request: Request,
-    user: Optional[LocalUser] = Depends(get_local_user),
+    user: LocalUser = Depends(get_local_user),
 ):
     """Run the multi-agent recommendation workflow."""
-    _throttle(_RECOMMEND_LIMITER, request, user)
+    _throttle(_RECOMMEND_LIMITER, request)
     try:
         response = await orchestrator.run_workflow(query, allow_url_fetch=True)
-        if user:
-            audit_logger.record_event(
-                event_type="authorized_recommendation_request",
-                agent_name="OAuth2Guard",
-                payload={
-                    "user_id": user.user_id,
-                    "role": user.role,
-                    "query_id": response.query_id,
-                },
-                trace_id=response.audit_trace_id,
-            )
-            history_store.record_search(
-                user_id=user.user_id,
-                query=query.raw_query,
-                top_items=[
-                    {
-                        "id": item.product.id,
-                        "name": item.product.name,
-                        "url": item.product.source_url,
-                        "category": item.product.category.value,
-                        "score": item.score,
-                        "source": item.product.provenance_source,
-                    }
-                    for item in response.items
-                ],
-            )
+        audit_logger.record_event(
+            event_type="recommendation_request",
+            agent_name="Workflow",
+            payload={
+                "user_id": user.user_id,
+                "query_id": response.query_id,
+            },
+            trace_id=response.audit_trace_id,
+        )
+        history_store.record_search(
+            user_id=user.user_id,
+            query=query.raw_query,
+            top_items=[
+                {
+                    "id": item.product.id,
+                    "name": item.product.name,
+                    "url": item.product.source_url,
+                    "category": item.product.category.value,
+                    "score": item.score,
+                    "source": item.product.provenance_source,
+                }
+                for item in response.items
+            ],
+        )
         return response
     except Exception as exc:  # noqa: BLE001 - translate to a safe HTTP error
         raise _internal_error("Recommendation workflow", exc) from exc
@@ -144,7 +142,6 @@ async def get_recommendations(
 async def list_products(
     category: Optional[ProductCategory] = None,
     max_price: Optional[float] = None,
-    _: Optional[LocalUser] = Depends(get_local_user),
 ):
     """List verified products in the catalog with optional filtering."""
     products = catalog.get_all()
@@ -166,7 +163,6 @@ async def list_products(
 @router.get("/products/{product_id}", response_model=DigitalProduct)
 async def get_product_details(
     product_id: str,
-    _: Optional[LocalUser] = Depends(get_local_user),
 ):
     """Retrieve product details by ID."""
     product = catalog.get_by_id(product_id)
@@ -238,7 +234,7 @@ async def save_to_vault(
 @router.post("/products/create", response_model=CreateProductResponse)
 async def create_product(
     request: CreateProductRequest,
-    user: Optional[LocalUser] = Depends(get_local_user),
+    user: LocalUser = Depends(get_local_user),
 ):
     """Create a draft digital product from a short brief.
 
@@ -291,7 +287,7 @@ async def crawl_and_index_product(
     user: LocalUser = Depends(get_local_user),
 ):
     """Crawl a public page, extract a product, and index it (Admin scope required)."""
-    _throttle(_CRAWL_LIMITER, request, user)
+    _throttle(_CRAWL_LIMITER, request)
     try:
         scraped = await crawler.scrape_url(url)
         product = await crawler.extract_product_schema(scraped)
@@ -319,7 +315,6 @@ async def crawl_and_index_product(
 
 @router.get("/evaluate", response_model=ModelComparisonReport)
 async def run_benchmark_evaluation(
-    _: Optional[LocalUser] = Depends(get_local_user),
 ):
     """Run the measured benchmark: no-retrieval baseline vs Hybrid RAG vs LoRA+RAG."""
     try:
@@ -334,13 +329,11 @@ async def get_audit_trail(
     trace_id: Optional[str] = None,
     user: LocalUser = Depends(get_local_user),
 ):
-    """Retrieve audit events (self-scoped unless admin:users)."""
+    """Retrieve audit events."""
     if trace_id:
         events = audit_logger.get_events_for_trace(trace_id)
     else:
         events = audit_logger.get_recent_events(limit=limit)
-    if "admin:users" not in user.scopes:
-        events = [event for event in events if event.payload.get("user_id") == user.user_id]
     return {"count": len(events), "events": events}
 
 
@@ -360,15 +353,6 @@ async def mcp_jsonrpc(
             arguments = params.setdefault("arguments", {})
             if isinstance(arguments, dict):
                 arguments["user_id"] = user.user_id
-        required = TOOL_SCOPES.get(str(tool_name))
-        if required and required not in user.scopes:
-            raise HTTPException(
-                status_code=403,
-                detail={
-                    "error": "insufficient_scope",
-                    "message": f"MCP tool '{tool_name}' requires scope '{required}'.",
-                },
-            )
     try:
         response = await mcp_server.handle_message(payload)
     except MCPProtocolError as exc:
@@ -378,7 +362,6 @@ async def mcp_jsonrpc(
 
 @router.get("/lora/status")
 async def get_lora_status(
-    _: Optional[LocalUser] = Depends(get_local_user),
 ):
     """Report real adapter artifacts and whether genuine training can run."""
     from src.lora.inference import lora_inference
@@ -455,7 +438,6 @@ async def trigger_lora_training(user: LocalUser = Depends(get_local_user)):
 @router.get("/runs/{trace_id}/export", response_class=PlainTextResponse)
 async def export_run(
     trace_id: str,
-    _: LocalUser = Depends(get_local_user),
 ):
     """Download a persisted recommendation run as a Markdown decision memo."""
     run = orchestrator.store.get_run(trace_id)
@@ -470,7 +452,6 @@ async def export_run(
 async def compare_runs(
     a: str = Query(..., description="First trace id"),
     b: str = Query(..., description="Second trace id"),
-    _: LocalUser = Depends(get_local_user),
 ):
     """Compare two persisted runs and return the shared/unique products."""
     left = orchestrator.store.get_run(a)
@@ -486,12 +467,10 @@ async def compare_runs(
 async def list_preference_feedback(
     slug: str,
     request: Request,
-    user: Optional[LocalUser] = Depends(get_local_user),
+    user: LocalUser = Depends(get_local_user),
 ):
     """List preference pairs collected for a single slug."""
-    _throttle(_RECOMMEND_LIMITER, request, user)
-    if not user:
-        return ListPairsResponse(count=0, pairs=[])
+    _throttle(_RECOMMEND_LIMITER, request)
     pairs = data_store.list_pairs(slug=slug, user_id=user.user_id)
     return ListPairsResponse(count=len(pairs), pairs=pairs)
 
@@ -501,7 +480,7 @@ async def compare_two_products(
     slug: str,
     payload: CompareRequest,
     request: Request,
-    user: Optional[LocalUser] = Depends(get_local_user),
+    user: LocalUser = Depends(get_local_user),
 ):
     """Compare two candidate products and return which one the user prefers.
 
@@ -509,7 +488,7 @@ async def compare_two_products(
     the ranking model. No model update happens on this endpoint; the client
     then requests the adjusted ranking.
     """
-    _throttle(_RECOMMEND_LIMITER, request, user)
+    _throttle(_RECOMMEND_LIMITER, request)
     if not catalog.get_by_id(payload.product_a_id):
         raise HTTPException(status_code=404, detail="product_a not found")
     if not catalog.get_by_id(payload.product_b_id):
@@ -535,12 +514,10 @@ async def confirm_preference_pair(
     slug: str,
     payload: ConfirmRequest,
     request: Request,
-    user: Optional[LocalUser] = Depends(get_local_user),
+    user: LocalUser = Depends(get_local_user),
 ):
     """Transition a submitted pair to 'confirmed' and apply it to the ranking."""
-    _throttle(_RECOMMEND_LIMITER, request, user)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    _throttle(_RECOMMEND_LIMITER, request)
     slug = slug or (payload.slug or "")
     if not slug:
         raise HTTPException(status_code=422, detail="slug is required")
@@ -563,12 +540,10 @@ async def confirm_preference_pair(
 async def list_feedback(
     slug: str,
     request: Request,
-    user: Optional[LocalUser] = Depends(get_local_user),
+    user: LocalUser = Depends(get_local_user),
 ):
     """Return the feedback collected for a single preference slug."""
-    _throttle(_RECOMMEND_LIMITER, request, user)
-    if not user:
-        return ListPairsResponse(count=0, pairs=[])
+    _throttle(_RECOMMEND_LIMITER, request)
     pairs = data_store.list_pairs(slug=slug, user_id=user.user_id, status="confirmed")
     return ListPairsResponse(count=len(pairs), pairs=pairs)
 
@@ -578,12 +553,10 @@ async def record_preference_feedback(
     slug: str,
     payload: FeedbackRequest,
     request: Request,
-    user: Optional[LocalUser] = Depends(get_local_user),
+    user: LocalUser = Depends(get_local_user),
 ):
     """Record a user's feedback for a specific preference pair."""
-    _throttle(_RECOMMEND_LIMITER, request, user)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    _throttle(_RECOMMEND_LIMITER, request)
     stored = data_store.store_feedback(
         slug=slug,
         user_id=user.user_id,
