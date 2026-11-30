@@ -62,8 +62,7 @@ export const LabPage: React.FC = () => {
         <h1>LoRA Adapter Lab &amp; Live Web Ingestion</h1>
         <DiamondRule />
         <p className="intro">
-          Privileged administrative console protected by <span className="mono">write:crawl</span> and{' '}
-          <span className="mono">admin:lora</span> OAuth 2.0 scopes.
+          Crawl a public page into the catalog and train the LoRA ranking adapter on demand.
         </p>
       </header>
 

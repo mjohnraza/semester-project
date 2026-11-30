@@ -26,7 +26,7 @@ const RoutedContent: React.FC = () => {
         <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/create" element={<CreatePage />} />
         <Route path="/appstore" element={<AppStorePage />} />
-        <Route path="/admin-lab" element={<LabPage />} />
+        <Route path="/lab" element={<LabPage />} />
         <Route path="/evaluate" element={<EvaluatePage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

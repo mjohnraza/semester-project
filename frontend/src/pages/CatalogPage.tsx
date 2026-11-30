@@ -6,8 +6,6 @@ import { ProductSocialProof, RatingBadge } from '../components/ProductSocialProo
 import type { DigitalProduct, SavedProductEntry } from '../types/api';
 
 export const CatalogPage: React.FC = () => {
-  const canSave = true;
-
   const [products, setProducts] = useState<DigitalProduct[]>([]);
   const [savedEntries, setSavedEntries] = useState<SavedProductEntry[]>([]);
   const [tab, setTab] = useState<'all' | 'saved'>('all');
@@ -103,9 +101,6 @@ export const CatalogPage: React.FC = () => {
               Saved Shortlist ({savedEntries.length})
             </button>
           </div>
-          {!canSave && (
-            <span className="tag">Read-only mode (write:saved scope required to bookmark)</span>
-          )}
         </div>
 
         <div className="grid-2">
@@ -185,27 +180,25 @@ export const CatalogPage: React.FC = () => {
                   </button>
 
                   <div className="row-wrap">
-                    {canSave && (
-                      <button
-                        type="button"
-                        className={`btn-sm ${isSaved ? 'btn-primary' : ''}`}
-                        onClick={() => void toggleSave(prod.id)}
-                      >
-                        {tab === 'saved' ? (
-                          <>
-                            <Trash2 size={13} /> Remove
-                          </>
-                        ) : isSaved ? (
-                          <>
-                            <Check size={13} /> Saved
-                          </>
-                        ) : (
-                          <>
-                            <Bookmark size={13} /> Save
-                          </>
-                        )}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className={`btn-sm ${isSaved ? 'btn-primary' : ''}`}
+                      onClick={() => void toggleSave(prod.id)}
+                    >
+                      {tab === 'saved' ? (
+                        <>
+                          <Trash2 size={13} /> Remove
+                        </>
+                      ) : isSaved ? (
+                        <>
+                          <Check size={13} /> Saved
+                        </>
+                      ) : (
+                        <>
+                          <Bookmark size={13} /> Save
+                        </>
+                      )}
+                    </button>
                     <a href={prod.source_url} target="_blank" rel="noreferrer" className="btn btn-sm">
                       Source <ExternalLink size={12} />
                     </a>

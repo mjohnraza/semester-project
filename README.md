@@ -130,7 +130,7 @@ The FastAPI app serves the built React SPA (`frontend/dist`) at `/`, so one orig
 | `/catalog` | Verified product catalog with recommendation search |
 | `/create` | Draft a new catalog product from a brief |
 | `/appstore` | App Store intelligence: apps, keyword boards, checks, and market queries |
-| `/admin-lab` | LoRA adapter status and training controls |
+| `/lab` | LoRA adapter status and training controls |
 | `/evaluate` | Fixture benchmark and model comparison |
 | `/audit` | Audit log with trace IDs |
 

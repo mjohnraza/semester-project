@@ -18,7 +18,7 @@ const LINKS: NavEntry[] = [
   { to: '/create', label: 'Create' },
   { to: '/evaluate', label: 'Benchmark' },
   { to: '/audit', label: 'Audit' },
-  { to: '/admin-lab', label: 'Lab' },
+  { to: '/lab', label: 'Lab' },
 ];
 
 export const InstrumentBar: React.FC = () => (
