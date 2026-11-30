@@ -227,6 +227,39 @@ class StructuredAdvisor:
             self._agent_checked = True
         return self._agent
 
+    def deps(self, state: AgentState) -> AgentDependencies:
+        """Inject a per-run :class:`AgentDependencies` from a workflow snapshot."""
+        return AgentDependencies(trace_id=state.trace_id)
+
+    async def build_prompt(self, state: AgentState) -> str:
+        """Compose a deterministic prompt from a workflow snapshot for the ADK handoff."""
+        lines: List[str] = []
+        lines.append(f"trace_id: {state.trace_id}")
+        lines.append(f"query: {state.query.raw_query}")
+        lines.append(f"has_parsed_intent: {bool(state.parsed_intent)}")
+        lines.append(f"retrieved_candidates: {len(state.retrieved_candidates)}")
+        lines.append(f"ranked_items: {len(state.ranked_items)}")
+        lines.append(f"verification_passed: {state.verification_passed}")
+        lines.append(f"deterministic_path: {state.deterministic_path}")
+        lines.append(f"model_adapter_used: {state.model_adapter_used}")
+        lines.append(f"execution_time_ms: {state.execution_time_ms}")
+        if state.guardrail_notes:
+            lines.append("guardrail_notes:")
+            for note in state.guardrail_notes:
+                lines.append(f"  - {note}")
+        if state.ranked_items:
+            lines.append("ranked_items:")
+            for item in state.ranked_items[:5]:
+                lines.append(
+                    f"  - {item.product.id}: {item.product.name} (score {item.score:.2f}, "
+                    f"claims {len(item.uncertain_claims)}, proof {len(item.proof_links)})"
+                )
+        if state.retrieved_candidates:
+            lines.append("retrieved_candidates:")
+            for product, _ in state.retrieved_candidates[:10]:
+                lines.append(f"  - {product.id}: {product.name}")
+        return "\n".join(lines)
+
     async def run(self, prompt: str, deps: AgentDependencies) -> Optional[OutputT]:
         """Run once, returning validated output or ``None`` on any failure."""
         if not self.circuit.allow():

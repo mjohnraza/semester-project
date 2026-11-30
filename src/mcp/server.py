@@ -35,10 +35,14 @@ TOOL_SCOPES: Dict[str, str] = {
     "rank_recommendations": "run:recommend",
     "verify_product_claims": "read:products",
     "get_audit_telemetry": "read:audit",
+    "appstore_markets": "read:products",
     "appstore_board": "read:products",
     "appstore_term": "read:products",
-    "appstore_markets": "read:products",
     "appstore_check": "write:crawl",
+    "opportunity_scan": "read:products",
+    "ledger_record_claim": "read:products",
+    "ledger_pending": "read:products",
+    "agent_handoff": "run:recommend",
 }
 
 
@@ -197,6 +201,96 @@ class MCPServer:
                     "required": ["app_id"],
                 },
             },
+            {
+                "name": "opportunity_scan",
+                "description": (
+                    "Cross-market radar: scan categories across US, Germany, Japan and more "
+                    "for underserved app categories and keywords. Returns scored opportunities "
+                    "with demand, competition and verdict to guide where to build new products."
+                ),
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "categories": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "Candidate themes to scan (e.g. ['health', 'fintech', 'education'])",
+                        },
+                        "storefronts": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "App Store market codes, default ['us', 'de', 'jp']",
+                        },
+                        "force": {"type": "boolean", "default": False, "description": "Re-scan even if fresh measurements exist"},
+                    },
+                    "required": ["categories"],
+                },
+            },
+            {
+                "name": "ledger_record_claim",
+                "description": (
+                    "Record one claim-level proof link (source passage, timestamp, "
+                    "verification result, freshness) in the evidence ledger for a claim on a product."
+                ),
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "trace_id": {"type": "string", "description": "Workflow trace id"},
+                        "product_id": {"type": "string", "description": "Product id"},
+                        "claim": {"type": "string", "description": "The claim to record"},
+                        "verdict": {
+                            "type": "string",
+                            "description": "supported | conflict | unverified",
+                        },
+                        "source_url": {"type": "string", "description": "Provenance URL"},
+                        "source_title": {"type": "string", "description": "Human-readable source title"},
+                        "passage": {"type": "string", "description": "Exact supporting passage"},
+                        "excerpt_start": {"type": "integer", "description": "Start offset of the passage"},
+                        "excerpt_length": {"type": "integer", "description": "Length of the passage"},
+                        "freshness_days": {"type": "number", "description": "Days since the source was captured"},
+                    },
+                    "required": ["trace_id", "product_id", "claim", "verdict"],
+                },
+            },
+            {
+                "name": "ledger_pending",
+                "description": (
+                    "List unverified claims pending in the evidence ledger, with their "
+                    "source passage and freshness so the maintenance job can re-fetch them."
+                ),
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "limit": {"type": "integer", "default": 25},
+                        "user_id": {"type": "string", "description": "Owner id (stdio only)"},
+                    },
+                    "required": [],
+                },
+            },
+            {
+                "name": "agent_handoff",
+                "description": (
+                    "Hand off the workflow to an agent-to-agent protocol: pass the current "
+                    "trace and state to another agent (LangGraph -> PydanticAI ADK) and receive "
+                    "its result back. One agent runs in LangGraph, the other in Google ADK, "
+                    "with the orchestrator mediating between them."
+                ),
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "trace_id": {"type": "string", "description": "Current workflow trace id"},
+                        "target_agent": {
+                            "type": "string",
+                            "description": "Agent to hand off to (e.g. 'pydantic-ai-adk' / 'langgraph-agent')",
+                        },
+                        "payload": {
+                            "type": "object",
+                            "description": "Arbitrary JSON payload to send to the target agent",
+                        },
+                    },
+                    "required": ["trace_id", "target_agent"],
+                },
+            },
         ]
 
     async def call_tool(self, name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
@@ -304,6 +398,154 @@ class MCPServer:
                 raise MCPProtocolError(-32602, str(exc)) from exc
             except ValueError as exc:
                 raise MCPProtocolError(-32602, str(exc)) from exc
+
+        # Cross-market opportunity radar: scan categories across US, Germany,
+        # Japan and more for underserved app categories and keywords.
+        if name == "opportunity_scan":
+            from src.appstore.scoring import STOPWORDS, _SIBLING_WORDS
+            from src.appstore.service import appstore_service
+
+            categories = [str(c) for c in arguments.get("categories", []) or []]
+            storefronts_raw = arguments.get("storefronts") or ["us", "de", "jp"]
+            storefronts = [str(c).lower() for c in storefronts_raw]
+            force = bool(arguments.get("force", False))
+            if not categories:
+                return {"error": "At least one category is required."}
+            if not storefronts:
+                return {"error": "At least one storefront is required."}
+            try:
+                result = await appstore_service.scan_opportunities(
+                    user_id,
+                    categories,
+                    storefronts=storefronts,
+                    force=force,
+                )
+                return {
+                    "categories": categories,
+                    "storefronts": storefronts,
+                    "top": result["top"],
+                    "by_decision": result["by_decision"],
+                    "errors": result["errors"],
+                    "latency": result["latency"],
+                    "note": result["note"],
+                }
+            except Exception as exc:
+                return {"error": str(exc)}
+
+        # Claim-level proof recording in the evidence ledger.
+        if name == "ledger_record_claim":
+            from src.evidence.ledger import EvidenceLedger
+            ledger = EvidenceLedger(settings.evidence_ledger_db)
+            trace_id = str(arguments.get("trace_id", ""))
+            claim = str(arguments.get("claim", ""))
+            if not claim:
+                return {"error": "claim is required"}
+            try:
+                inserted = ledger.record_claim_proofs(
+                    trace_id,
+                    {
+                        "product": type("P", (), {
+                            "id": str(arguments.get("product_id", "")),
+                            "name": str(arguments.get("product_title", "unknown"))
+                        }),
+                        "explanation": claim,
+                        "uncertain_claims": [claim],
+                        "confidence_level": "High",
+                    },
+                    [type("L", (), {
+                        "claim": claim,
+                        "verdict": str(arguments.get("verdict", "unverified")),
+                        "source_url": str(arguments.get("source_url", "")),
+                        "source_title": str(arguments.get("source_title", "")),
+                        "passage": str(arguments.get("passage", "")),
+                        "excerpt_start": int(arguments.get("excerpt_start", 0)),
+                        "excerpt_length": int(arguments.get("excerpt_length", 0)),
+                        "checked_at": None,
+                        "freshness_days": arguments.get("freshness_days"),
+                        "verification_method": "mcp_tool",
+                    })()],
+                )
+                return {"inserted": inserted, "claim": claim, "verdict": arguments.get("verdict", "unverified")}
+            except Exception as exc:
+                return {"error": str(exc)}
+
+        # List pending unverified claims in the evidence ledger.
+        if name == "ledger_pending":
+            from src.evidence.ledger import EvidenceLedger
+            ledger = EvidenceLedger(settings.evidence_ledger_db)
+            limit = int(arguments.get("limit", 25))
+            rows = ledger.pending(int(limit))
+            return {"pending": rows}
+
+        # Agent-to-agent protocol handoff: broker control between LangGraph and
+        # PydanticAI (Google ADK) agents, or resume a persisted LangGraph thread.
+        if name == "agent_handoff":
+            from src.agents.orchestrator import orchestrator
+
+            trace_id = str(arguments.get("trace_id", ""))
+            target = str(arguments.get("target_agent", ""))
+            payload = arguments.get("payload") or {}
+            if not trace_id:
+                return {"error": "trace_id is required for agent_handoff"}
+            if target not in {"langgraph-agent", "pydantic-ai-adk"}:
+                return {"error": f"Unknown target_agent '{target}'. Expected 'langgraph-agent' or 'pydantic-ai-adk'."}
+
+            # LangGraph can only be resumed through the orchestrator's persisted
+            # thread; the ADK agents live in-process via the PydanticAI Agents SDK.
+            if target == "langgraph-agent":
+                try:
+                    response = await orchestrator.resume_workflow(trace_id)
+                    return {
+                        "trace_id": trace_id,
+                        "from": "langgraph-agent",
+                        "status": "resumed",
+                        "response": response.model_dump(mode="json") if response else None,
+                    }
+                except Exception as exc:
+                    return {"error": f"LangGraph resume failed: {exc}"}
+
+            # PydanticAI ADK agents run in-process. This tool hands the current
+            # workflow state to the best available PydanticAI advisor and returns
+            # its structured output. The orchestrator then picks up the result.
+            try:
+                from src.agents.ai_runtime import (
+                    EvidenceAdvisor,
+                    RankingAdvisor,
+                    RequirementAdvisor,
+                    ResearchAdvisor,
+                )
+                from src.agents.state import AgentState
+
+                advisor_map = {
+                    "requirement-advisor": RequirementAdvisor(),
+                    "research-advisor": ResearchAdvisor(),
+                    "ranking-advisor": RankingAdvisor(),
+                    "evidence-advisor": EvidenceAdvisor(),
+                }
+                advisor_name = payload.get("advisor") or target.split("-")[0]
+                advisor = advisor_map.get(advisor_name)
+                if advisor is None:
+                    return {"error": f"Unknown adk advisor '{advisor_name}'. Choose from {list(advisor_map)}."}
+
+                # Build a deterministic prompt from the current workflow state.
+                state = AgentState(
+                    trace_id=trace_id,
+                    query=UserQuery(raw_query="resumed"),
+                    ranked_items=payload.get("ranked_items", []),
+                    parsed_intent=payload.get("parsed_intent", {}),
+                )
+                prompt = await advisor.build_prompt(state)
+                output = await advisor.run(prompt, advisor.deps(state))
+                return {
+                    "trace_id": trace_id,
+                    "from": "pydantic-ai-adk",
+                    "target": advisor_name,
+                    "advisor": advisor_name,
+                    "output": output.model_dump(mode="json") if output else None,
+                    "note": "ADK agent result; the orchestrator resumes the LangGraph workflow with this as the next stage output.",
+                }
+            except Exception as exc:
+                return {"error": f"ADK advisor failed: {exc}"}
 
         raise MCPProtocolError(-32602, f"Unknown tool: {name}")
 

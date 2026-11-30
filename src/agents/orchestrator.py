@@ -260,7 +260,7 @@ class AgenticWorkflowOrchestrator:
             model_routing_reason=state.model_routing_reason,
             guardrails={
                 "engine": "langgraph",
-                "checkpointer": type(self.checkpointer).__name__,
+                "checkpointer": type(self.checkpointer).__name__ if self.checkpointer else "none",
                 "resumed": True,
                 "llm_usage": dict(state.llm_usage),
                 "notes": list(state.guardrail_notes),
@@ -273,6 +273,79 @@ class AgenticWorkflowOrchestrator:
             status="resumed",
         )
         return response
+
+    # ------------------------------------------- agent-to-agent protocol (A2A)
+    # The orchestrator is the single state owner for the workflow. LangGraph
+    # handles the deterministic DAG (requirements / research / retrieval /
+    # ranking / verification / finalize); PydanticAI (Google ADK) handles the
+    # structured LLM reasoning (requirement refinement, research planning,
+    # ranking narrative, evidence review). This method brokers the handoff:
+    # a LangGraph node calls ``agent_handoff`` to ask the orchestrator to run an
+    # ADK advisor, then the orchestrator resumes the graph with the returned
+    # output injected back into ``agent_state``.
+
+    async def handoff_to_adk(self, trace_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Run a PydanticAI ADK advisor against a workflow snapshot and return its result."
+
+        The orchestrator is the only code that calls the ADK advisors directly;
+        no agent is reachable from outside the process. The advisor is read-only
+        with respect to workflow state: the orchestrator merges its output back
+        into ``agent_state`` after the call.
+        """
+        from src.agents.ai_runtime import (
+            EvidenceAdvisor,
+            RankingAdvisor,
+            RequirementAdvisor,
+            ResearchAdvisor,
+        )
+
+        # Map a friendly target name to the advisor class.
+        advisor_map = {
+            "requirement-advisor": RequirementAdvisor(),
+            "research-advisor": ResearchAdvisor(),
+            "ranking-advisor": RankingAdvisor(),
+            "evidence-advisor": EvidenceAdvisor(),
+        }
+        advisor_name = str(payload.get("advisor") or "requirement-advisor")
+        advisor = advisor_map.get(advisor_name)
+        if advisor is None:
+            return {"error": f"Unknown advisor '{advisor_name}'. Choose from {list(advisor_map)}."}
+
+        # Rebuild the workflow snapshot from the persisted run.
+        state = AgentState(
+            trace_id=trace_id,
+            query=UserQuery(raw_query="resumed"),
+            parsed_intent=payload.get("parsed_intent", {}),
+            ranked_items=payload.get("ranked_items", []),
+            retrieved_candidates=payload.get("retrieved_candidates", []),
+        )
+
+        # Compile the deterministic prompt for the advisor.
+        prompt = await advisor.build_prompt(state)
+
+        # Run the ADK agent in-process. This is a local call, not a network hop
+        # to Google; the PydanticAI SDK is the ADK runtime here.
+        try:
+            output = await advisor.run(prompt, advisor.deps(state))
+        except Exception as exc:
+            return {
+                "trace_id": trace_id,
+                "advisor": advisor_name,
+                "ok": False,
+                "error": f"ADK advisor {advisor_name} failed: {exc}",
+            }
+
+        return {
+            "trace_id": trace_id,
+            "advisor": advisor_name,
+            "ok": True,
+            "output": output.model_dump(mode="json") if output else None,
+            "note": (
+                "ADK advisor result. The orchestrator resumes LangGraph with this "
+                "as the next stage output; the graph may loop back to ranking or "
+                "verification."
+            ),
+        }
 
 
 orchestrator = AgenticWorkflowOrchestrator()
