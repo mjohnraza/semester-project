@@ -1,12 +1,8 @@
-import React, { useMemo, useState } from 'react';
-import { Search, Globe, TrendingUp, Target, Scale, TrendingDown, Info } from 'lucide-react';
+import React, { useState } from 'react';
+import { Search, TrendingUp, Target, Scale, TrendingDown, Info } from 'lucide-react';
 import { ApiError } from '../api/client';
-import {
-  fetchAppStoreOpportunities,
-  type AppStoreOpportunityScan,
-  type OpportunityTopItem,
-} from '../api/client';
-import type { AppStoreVerdict } from '../types/api';
+import { fetchAppStoreOpportunities } from '../api/client';
+import type { AppStoreOpportunityScan } from '../types/api';
 
 const VERDICT_LABEL: Record<string, string> = {
   unchecked: 'not checked',
@@ -59,7 +55,7 @@ const OPPORTUNITY_CLASS: Record<string, string> = {
 
 const DEFAULT_CATEGORIES = ['health', 'fintech', 'education', 'productivity', 'travel', 'photography', 'music'];
 
-const StudioPage: React.FC = () => {
+export const StudioPage: React.FC = () => {
   const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
   const [storefronts, setStorefronts] = useState<string[]>(['us', 'de', 'jp']);
   const [scan, setScan] = useState<AppStoreOpportunityScan | null>(null);
@@ -79,25 +75,6 @@ const StudioPage: React.FC = () => {
       setLoading(false);
     }
   };
-
-  // Pick the dominant decision across the top items so the UI can group tabs.
-  const dominantDecision = useMemo(() => {
-    if (!scan?.by_decision) return 'uncertain';
-    const counts = new Map<string, number>();
-    for (const item of scan.top) {
-      const d = item.decision || 'uncertain';
-      counts.set(d, (counts.get(d) || 0) + 1);
-    }
-    let best = 'uncertain';
-    let bestCount = -1;
-    for (const [d, c] of counts) {
-      if (c > bestCount) {
-        bestCount = c;
-        best = d;
-      }
-    }
-    return best;
-  }, [scan?.by_decision]);
 
   return (
     <div className="stack-lg">
@@ -181,7 +158,7 @@ const StudioPage: React.FC = () => {
         </section>
       )}
 
-      {scan?.top.length > 0 && (
+      {scan && scan.top.length > 0 && (
         <section className="stack-md">
           {scan.by_decision && scan.by_decision.promising && (
             <div className="row-wrap" style={{ gap: 8, marginBottom: 12 }}>
@@ -207,7 +184,7 @@ const StudioPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {scan.top.map((item, index) => (
+                {scan.top.map((item) => (
                   <tr key={`${item.category}-${item.phrase}-${item.storefront.code}`}>
                     <td className="mono small" style={{ verticalAlign: 'top' }}>
                       {item.category}
@@ -232,7 +209,7 @@ const StudioPage: React.FC = () => {
                         {item.opportunity}
                       </span>
                       <div className="small" style={{ marginTop: 2 }}>
-                        {item.reason || item.rationale || 'No detail.'}
+                        {item.reason || 'No detail.'}
                       </div>
                     </td>
                   </tr>

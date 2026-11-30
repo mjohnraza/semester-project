@@ -6,6 +6,7 @@ import type {
   AppStoreBoard,
   AppStoreCheckResult,
   AppStoreMarket,
+  AppStoreOpportunityScan,
   AppStoreQueryResult,
   AppStoreTermDetail,
 } from '../types/api';
