@@ -224,6 +224,26 @@ AI_AGENT_OUTPUT_MODE=prompted
 
 The ranking node already uses that adapter for ordering through `VLLMLoRAClient`; the agent nodes use it too because `AI_AGENT_MODEL` defaults to `VLLM_MODEL`. `prompted` needs no tool parser, which is what a plain LoRA vLLM server usually lacks. Only add `--enable-auto-tool-choice --tool-call-parser <parser>` and set `AI_AGENT_OUTPUT_MODE=tool` if you prefer tool-call output. Do not point `VLLM_BASE_URL` at port 8000 (the FastAPI app).
 
+#### Windows without vLLM (CPU shim)
+
+vLLM does not run natively on Windows. If the local SmolLM2 adapter and CPU PyTorch are available, `scripts/serve_lora_openai.py` exposes the same `/v1/chat/completions` contract on port 8001:
+
+```bash
+python -m pip install "transformers>=4.48,<5" "peft>=0.14,<1" "accelerate>=1.0,<2"
+python scripts/serve_lora_openai.py --host 127.0.0.1 --port 8001
+```
+
+It loads `BASE_LLM_MODEL` plus `LORA_ADAPTER_PATH` and serves them as `VLLM_MODEL` (`semester-lora` by default). The shim ignores tool calls, so keep `AI_AGENT_OUTPUT_MODE=prompted`.
+
+CPU generation is far slower than GPU vLLM. Start the API with raised deadlines, or the ranking step times out:
+
+```bash
+AGENT_STEP_TIMEOUT_SECONDS=120 AGENT_TOTAL_TIMEOUT_SECONDS=300 AI_AGENT_TIMEOUT_SECONDS=120 VLLM_TIMEOUT_SECONDS=240 SEED_DEV_USERS=true python -m uvicorn src.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Expect roughly 60–90 seconds per recommendation. This shim is for local development, not production; it has no batching, streaming, tool parsing, or GPU acceleration. If `torchvision` was built for a different torch version, uninstall it before importing Transformers.
+
+
 ### 3. Testing
 
 ```bash
