@@ -202,7 +202,6 @@ class MCPServer:
                             "items": {"type": "string"},
                             "description": "App Store market codes, default ['us', 'de', 'jp']",
                         },
-                        "force": {"type": "boolean", "default": False, "description": "Re-scan even if fresh measurements exist"},
                     },
                     "required": ["categories"],
                 },
@@ -386,7 +385,6 @@ class MCPServer:
             categories = [str(c) for c in arguments.get("categories", []) or []]
             storefronts_raw = arguments.get("storefronts") or ["us", "de", "jp"]
             storefronts = [str(c).lower() for c in storefronts_raw]
-            force = bool(arguments.get("force", False))
             if not categories:
                 return {"error": "At least one category is required."}
             if not storefronts:
@@ -396,7 +394,6 @@ class MCPServer:
                     user_id,
                     categories,
                     storefronts=storefronts,
-                    force=force,
                 )
                 return {
                     "categories": categories,

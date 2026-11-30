@@ -398,7 +398,6 @@ class AppStoreService:
         *,
         storefronts: Sequence[str] = ("us", "de", "jp"),
         max_phrases_per_market: int = 30,
-        force: bool = False,
     ) -> Dict[str, Any]:
         """Find underserved app categories and keywords across markets.
 

@@ -214,7 +214,6 @@ class OpportunityQuery(BaseModel):
     categories: List[str] = Field(..., description="Candidate themes to scan for underserved opportunities")
     storefronts: Optional[List[str]] = None
     max_phrases_per_market: int = Field(default=30, ge=1, le=100)
-    force: bool = False
 
 
 @router.post("/opportunities")
@@ -239,7 +238,6 @@ async def scan_opportunities(
             categories,
             storefronts=storefronts,
             max_phrases_per_market=payload.max_phrases_per_market,
-            force=payload.force,
         )
         return {
             "categories": payload.categories,
