@@ -136,6 +136,20 @@ vLLM OpenAI-compatible endpoint (`VLLM_BASE_URL`, `VLLM_MODEL`, `VLLM_API_KEY`)
 with `AI_AGENT_MODEL` as an optional override. No agent constructs its own HTTP
 client or reads model names directly.
 
+The fine-tuned LoRA adapter is used in two places: the ranking node's
+`VLLMLoRAClient` (ordering) and the PydanticAI advisors, whose model alias
+defaults to `VLLM_MODEL` (`semester-lora`). `AI_AGENT_OUTPUT_MODE` selects the
+structured-output strategy:
+
+- `prompted` (default) — schema is embedded in the prompt and the response is
+  parsed as JSON. Works with any vLLM-served LoRA, including servers without a
+  tool-call parser.
+- `tool` — PydanticAI output tool calls; requires `--enable-auto-tool-choice` and
+  a matching `--tool-call-parser` on vLLM.
+- `native` — provider-native structured output (`response_format`/guided JSON).
+
+An unknown mode logs a warning and uses `prompted`.
+
 ## 8. Validation and tests
 
 | Concern | Test |

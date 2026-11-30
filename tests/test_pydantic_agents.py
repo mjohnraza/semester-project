@@ -1,5 +1,6 @@
 """PydanticAI agents: typed outputs, gap-fill rules, validation failure handling."""
 import pytest
+from pydantic_ai import NativeOutput, PromptedOutput, ToolOutput
 from pydantic_ai.messages import ModelResponse, TextPart
 from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
@@ -10,7 +11,9 @@ from src.agents.ai_runtime import (
     RankingAdvisor,
     RequirementAdvisor,
     build_default_model,
+    resolve_output_spec,
 )
+from src.config import settings
 from src.agents.contracts import (
     EvidenceReview,
     RankingNarrative,
@@ -24,6 +27,12 @@ from src.agents.verifier_agent import EvidenceVerificationAgent
 from src.data.loader import catalog
 from src.models.query import UserQuery
 from src.models.recommendation import RecommendationItem
+
+
+@pytest.fixture(autouse=True)
+def _tool_mode_by_default(monkeypatch):
+    """TestModel/CustomOutputArgs emit tool calls; per-test cases override this."""
+    monkeypatch.setattr(settings, "ai_agent_output_mode", "tool")
 
 
 class _DisabledVLLM:
@@ -223,7 +232,42 @@ async def test_evidence_review_output_type_is_validated():
 
 
 def test_default_model_is_disabled_without_an_endpoint(monkeypatch):
-    from src.config import settings
-
     monkeypatch.setattr(settings, "ai_agent_enabled", False)
     assert build_default_model() is None
+
+
+def test_output_mode_selects_the_right_pydantic_ai_spec(monkeypatch):
+    monkeypatch.setattr(settings, "ai_agent_output_mode", "tool")
+    assert isinstance(resolve_output_spec(RequirementRefinement), ToolOutput)
+    monkeypatch.setattr(settings, "ai_agent_output_mode", "native")
+    assert isinstance(resolve_output_spec(RequirementRefinement), NativeOutput)
+    monkeypatch.setattr(settings, "ai_agent_output_mode", "prompted")
+    assert isinstance(resolve_output_spec(RequirementRefinement), PromptedOutput)
+    # Unknown values fall back to the most portable mode.
+    monkeypatch.setattr(settings, "ai_agent_output_mode", "bogus")
+    assert isinstance(resolve_output_spec(RequirementRefinement), PromptedOutput)
+
+
+@pytest.mark.asyncio
+async def test_prompted_mode_parses_plain_json_from_a_lora_model(monkeypatch):
+    """A vLLM LoRA without tool support can still return typed output."""
+    monkeypatch.setattr(settings, "ai_agent_output_mode", "prompted")
+
+    async def lora_like(messages, info):
+        return ModelResponse(
+            parts=[
+                TextPart(
+                    '{"category": "AI Tools", "max_monthly_budget": 20, '
+                    '"must_have_open_source": true, "preferred_tech_stack": ["python"], '
+                    '"required_features": ["SSO"], "notes": ""}'
+                )
+            ]
+        )
+
+    advisor = RequirementAdvisor(FunctionModel(lora_like), circuit=_fresh_circuit())
+    result = await advisor.advise("need an AI tool under $20", {}, "trace")
+
+    assert isinstance(result, RequirementRefinement)
+    assert result.category.value == "AI Tools"
+    assert result.max_monthly_budget == 20
+    assert result.required_features == ["SSO"]

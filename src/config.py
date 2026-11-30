@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     # (real dense vectors) and otherwise falls back to lexical TF-IDF vectors.
     embedding_backend: str = "auto"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
-    base_llm_model: str = "meta-llama/Meta-Llama-3-8B-Instruct"
+    base_llm_model: str = "models/base/SmolLM2-135M-Instruct"
     lora_adapter_path: str = "models/adapters/lora_recommender"
     use_simulated_llm_fallback: bool = True
 
@@ -116,6 +116,9 @@ class Settings(BaseSettings):
     # endpoint; failures degrade to deterministic behaviour after one attempt.
     ai_agent_enabled: bool = True
     ai_agent_model: Optional[str] = None  # blank -> VLLM_MODEL
+    # Structured-output mode: "prompted" works with any vLLM/LoRA model;
+    # "tool" needs a tool-call parser; "native" needs response_format support.
+    ai_agent_output_mode: str = "prompted"
     ai_agent_timeout_seconds: float = 8.0
     # Bounded TCP connect probe: an unreachable vLLM must not stall a request.
     ai_agent_connect_timeout_seconds: float = 1.0

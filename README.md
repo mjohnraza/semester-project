@@ -186,6 +186,7 @@ The PydanticAI agents use the **existing vLLM OpenAI-compatible endpoint**, so t
 | `VLLM_API_KEY` | empty | Optional bearer token for the vLLM server. |
 | `AI_AGENT_ENABLED` | `true` | Master switch for the PydanticAI advisors. |
 | `AI_AGENT_MODEL` | empty | Overrides `VLLM_MODEL` for PydanticAI only. |
+| `AI_AGENT_OUTPUT_MODE` | `prompted` | Structured-output mode. `prompted` works with any vLLM LoRA (no tool parser); `tool` requires `--enable-auto-tool-choice`; `native` requires `response_format` support. |
 | `AI_AGENT_TIMEOUT_SECONDS` | `8` | Per-call model timeout. |
 | `AI_AGENT_CONNECT_TIMEOUT_SECONDS` | `1` | TCP connect timeout for the provider HTTP client. |
 | `AI_AGENT_PROBE_TIMEOUT_SECONDS` | `0.4` | Reachability probe before the first model call. |
@@ -204,7 +205,21 @@ uv run uvicorn src.api.app:app --host 127.0.0.1 --port 8000 --reload
 cd frontend && npm install && npm run dev
 ```
 
-For a local LoRA server, see `src/lora/` and serve vLLM on port 8001, then point `VLLM_BASE_URL` at it. Do not point it at port 8000 (the FastAPI app).
+To use the fine-tuned LoRA adapter in the LangGraph workflow, serve it with vLLM on its own port and make the adapter the model alias:
+
+```bash
+vllm serve <base-model> --host 127.0.0.1 --port 8001 \
+  --enable-lora \
+  --lora-modules semester-lora=/path/to/models/adapters/lora_recommender
+```
+
+```bash
+VLLM_BASE_URL=http://127.0.0.1:8001/v1
+VLLM_MODEL=semester-lora
+AI_AGENT_OUTPUT_MODE=prompted
+```
+
+The ranking node already uses that adapter for ordering through `VLLMLoRAClient`; the agent nodes use it too because `AI_AGENT_MODEL` defaults to `VLLM_MODEL`. `prompted` needs no tool parser, which is what a plain LoRA vLLM server usually lacks. Only add `--enable-auto-tool-choice --tool-call-parser <parser>` and set `AI_AGENT_OUTPUT_MODE=tool` if you prefer tool-call output. Do not point `VLLM_BASE_URL` at port 8000 (the FastAPI app).
 
 ### 3. Testing
 

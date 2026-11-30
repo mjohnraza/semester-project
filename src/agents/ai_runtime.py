@@ -23,7 +23,7 @@ from urllib.parse import urlparse
 
 import httpx
 from openai import AsyncOpenAI
-from pydantic_ai import Agent
+from pydantic_ai import Agent, NativeOutput, PromptedOutput, ToolOutput
 from pydantic_ai.models import Model
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
@@ -92,6 +92,24 @@ async def provider_reachable() -> bool:
         return False
 
 
+def resolve_output_spec(model: type):
+    """Map ``AI_AGENT_OUTPUT_MODE`` to a PydanticAI output specification.
+
+    ``prompted`` is the default because a fine-tuned LoRA served by plain
+    ``vllm serve`` may not have a tool-call parser or response_format support.
+    """
+    mode = (settings.ai_agent_output_mode or "prompted").strip().lower()
+    if mode == "tool":
+        return ToolOutput(model)
+    if mode == "native":
+        return NativeOutput(model)
+    if mode != "prompted":
+        logger.warning(
+            "Unknown AI_AGENT_OUTPUT_MODE %r; using prompted output.", settings.ai_agent_output_mode
+        )
+    return PromptedOutput(model)
+
+
 def build_default_model() -> Optional[Model]:
     """Build the configured vLLM/OpenAI-compatible model, or ``None`` when off."""
     if not settings.ai_agent_enabled:
@@ -147,7 +165,7 @@ class StructuredAdvisor:
             return None
         return Agent(
             model,
-            output_type=self.output_type,
+            output_type=resolve_output_spec(self.output_type),
             deps_type=AgentDependencies,
             instructions=self.instructions,
             retries=max(0, settings.ai_agent_max_retries),
