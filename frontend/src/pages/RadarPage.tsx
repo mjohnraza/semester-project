@@ -81,20 +81,10 @@ function briefFromOpportunity(item: OpportunityTopItem): string {
 export const RadarPage: React.FC = () => {
   const navigate = useNavigate();
   const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
-  const [query, setQuery] = useState('');
   const [storefronts, setStorefronts] = useState<string[]>(['us', 'de', 'jp']);
   const [scan, setScan] = useState<AppStoreOpportunityScan | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const addQuery = () => {
-    const phrase = query.trim();
-    if (!phrase) return;
-    setCategories((current) =>
-      current.some((c) => c.toLowerCase() === phrase.toLowerCase()) ? current : [...current, phrase],
-    );
-    setQuery('');
-  };
 
   const run = async () => {
     setLoading(true);
@@ -109,8 +99,6 @@ export const RadarPage: React.FC = () => {
       setLoading(false);
     }
   };
-
-  const customCategories = categories.filter((cat) => !DEFAULT_CATEGORIES.includes(cat));
 
   return (
     <div className="stack-lg">
@@ -135,32 +123,9 @@ export const RadarPage: React.FC = () => {
             {categories.join(' · ')}
           </span>
         </div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            addQuery();
-          }}
-          style={{ marginTop: 8 }}
-        >
-          <label className="field-label" htmlFor="radarQuery">
-            Your query
-          </label>
-          <div className="row-wrap" style={{ gap: 8 }}>
-            <input
-              id="radarQuery"
-              className="input"
-              style={{ flex: 1, minWidth: 240 }}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Type a phrase to scan, e.g. habit tracker"
-            />
-            <button type="submit" className="btn btn-sm" disabled={!query.trim()}>
-              Add query
-            </button>
-          </div>
-        </form>
+
         <div className="row-wrap" style={{ gap: 8, marginTop: 8 }}>
-          {[...DEFAULT_CATEGORIES, ...customCategories].map((cat) => (
+          {DEFAULT_CATEGORIES.map((cat) => (
             <label key={cat} className="small" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
               <input
                 type="checkbox"
@@ -177,6 +142,7 @@ export const RadarPage: React.FC = () => {
             </label>
           ))}
         </div>
+
         <div className="row-wrap" style={{ gap: 8, marginTop: 8 }}>
           <label className="small">
             <span>Markets</span>
@@ -195,6 +161,7 @@ export const RadarPage: React.FC = () => {
             </select>
           </label>
         </div>
+
         <div className="row-wrap" style={{ gap: 10, marginTop: 10 }}>
           <button
             type="button"
