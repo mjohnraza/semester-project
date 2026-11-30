@@ -1,4 +1,4 @@
-"""FastAPI application initialization with OpenTelemetry, Sentry, OAuth 2.0, and React SPA."""
+"""FastAPI application initialization with OpenTelemetry, Sentry, and the React SPA."""
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -79,7 +79,7 @@ def create_app() -> FastAPI:
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
-    # Include REST API and OAuth 2.0 routes
+    # Include the API, App Store and Webz routers
     app.include_router(api_router)
     app.include_router(appstore_router)
     app.include_router(webz_router)

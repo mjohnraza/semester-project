@@ -1,4 +1,4 @@
-"""In-memory sliding-window rate limiting for authentication endpoints."""
+"""In-memory sliding-window rate limiting for expensive endpoints."""
 import threading
 import time
 from collections import defaultdict, deque
@@ -11,8 +11,7 @@ class SlidingWindowRateLimiter:
     """Thread-safe fixed-window limiter keyed by an arbitrary string.
 
     Keeps a timestamp deque per key and rejects a request once the number of
-    hits inside ``window_seconds`` reaches ``limit``. Single-process by design,
-    matching the rest of the authentication layer.
+    hits inside ``window_seconds`` reaches ``limit``. Single-process by design.
     """
 
     def __init__(self, limit: int, window_seconds: float):
@@ -39,7 +38,7 @@ class SlidingWindowRateLimiter:
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                     detail={
                         "error": "rate_limited",
-                        "message": "Too many authentication attempts. Please wait and try again.",
+                        "message": "Too many requests. Please wait and try again.",
                         "retry_after_seconds": retry_after,
                     },
                     headers={"Retry-After": str(retry_after)},

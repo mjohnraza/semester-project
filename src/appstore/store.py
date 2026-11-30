@@ -1,8 +1,8 @@
-"""SQLite persistence for App Store market intelligence, scoped per user.
+"""SQLite persistence for App Store market intelligence.
 
 One file in the app data directory, WAL mode, versioned migrations at startup.
-Measurements are stored per user; the App Store search itself is public data,
-but keeping the measurement row user-scoped makes every read trivially safe.
+Rows carry the owner id so the schema stays stable if this ever grows past a
+single local user; today every row belongs to that one id.
 """
 from __future__ import annotations
 
@@ -582,7 +582,7 @@ appstore_store = AppStoreStore()
 class DataStore:
     """Per-user data for Human-in-the-Loop Preference Learning.
 
-    SQLite-backed. Queries are scoped by authenticated user_id. Products and
+    SQLite-backed. Queries are scoped by owner user_id. Products and
     queries referenced by a stored pair are re-read server-side, never trusted
     from the client, so the stored pair always points at verified items.
 
@@ -924,9 +924,9 @@ appstore_store = AppStoreStore()
 class DataStore:
     """Per-user data for Human-in-the-Loop Preference Learning.
 
-    SQLite-backed. Queries are scoped by authenticated user_id. Products and
-    queries referenced by a stored pair are re-read server-side, never trusted
-    from the client, so the stored pair always points at verified items.
+    SQLite-backed. Queries are scoped by owner user_id. Products and queries
+    referenced by a stored pair are re-read server-side, never trusted from the
+    client, so the stored pair always points at verified items.
 
     All timestamps use ISO-8601 UTC. A stored record is immutable: decisions
     are appended with an explicit state transition, so the record of a user's

@@ -1,20 +1,19 @@
 """App Store market intelligence API.
 
-Mutations and measurements are user-scoped through the authenticated user's id;
-no endpoint accepts a client-supplied user id. Checks run on demand (no
-scheduler), behind the same per-client throttle as other outbound endpoints.
+Mutations and measurements belong to the single local user; no endpoint
+accepts a client-supplied owner id. Checks run on demand (no scheduler), behind
+the same per-client throttle as other outbound endpoints.
 """
 from __future__ import annotations
 
 import logging
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from src.appstore.scoring import STOPWORDS, _SIBLING_WORDS
-from src.appstore.service import AppStoreService, appstore_service, market_scan
-from src.api.identity import LocalUser, get_local_user
+from src.appstore.service import AppStoreService, appstore_service
+from src.api.identity import LOCAL_USER_ID
 from src.api.rate_limit import SlidingWindowRateLimiter, client_key
 from src.config import settings
 from src.data.appstore import (
@@ -96,21 +95,19 @@ async def list_markets(
 
 @router.get("/apps")
 async def list_tracked_apps(
-    user: LocalUser = Depends(get_local_user),
 ):
-    return {"apps": _service().list_apps(user.user_id)}
+    return {"apps": _service().list_apps(LOCAL_USER_ID)}
 
 
 @router.post("/apps")
 async def add_tracked_app(
     payload: AppCreate,
     request: Request,
-    user: LocalUser = Depends(get_local_user),
 ):
     _throttle(request)
     try:
         app = await _service().add_app(
-            user.user_id, payload.input, kind=payload.kind, markets=payload.markets
+            LOCAL_USER_ID, payload.input, kind=payload.kind, markets=payload.markets
         )
     except Exception as exc:  # noqa: BLE001 - mapped to typed HTTP errors
         raise _error(exc) from exc
@@ -120,11 +117,10 @@ async def add_tracked_app(
 @router.delete("/apps/{app_id}")
 async def remove_tracked_app(
     app_id: str,
-    user: LocalUser = Depends(get_local_user),
 ):
     from src.appstore.store import appstore_store
 
-    removed = appstore_store.remove_app(user.user_id, app_id)
+    removed = appstore_store.remove_app(LOCAL_USER_ID, app_id)
     if not removed:
         raise HTTPException(status_code=404, detail={"error": "not_found"})
     return {"removed": True, "app_id": app_id}
@@ -133,10 +129,9 @@ async def remove_tracked_app(
 @router.get("/board")
 async def get_board(
     app_id: str = Query(...),
-    user: LocalUser = Depends(get_local_user),
 ):
     try:
-        return _service().board(user.user_id, app_id)
+        return _service().board(LOCAL_USER_ID, app_id)
     except Exception as exc:  # noqa: BLE001
         raise _error(exc) from exc
 
@@ -144,11 +139,10 @@ async def get_board(
 @router.post("/terms")
 async def add_term(
     payload: TermCreate,
-    user: LocalUser = Depends(get_local_user),
 ):
     try:
         term = _service().add_term(
-            user.user_id,
+            LOCAL_USER_ID,
             payload.app_id,
             payload.storefront,
             payload.text,
@@ -162,11 +156,10 @@ async def add_term(
 @router.delete("/terms/{term_id}")
 async def remove_term(
     term_id: str,
-    user: LocalUser = Depends(get_local_user),
 ):
     from src.appstore.store import appstore_store
 
-    removed = appstore_store.remove_term(user.user_id, term_id)
+    removed = appstore_store.remove_term(LOCAL_USER_ID, term_id)
     if not removed:
         raise HTTPException(status_code=404, detail={"error": "not_found"})
     return {"removed": True, "term_id": term_id}
@@ -176,13 +169,12 @@ async def remove_term(
 async def run_check(
     payload: CheckRequest,
     request: Request,
-    user: LocalUser = Depends(get_local_user),
 ):
     """Measure tracked phrases on demand; skips pairs already measured today."""
     _throttle(request)
     try:
         return await _service().run_check(
-            user.user_id,
+            LOCAL_USER_ID,
             payload.app_id,
             force=payload.force,
             max_pairs=payload.max_pairs,
@@ -196,10 +188,9 @@ async def get_term(
     app_id: str = Query(...),
     text: str = Query(...),
     storefront: str = Query(...),
-    user: LocalUser = Depends(get_local_user),
 ):
     try:
-        return _service().term_detail(user.user_id, app_id, text, storefront)
+        return _service().term_detail(LOCAL_USER_ID, app_id, text, storefront)
     except Exception as exc:  # noqa: BLE001
         raise _error(exc) from exc
 
@@ -208,13 +199,12 @@ async def get_term(
 async def query_market(
     payload: MarketQuery,
     request: Request,
-    user: LocalUser = Depends(get_local_user),
 ):
     """App Store demand evidence for a query, plus related catalog recommendations."""
     _throttle(request)
     try:
         return await _service().query_market(
-            user.user_id, payload.query, payload.storefronts
+            LOCAL_USER_ID, payload.query, payload.storefronts
         )
     except Exception as exc:  # noqa: BLE001
         raise _error(exc) from exc
@@ -231,7 +221,6 @@ class OpportunityQuery(BaseModel):
 async def scan_opportunities(
     payload: OpportunityQuery,
     request: Request,
-    user: LocalUser = Depends(get_local_user),
 ):
     """Cross-market radar: find underserved app categories and keywords.
 
@@ -246,7 +235,7 @@ async def scan_opportunities(
         categories = [c for c in payload.categories if c.strip()]
         storefronts = payload.storefronts or ["us", "de", "jp"]
         result = await _service().scan_opportunities(
-            user.user_id,
+            LOCAL_USER_ID,
             categories,
             storefronts=storefronts,
             max_phrases_per_market=payload.max_phrases_per_market,

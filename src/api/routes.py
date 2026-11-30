@@ -6,12 +6,12 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 from starlette.concurrency import run_in_threadpool
 
 from src.agents.orchestrator import orchestrator
-from src.api.identity import LocalUser, get_local_user
+from src.api.identity import LOCAL_USER_ID
 from src.api.rate_limit import SlidingWindowRateLimiter, client_key
 from src.config import settings
 from src.data.crawler import CrawlBlockedError, CrawlError, crawler
@@ -29,14 +29,11 @@ from src.api.create_request import (
     enrich_with_available_free_model,
 )
 from src.models.preference import (
-    CollectPairRequest,
     CompareRequest,
     CompareResponse,
     ConfirmRequest,
     FeedbackRequest,
-    FeedbackResponse,
     ListPairsResponse,
-    PreferenceRead,
     PreferenceStatusResponse,
 )
 from src.models.query import UserQuery
@@ -58,8 +55,7 @@ def _now_iso() -> str:
 
 _LORA_TRAINING_LOCK = threading.Lock()
 
-# Expensive endpoints get their own per-client budget; authentication endpoints
-# already have one in auth_routes.
+# Expensive endpoints get their own per-client budget.
 _RECOMMEND_LIMITER = SlidingWindowRateLimiter(settings.recommend_rate_limit_per_minute, 60.0)
 _CRAWL_LIMITER = SlidingWindowRateLimiter(settings.crawl_rate_limit_per_minute, 60.0)
 
@@ -103,7 +99,6 @@ def _sanitize_client_product(product: DigitalProduct) -> DigitalProduct:
 async def get_recommendations(
     query: UserQuery,
     request: Request,
-    user: LocalUser = Depends(get_local_user),
 ):
     """Run the multi-agent recommendation workflow."""
     _throttle(_RECOMMEND_LIMITER, request)
@@ -113,13 +108,13 @@ async def get_recommendations(
             event_type="recommendation_request",
             agent_name="Workflow",
             payload={
-                "user_id": user.user_id,
+                "user_id": LOCAL_USER_ID,
                 "query_id": response.query_id,
             },
             trace_id=response.audit_trace_id,
         )
         history_store.record_search(
-            user_id=user.user_id,
+            user_id=LOCAL_USER_ID,
             query=query.raw_query,
             top_items=[
                 {
@@ -172,9 +167,9 @@ async def get_product_details(
 
 
 @router.get("/saved")
-async def list_saved_products(user: LocalUser = Depends(get_local_user)):
-    """List the authenticated user's saved shortlist."""
-    records = saved_store.list_for_user(user.user_id)
+async def list_saved_products():
+    """List the saved shortlist."""
+    records = saved_store.list_for_user(LOCAL_USER_ID)
     enriched = []
     for record in records:
         product = catalog.get_by_id(record.product_id)
@@ -188,37 +183,34 @@ async def list_saved_products(user: LocalUser = Depends(get_local_user)):
 @router.post("/saved")
 async def save_product_to_shortlist(
     payload: SavedProductCreate,
-    user: LocalUser = Depends(get_local_user),
 ):
-    """Bookmark a catalog product into the authenticated user's shortlist."""
+    """Bookmark a catalog product into the shortlist."""
     if not catalog.get_by_id(payload.product_id):
         raise HTTPException(status_code=404, detail="Product not found in catalog")
-    record = saved_store.save_for_user(user.user_id, payload.product_id, payload.note)
+    record = saved_store.save_for_user(LOCAL_USER_ID, payload.product_id, payload.note)
     return {"status": "saved", "record": record}
 
 
 @router.delete("/saved/{product_id}")
 async def remove_saved_product(
     product_id: str,
-    user: LocalUser = Depends(get_local_user),
 ):
-    """Remove a product from the authenticated user's shortlist."""
-    if not saved_store.remove_for_user(user.user_id, product_id):
+    """Remove a product from the shortlist."""
+    if not saved_store.remove_for_user(LOCAL_USER_ID, product_id):
         raise HTTPException(status_code=404, detail="Saved product not found")
     return {"status": "removed", "product_id": product_id}
 
 
 @router.get("/vault")
-async def list_vault_items(user: LocalUser = Depends(get_local_user)):
-    """List Vault items for the authenticated user."""
-    items = vault_store.list_for_user(user.user_id)
+async def list_vault_items():
+    """List Vault items."""
+    items = vault_store.list_for_user(LOCAL_USER_ID)
     return {"count": len(items), "items": items}
 
 
 @router.post("/vault")
 async def save_to_vault(
     payload: VaultItemCreate,
-    user: LocalUser = Depends(get_local_user),
 ):
     """Save a product snapshot into the user's Vault.
 
@@ -227,14 +219,13 @@ async def save_to_vault(
     """
     catalog_product = catalog.get_by_id(payload.product.id)
     product = catalog_product.model_copy(deep=True) if catalog_product else _sanitize_client_product(payload.product)
-    record = vault_store.save_item(user.user_id, product, payload.note)
+    record = vault_store.save_item(LOCAL_USER_ID, product, payload.note)
     return {"status": "saved", "record": record}
 
 
 @router.post("/products/create", response_model=CreateProductResponse)
 async def create_product(
     request: CreateProductRequest,
-    user: LocalUser = Depends(get_local_user),
 ):
     """Create a draft digital product from a short brief.
 
@@ -255,10 +246,9 @@ async def create_product(
 @router.delete("/vault/{product_id}")
 async def remove_from_vault(
     product_id: str,
-    user: LocalUser = Depends(get_local_user),
 ):
-    """Remove an item from the authenticated user's Vault."""
-    if not vault_store.remove_item(user.user_id, product_id):
+    """Remove an item from the Vault."""
+    if not vault_store.remove_item(LOCAL_USER_ID, product_id):
         raise HTTPException(status_code=404, detail="Vault item not found")
     return {"status": "removed", "product_id": product_id}
 
@@ -266,17 +256,16 @@ async def remove_from_vault(
 @router.get("/history")
 async def list_viewing_history(
     limit: int = 40,
-    user: LocalUser = Depends(get_local_user),
 ):
-    """List the authenticated user's search history."""
-    entries = history_store.list_for_user(user.user_id, limit=limit)
+    """List the search history."""
+    entries = history_store.list_for_user(LOCAL_USER_ID, limit=limit)
     return {"count": len(entries), "items": entries}
 
 
 @router.delete("/history")
-async def clear_viewing_history(user: LocalUser = Depends(get_local_user)):
-    """Clear viewing history for the authenticated user."""
-    removed = history_store.clear_for_user(user.user_id)
+async def clear_viewing_history():
+    """Clear viewing history."""
+    removed = history_store.clear_for_user(LOCAL_USER_ID)
     return {"status": "cleared", "removed_count": removed}
 
 
@@ -284,9 +273,8 @@ async def clear_viewing_history(user: LocalUser = Depends(get_local_user)):
 async def crawl_and_index_product(
     request: Request,
     url: str = Query(..., description="Target product webpage"),
-    user: LocalUser = Depends(get_local_user),
 ):
-    """Crawl a public page, extract a product, and index it (Admin scope required)."""
+    """Crawl a public page, extract a product, and index it."""
     _throttle(_CRAWL_LIMITER, request)
     try:
         scraped = await crawler.scrape_url(url)
@@ -298,7 +286,7 @@ async def crawl_and_index_product(
         audit_logger.record_event(
             event_type="authorized_crawl_completed",
             agent_name="WebResearcher",
-            payload={"url": url, "product_id": product.id, "user_id": user.user_id},
+            payload={"url": url, "product_id": product.id, "user_id": LOCAL_USER_ID},
         )
         return {
             "status": "success",
@@ -327,7 +315,6 @@ async def run_benchmark_evaluation(
 async def get_audit_trail(
     limit: int = 50,
     trace_id: Optional[str] = None,
-    user: LocalUser = Depends(get_local_user),
 ):
     """Retrieve audit events."""
     if trace_id:
@@ -340,19 +327,17 @@ async def get_audit_trail(
 @router.post("/mcp")
 async def mcp_jsonrpc(
     payload: Dict[str, Any],
-    request: Request,
-    user: LocalUser = Depends(get_local_user),
 ):
     """MCP JSON-RPC 2.0 endpoint over HTTP."""
     method = payload.get("method")
     if method == "tools/call":
         tool_name = (payload.get("params") or {}).get("name")
         if str(tool_name).startswith("appstore_"):
-            # App Store data is user-scoped: never trust a client-supplied owner.
+            # App Store rows belong to the local user; never accept a client-supplied owner.
             params = payload.setdefault("params", {})
             arguments = params.setdefault("arguments", {})
             if isinstance(arguments, dict):
-                arguments["user_id"] = user.user_id
+                arguments["user_id"] = LOCAL_USER_ID
     try:
         response = await mcp_server.handle_message(payload)
     except MCPProtocolError as exc:
@@ -389,8 +374,8 @@ async def get_lora_status(
 
 
 @router.post("/lora/train")
-async def trigger_lora_training(user: LocalUser = Depends(get_local_user)):
-    """Run genuine PEFT/QLoRA training (Admin scope required)."""
+async def trigger_lora_training():
+    """Run genuine PEFT/QLoRA training."""
     if not _LORA_TRAINING_LOCK.acquire(blocking=False):
         raise HTTPException(
             status_code=409,
@@ -406,7 +391,7 @@ async def trigger_lora_training(user: LocalUser = Depends(get_local_user)):
             event_type="authorized_lora_training",
             agent_name="LoRATrainer",
             payload={
-                "user_id": user.user_id,
+                "user_id": LOCAL_USER_ID,
                 "status": result.get("status"),
                 "adapter_type": result.get("adapter_type"),
                 "train_loss": result.get("train_loss"),
@@ -418,7 +403,7 @@ async def trigger_lora_training(user: LocalUser = Depends(get_local_user)):
         audit_logger.record_event(
             event_type="lora_training_unavailable",
             agent_name="LoRATrainer",
-            payload={"user_id": user.user_id, "reason": exc.reason},
+            payload={"user_id": LOCAL_USER_ID, "reason": exc.reason},
             status="WARNING",
         )
         raise HTTPException(
@@ -467,11 +452,10 @@ async def compare_runs(
 async def list_preference_feedback(
     slug: str,
     request: Request,
-    user: LocalUser = Depends(get_local_user),
 ):
     """List preference pairs collected for a single slug."""
     _throttle(_RECOMMEND_LIMITER, request)
-    pairs = data_store.list_pairs(slug=slug, user_id=user.user_id)
+    pairs = data_store.list_pairs(slug=slug, user_id=LOCAL_USER_ID)
     return ListPairsResponse(count=len(pairs), pairs=pairs)
 
 
@@ -480,7 +464,6 @@ async def compare_two_products(
     slug: str,
     payload: CompareRequest,
     request: Request,
-    user: LocalUser = Depends(get_local_user),
 ):
     """Compare two candidate products and return which one the user prefers.
 
@@ -498,7 +481,7 @@ async def compare_two_products(
 
     stored = data_store.collect_pair(
         slug=slug,
-        user_id=user.user_id,
+        user_id=LOCAL_USER_ID,
         query_text=payload.query,
         product_a_id=payload.product_a_id,
         product_b_id=payload.product_b_id,
@@ -514,7 +497,6 @@ async def confirm_preference_pair(
     slug: str,
     payload: ConfirmRequest,
     request: Request,
-    user: LocalUser = Depends(get_local_user),
 ):
     """Transition a submitted pair to 'confirmed' and apply it to the ranking."""
     _throttle(_RECOMMEND_LIMITER, request)
@@ -526,7 +508,7 @@ async def confirm_preference_pair(
 
     ok = data_store.confirm_pair(
         slug=slug,
-        user_id=user.user_id,
+        user_id=LOCAL_USER_ID,
         pair_id=payload.pair_id,
         chosen_product_id=payload.chosen_product_id,
         reason=payload.reason,
@@ -540,11 +522,10 @@ async def confirm_preference_pair(
 async def list_feedback(
     slug: str,
     request: Request,
-    user: LocalUser = Depends(get_local_user),
 ):
     """Return the feedback collected for a single preference slug."""
     _throttle(_RECOMMEND_LIMITER, request)
-    pairs = data_store.list_pairs(slug=slug, user_id=user.user_id, status="confirmed")
+    pairs = data_store.list_pairs(slug=slug, user_id=LOCAL_USER_ID, status="confirmed")
     return ListPairsResponse(count=len(pairs), pairs=pairs)
 
 
@@ -553,13 +534,12 @@ async def record_preference_feedback(
     slug: str,
     payload: FeedbackRequest,
     request: Request,
-    user: LocalUser = Depends(get_local_user),
 ):
     """Record a user's feedback for a specific preference pair."""
     _throttle(_RECOMMEND_LIMITER, request)
     stored = data_store.store_feedback(
         slug=slug,
-        user_id=user.user_id,
+        user_id=LOCAL_USER_ID,
         pair_id=payload.pair_id,
         score=payload.score,
         comment=payload.comment,

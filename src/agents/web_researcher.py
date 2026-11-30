@@ -301,7 +301,7 @@ class WebResearchAgent(BaseAgent):
     async def _research_direct_urls(self, state: AgentState, query_text: str) -> None:
         """Turn explicitly supplied URLs into grounded product candidates.
 
-        Only authenticated callers may trigger server-side fetches. Independent
+        Server-side fetches only happen when the run allows them. Independent
         URLs are fetched concurrently, and each fetch is cached/guarded so a
         repeated URL does not cause a second network call.
         """
@@ -314,7 +314,7 @@ class WebResearchAgent(BaseAgent):
             return
         if not state.url_fetch_allowed:
             state.audit_notes.append(
-                "WebResearcher skipped direct URL fetching: authenticated scope required."
+                "WebResearcher skipped direct URL fetching: not allowed for this run."
             )
             return
 

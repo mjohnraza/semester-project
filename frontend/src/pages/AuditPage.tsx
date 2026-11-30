@@ -21,8 +21,7 @@ export const AuditPage: React.FC = () => {
         <h1>Audit Trail</h1>
         <DiamondRule />
         <p className="intro">
-          Recent audit events. E-mail addresses are stored as SHA-256 prefixes, and non-admin
-          sessions only see events carrying their own user id.
+          Recent audit events, newest first.
         </p>
       </header>
 

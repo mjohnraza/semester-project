@@ -9,10 +9,9 @@ from __future__ import annotations
 import logging
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from src.api.identity import LocalUser, get_local_user
 from src.api.rate_limit import SlidingWindowRateLimiter, client_key
 from src.config import settings
 from src.webz.market import scan as build_webz_scan
@@ -61,12 +60,11 @@ def _error(exc: Exception) -> HTTPException:
 async def webz_analytics_scan(
     payload: WebzScanQuery,
     request: Request,
-    user: LocalUser = Depends(get_local_user),
 ):
     """Per-market review volume, top sources, language density, freshness and
     delta from the previous scan.  Feeds opportunity_scan and the
     review-to-opportunity narrative on the Studio page."""
-    _WEBZ_LIMITER.check(f"user:{user.user_id}")
+    _WEBZ_LIMITER.check(client_key(request))
     try:
         result = build_webz_scan()
     except Exception as exc:  # noqa: BLE001

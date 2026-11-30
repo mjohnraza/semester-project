@@ -81,7 +81,7 @@ export const CatalogPage: React.FC = () => {
         <DiamondRule />
         <p className="intro">
           Browse the curated digital product repository with provenance links, technical stack metadata, and your
-          authenticated personal shortlist.
+          saved shortlist.
         </p>
       </header>
 

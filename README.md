@@ -106,7 +106,7 @@ The detailed node/state/routing reference is in [`docs/workflow-architecture.md`
 
 ## 🔓 No Accounts
 
-There is no sign-up, sign-in, session, token, role or scope system. Authentication was removed: every request runs as one built-in local user (`src/api/identity.py`, a fixed `user_id = "local"`), no credential is read, no `/api/auth/*` route exists, and no endpoint checks a role, scope or owner.
+There is no sign-up, sign-in, session, token, role or scope system, and no `/api/auth/*` route. Routes import `LOCAL_USER_ID` (`src/api/identity.py`, always `"local"`) instead of resolving a caller, so there is no user parameter to authenticate, authorize or validate.
 
 - The saved list, Vault, history, App Store tracking and preference pairs are all stored under the constant `local` user id. There is no `data/users.json`.
 - MCP tools over HTTP are ungated; `TOOL_SCOPES` is gone.

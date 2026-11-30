@@ -13,7 +13,7 @@ class AgentState(BaseModel):
     query: UserQuery
     parsed_intent: Dict[str, Any] = Field(default_factory=dict)
     crawled_evidence: List[Dict[str, Any]] = Field(default_factory=list)
-    # Server-side URL fetches are only allowed for authenticated callers.
+    # Whether this run may fetch URLs the query names directly.
     url_fetch_allowed: bool = False
     retrieved_candidates: List[Tuple[DigitalProduct, float]] = Field(default_factory=list)
     ranked_items: List[RecommendationItem] = Field(default_factory=list)

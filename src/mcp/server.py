@@ -136,7 +136,7 @@ class MCPServer:
                     "Return the keyword board for one tracked app: concepts as rows, markets "
                     "as columns, with rank/volume/difficulty/verdict. Missing measurements "
                     "are null with verdict 'unchecked', never zero. The HTTP transport "
-                    "injects user_id from the authenticated caller."
+                    "injects the local user_id on the HTTP transport."
                 ),
                 "inputSchema": {
                     "type": "object",
@@ -383,9 +383,6 @@ class MCPServer:
         # Cross-market opportunity radar: scan categories across US, Germany,
         # Japan and more for underserved app categories and keywords.
         if name == "opportunity_scan":
-            from src.appstore.scoring import STOPWORDS, _SIBLING_WORDS
-            from src.appstore.service import appstore_service
-
             categories = [str(c) for c in arguments.get("categories", []) or []]
             storefronts_raw = arguments.get("storefronts") or ["us", "de", "jp"]
             storefronts = [str(c).lower() for c in storefronts_raw]

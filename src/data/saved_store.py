@@ -12,7 +12,7 @@ from src.models.product import DigitalProduct
 
 
 class SavedProductsStore:
-    """Stores personal product bookmarks scoped by authenticated user_id."""
+    """Stores product bookmarks scoped by owner user_id."""
 
     def __init__(self, data_file: Optional[str] = None):
         self.data_file = Path(data_file or settings.saved_data_file)
