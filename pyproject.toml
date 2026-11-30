@@ -51,7 +51,8 @@ lora = [
     "transformers>=4.38.0",
     "peft>=0.9.0",
     "trl>=0.7.11",
-    "datasets>=2.17.0",
+    # datasets 5.x requires huggingface-hub>=1.31, which transformers 4.x rejects.
+    "datasets>=2.17.0,<5.0",
     "accelerate>=0.27.0",
 ]
 

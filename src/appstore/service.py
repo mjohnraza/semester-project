@@ -6,7 +6,16 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from src.appstore.demand import creation_decision
-from src.appstore.scoring import STOPWORDS, difficulty, market_density, relevance, verdict, volume, market_opportunity
+from src.appstore.scoring import (
+    STOPWORDS,
+    _SIBLING_WORDS,
+    difficulty,
+    market_density,
+    market_opportunity,
+    relevance,
+    verdict,
+    volume,
+)
 from src.appstore.store import AppStoreStore, appstore_store
 from src.data.appstore import (
     AppStoreClient,
@@ -26,6 +35,10 @@ MAX_CHECK_PAIRS = 40
 
 def _today() -> str:
     return datetime.now(timezone.utc).date().isoformat()
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
 class AppStoreService:

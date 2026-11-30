@@ -77,6 +77,28 @@ def missing_training_dependencies() -> List[str]:
     return [name for name in _REQUIRED_MODULES if importlib.util.find_spec(name) is None]
 
 
+def _import_failure(exc: ImportError) -> LoRATrainingUnavailable:
+    """Turn an unusable ML install into an actionable 501 instead of a crash."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    def describe(name: str) -> str:
+        try:
+            return f"{name} {version(name)}"
+        except PackageNotFoundError:
+            return f"{name} (missing)"
+
+    installed = ", ".join(
+        describe(name) for name in ("datasets", "huggingface_hub", "transformers", "peft")
+    )
+    return LoRATrainingUnavailable(
+        f"The ML stack is installed but cannot be imported: {exc} [{installed}].",
+        "Install a consistent set: for transformers 4.x use "
+        '`pip install "datasets>=2.17,<5"`; or move the whole stack to the current '
+        'release line with `pip install "transformers>=5.6" "huggingface-hub>=1.31" '
+        '"datasets>=5"`. Then re-check GET /api/lora/status.',
+    )
+
+
 def resolve_training_model() -> str:
     """Return the configured base model identifier/path."""
     return (settings.lora_training_model or settings.base_llm_model).strip()
@@ -280,8 +302,11 @@ class LoRATrainer:
         self.config = config or effective_lora_config()
 
     def _load_model_and_tokenizer(self, model_name: str, use_4bit: bool):
-        import torch
-        from transformers import AutoModelForCausalLM, AutoTokenizer
+        try:
+            import torch
+            from transformers import AutoModelForCausalLM, AutoTokenizer
+        except ImportError as exc:
+            raise _import_failure(exc) from exc
 
         tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=True)
         if tokenizer.pad_token is None:
@@ -317,7 +342,10 @@ class LoRATrainer:
         return model, tokenizer, cuda, use_4bit
 
     def _apply_adapter(self, model: Any, use_4bit: bool):
-        from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+        try:
+            from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+        except ImportError as exc:
+            raise _import_failure(exc) from exc
 
         if use_4bit:
             model = prepare_model_for_kbit_training(model)
@@ -408,9 +436,12 @@ class LoRATrainer:
                 "Add more instruction records to the JSONL dataset.",
             )
 
-        import torch
-        from datasets import Dataset
-        from transformers import Trainer, TrainingArguments
+        try:
+            import torch
+            from datasets import Dataset
+            from transformers import Trainer, TrainingArguments
+        except ImportError as exc:
+            raise _import_failure(exc) from exc
 
         started_at = datetime.now(timezone.utc)
         started = time.perf_counter()
