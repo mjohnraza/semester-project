@@ -278,3 +278,14 @@ No model server was reachable during either run, so the language-model token cou
 ## 📄 License
 
 MIT
+
+## Evaluation, audit, and maintenance
+
+| Task | Command |
+| --- | --- |
+| Validate the evaluation set | `python scripts/evaluate.py` |
+| Run the workflow evaluation | `python scripts/evaluate.py --run --limit 40` |
+| Re-fetch queued evidence claims | `python scripts/verify_evidence.py --limit 10` |
+| Check stale catalog sources | `python scripts/refresh_catalog.py --limit 10` |
+
+Recommendation runs are persisted to `LANGGRAPH_CHECKPOINT_DB`; completed runs can be downloaded as a Markdown memo at `GET /api/runs/{trace_id}/export` and compared at `GET /api/runs/compare?a=...&b=...` (both require `read:products`). The evaluation dataset in `data/evaluation/queries.jsonl` is derived from catalog attributes (`catalog_derived_v1`), not human relevance labels; the harness reports that provenance with every result.

@@ -5,6 +5,7 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import PlainTextResponse
 from starlette.concurrency import run_in_threadpool
 
 from src.agents.orchestrator import orchestrator
@@ -29,6 +30,7 @@ from src.models.evaluation import ModelComparisonReport
 from src.models.product import DigitalProduct, ProductCategory
 from src.models.query import UserQuery
 from src.models.recommendation import RecommendationResponse
+from src.recommendation.export import compare_markdown, render_markdown
 from src.security.url_guard import BlockedURLError
 from src.telemetry.otel_audit import audit_logger
 from src.telemetry.sentry_setup import capture_exception
@@ -441,6 +443,36 @@ async def trigger_lora_training(user: AuthenticatedUser = Depends(require_scopes
         raise _internal_error("LoRA training", exc) from exc
     finally:
         _LORA_TRAINING_LOCK.release()
+
+
+@router.get("/runs/{trace_id}/export", response_class=PlainTextResponse)
+async def export_run(
+    trace_id: str,
+    _: AuthenticatedUser = Depends(require_scopes("read:products")),
+):
+    """Download a persisted recommendation run as a Markdown decision memo."""
+    run = orchestrator.store.get_run(trace_id)
+    if run is None or not run.get("response"):
+        raise HTTPException(status_code=404, detail="Unknown or incomplete run.")
+    return PlainTextResponse(
+        render_markdown(run), media_type="text/markdown; charset=utf-8"
+    )
+
+
+@router.get("/runs/compare", response_class=PlainTextResponse)
+async def compare_runs(
+    a: str = Query(..., description="First trace id"),
+    b: str = Query(..., description="Second trace id"),
+    _: AuthenticatedUser = Depends(require_scopes("read:products")),
+):
+    """Compare two persisted runs and return the shared/unique products."""
+    left = orchestrator.store.get_run(a)
+    right = orchestrator.store.get_run(b)
+    if not left or not right or not left.get("response") or not right.get("response"):
+        raise HTTPException(status_code=404, detail="Both runs must exist and be complete.")
+    return PlainTextResponse(
+        compare_markdown(left, right), media_type="text/markdown; charset=utf-8"
+    )
 
 
 @router.get("/health")

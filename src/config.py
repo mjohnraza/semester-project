@@ -134,6 +134,9 @@ class Settings(BaseSettings):
     # LangGraph workflow engine.
     langgraph_checkpointing: bool = True
     langgraph_checkpoint_db: str = "data/workflow_runs.sqlite3"
+    evidence_ledger_db: str = "data/evidence_ledger.sqlite3"
+    catalog_maintenance_db: str = "data/catalog_maintenance.sqlite3"
+    catalog_staleness_days: int = 30
     agent_max_verification_retries: int = 2
     context_max_evidence_entries: int = 12
     context_max_evidence_chars: int = 2000

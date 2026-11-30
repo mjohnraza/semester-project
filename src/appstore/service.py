@@ -5,6 +5,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from src.appstore.demand import creation_decision
 from src.appstore.scoring import difficulty, market_density, relevance, verdict, volume
 from src.appstore.store import AppStoreStore, appstore_store
 from src.data.appstore import (
@@ -362,6 +363,7 @@ class AppStoreService:
             "normalized": normalize_text(phrase),
             "markets": results,
             "errors": errors,
+            "decision": creation_decision(results),
             "related_products": related,
             "note": (
                 "Volume is an estimate from how many top apps target the phrase and how "

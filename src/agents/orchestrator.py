@@ -29,6 +29,7 @@ from src.agents.state import AgentState
 from src.agents.verifier_agent import EvidenceVerificationAgent
 from src.agents.web_researcher import WebResearchAgent
 from src.config import settings
+from src.evidence.ledger import EvidenceLedger
 from src.models.query import UserQuery
 from src.models.recommendation import RecommendationResponse
 from src.optimization.cache import clear_pipeline_caches, make_cache_key, response_cache
@@ -64,6 +65,7 @@ class AgenticWorkflowOrchestrator:
             checkpointer = build_checkpointer(settings.langgraph_checkpoint_db)
         self.checkpointer = checkpointer
         self.store = WorkflowStore(settings.langgraph_checkpoint_db)
+        self.evidence_ledger = EvidenceLedger(settings.evidence_ledger_db)
         self.graph = build_workflow_graph(self.services, checkpointer=checkpointer)
 
     def refresh_retriever(self) -> None:
@@ -219,6 +221,10 @@ class AgenticWorkflowOrchestrator:
             model_routing_reason=state.model_routing_reason,
             guardrails=guardrails,
         )
+        try:
+            self.evidence_ledger.record_response(trace_id, response.items)
+        except Exception:  # noqa: BLE001 - audit enrichment must not fail a response
+            logger.exception("Evidence ledger write failed")
         response_cache.set(cache_key, response.model_dump(mode="json"))
         self.store.save_run(
             trace_id, query.raw_query, response.model_dump(mode="json")
