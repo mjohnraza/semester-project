@@ -32,6 +32,12 @@ logger = logging.getLogger(__name__)
 
 MAX_CHECK_PAIRS = 40
 
+# Upper bound on App Store searches for one cross-market scan. The client
+# paces searches at about one per second, so unbounded phrase expansion made
+# the radar run for many minutes; this budget is spread evenly across every
+# category and storefront.
+MAX_SCAN_SEARCHES = 30
+
 
 def _today() -> str:
     return datetime.now(timezone.utc).date().isoformat()
@@ -421,14 +427,26 @@ class AppStoreService:
 
         # Canonical market order: us first (the reference point for density),
         # then the rest in a stable order so the ranking is deterministic.
-        market_order = [c.lower() for c in ("us",) + tuple(storefronts) if c.lower() in STOREFRONTS_BY_CODE]
+        market_order: List[str] = []
+        for code in ("us",) + tuple(storefronts):
+            normalized_code = code.lower()
+            if normalized_code in STOREFRONTS_BY_CODE and normalized_code not in market_order:
+                market_order.append(normalized_code)
         if not market_order:
             raise ValueError("Choose at least one supported App Store market.")
 
         category_results: Dict[str, List[Dict[str, Any]]] = {}
         scan_errors: Dict[str, List[Dict[str, str]]] = {}
-        phrase_count = 0
+        measured_rows: List[Dict[str, Any]] = []
         today = _today()
+
+        scannable = [
+            category
+            for category in categories
+            if [w for w in normalize(category).split() if w not in STOPWORDS and len(w) > 2]
+        ]
+        cells = max(1, len(scannable) * len(market_order))
+        phrases_per_cell = max(1, min(max_phrases_per_market, MAX_SCAN_SEARCHES // cells))
 
         for category in categories:
             normalized = normalize(category)
@@ -444,7 +462,7 @@ class AppStoreService:
                 phrases.append(words[0])
                 # Broad single-word categories also get sibling words (fitness,
                 # healthcare, medical, wellness, diet, nutrition, ...).
-                for sibling in _SIBLING_WORDS.get(words[0]):
+                for sibling in _SIBLING_WORDS.get(words[0], []):
                     phrases.append(sibling)
             else:
                 # Full phrase, then sliding windows of 2 and 3 words.
@@ -462,17 +480,13 @@ class AppStoreService:
                 if key not in seen:
                     seen.add(key)
                     ordered_phrases.append(phrase)
-            phrases = ordered_phrases[:max_phrases_per_market]
+            phrases = ordered_phrases[:phrases_per_cell]
 
             # Search every storefront for every phrase.
             market_rows: List[Dict[str, Any]] = []
             errors: List[Dict[str, str]] = []
             for code in market_order:
                 for phrase in phrases:
-                    if phrase_count >= max_phrases_per_market * len(market_order):
-                        break
-                    if force:
-                        break
                     try:
                         outcome = await self.client.search(phrase, code)
                     except BlockedError as exc:
@@ -501,12 +515,12 @@ class AppStoreService:
                             "checked_at": _now(),
                         }
                     )
-                    phrase_count += 1
                     self.store.log_fetch(
                         user_id, phrase, code, ok=True,
                         results=len(outcome.result_ids), details=len(outcome.top),
                     )
 
+            measured_rows.extend(market_rows)
             if market_rows:
                 category_results[normalized] = market_rows
                 category_results[normalized + "_decision"] = creation_decision(market_rows)
@@ -569,7 +583,7 @@ class AppStoreService:
             "top": top,
             "by_decision": by_decision,
             "errors": scan_errors,
-            "latency": _opportunity_latency("", market_rows),
+            "latency": _opportunity_latency("", measured_rows),
             "note": (
                 "Scores measure demand and competitive pressure, not a specific product. "
                 "A 'promising' category with low difficulty means there is room to build "
@@ -705,7 +719,14 @@ def market_scan(sequence: Sequence[Dict[str, Any]], rows: Sequence[Dict[str, Any
     market's per-phrase measurement. The result is a list of ranked items,
     one per phrase, so the same invoke path can be reused for a category scan.
     """
-    ordered: Dict[str, Dict[str, Any]] = {row["storefront"]["code"]: row for row in rows}
+    ordered: Dict[str, Dict[str, Any]] = {}
+    for row in rows:
+        code = row["storefront"]["code"]
+        previous = ordered.get(code)
+        # Keep the strongest phrase measured for each market instead of the
+        # last one, so a scan with several phrases per market ranks the best.
+        if previous is None or (row.get("volume") or 0.0) > (previous.get("volume") or 0.0):
+            ordered[code] = row
     results: List[Dict[str, Any]] = []
     for code in sequence:
         row = ordered.get(code)
