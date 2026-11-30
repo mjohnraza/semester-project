@@ -1,0 +1,4585 @@
+{
+  "storePlatformData": {
+    "native-search-lockup": {
+      "meta": {
+        "language": {
+          "tag": "ja-jp"
+        },
+        "storefront": {
+          "cc": "JP",
+          "id": "143462"
+        }
+      },
+      "results": {
+        "1111447047": {
+          "artistId": "883550351",
+          "artistName": "Unstatic Ltd Co",
+          "artistUrl": "https://apps.apple.com/jp/developer/unstatic-ltd-co/id883550351",
+          "artwork": {
+            "bgColor": "ffffff",
+            "hasAlpha": false,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "00183e",
+            "textColor2": "112a48",
+            "textColor3": "334665",
+            "textColor4": "40546d",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/3e/1c/7a/3e1c7a9d-f141-586f-cc24-9ccfa0f0c166/AppIcon-0-0-1x_U007epad-0-1-0-85-220.jpeg/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "bundleId": "co.vuvo.habitify",
+          "circularArtwork": {
+            "bgColor": "ffffff",
+            "hasAlpha": false,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "00183e",
+            "textColor2": "112a48",
+            "textColor3": "334665",
+            "textColor4": "40546d",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/93/7d/73/937d734f-8a56-6e4a-d93d-1d59219ecd72/AppIcon-0-0-1x_U007emarketing-0-16-0-85-220.jpeg/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "circularIconArtwork": {
+            "bgColor": "fefefe",
+            "hasAlpha": true,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "04183c",
+            "textColor2": "192946",
+            "textColor3": "364663",
+            "textColor4": "46536b",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/c1/bb/43/c1bb4358-8839-4d10-c65b-07f43c13c3b0/Placeholder.mill/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "contentRatingsBySystem": {
+            "appsApple": {
+              "name": "4+",
+              "rank": 1,
+              "value": 100
+            }
+          },
+          "copyright": "© 2026 Unstatic Ltd Co",
+          "deviceFamilies": [
+            "mac",
+            "watch",
+            "iphone",
+            "ipad"
+          ],
+          "editorialArtwork": {
+            "brandLogo": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/1c/2b/7c/1c2b7cc6-e029-9bf9-f26f-4b5f533ee2fc/af8e3a5e-dba7-4ad7-9b94-9340366eab93.png/{w}x{h}{c}.{f}",
+              "width": 1080
+            },
+            "contentIconTrimmed": {
+              "bgColor": "0092ff",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "00070c",
+              "textColor2": "000e19",
+              "textColor3": "00233d",
+              "textColor4": "002947",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features126/v4/09/15/89/091589bc-f33b-2d71-9e77-2ef3729cd955/abc2adb6-5a59-47b0-b8f5-84523bdd6bd8.png/{w}x{h}{c}.{f}",
+              "width": 1048
+            },
+            "contentIconTrimmedMonochrome": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/6e/e2/e7/6ee2e7db-bf98-0d30-7adf-15aa80debeb5/721e011e-109f-4227-8978-1f8c6071c48f.png/{w}x{h}{c}.{f}",
+              "width": 1048
+            },
+            "subscriptionHero": {
+              "bgColor": "fadf54",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "14072f",
+              "textColor2": "1d2a26",
+              "textColor3": "423236",
+              "textColor4": "494e2f",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features128/v4/ad/b8/ec/adb8ecc6-0e2d-37b4-09be-5f8cef530560/pr_source.png/{w}x{h}{c}.{f}",
+              "width": 4320
+            }
+          },
+          "genreNames": [
+            "仕事効率化",
+            "ヘルスケア／フィットネス"
+          ],
+          "genres": [
+            {
+              "genreId": "6007",
+              "mediaType": "8",
+              "name": "仕事効率化",
+              "url": "https://itunes.apple.com/jp/genre/id6007"
+            },
+            {
+              "genreId": "6013",
+              "mediaType": "8",
+              "name": "ヘルスケア／フィットネス",
+              "url": "https://itunes.apple.com/jp/genre/id6013"
+            }
+          ],
+          "hasInAppPurchases": true,
+          "hasPrimaryArtist": true,
+          "iconArtwork": {
+            "bgColor": "fefefe",
+            "height": 1024,
+            "textColor1": "04183c",
+            "textColor2": "192946",
+            "textColor3": "364663",
+            "textColor4": "47536b",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/0e/bb/89/0ebb8934-aade-3b73-cbf2-1659f32e7e86/Placeholder.mill/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "id": "1111447047",
+          "isAppleWatchSupported": true,
+          "itunesNotes": {
+            "short": "習慣づけたい目標を記録しよう。リマインダーが三日坊主を予防してくれます。",
+            "tagline": "目標に向かって進もう"
+          },
+          "kind": "iosSoftware",
+          "messagesScreenshots": {},
+          "minimumOSVersion": "16.2",
+          "name": "Habitify: 習慣トラッカー",
+          "nameRaw": "Habitify: Habit Tracker",
+          "nameSortValue": "Habitify習慣トラッカー",
+          "offers": [
+            {
+              "actionText": {
+                "downloaded": "インストール済み",
+                "downloading": "インストール中",
+                "long": "アプリを入手",
+                "medium": "入手",
+                "short": "入手"
+              },
+              "assets": [
+                {
+                  "flavor": "iosSoftware",
+                  "size": 267281408
+                }
+              ],
+              "buyParams": "productType=C&price=0&salableAdamId=1111447047&pricingParameters=STDQ&pg=default&appExtVrsId=896131633",
+              "price": 0,
+              "priceFormatted": "¥0",
+              "type": "get",
+              "version": {
+                "display": "54.0.0",
+                "externalId": 896131633
+              }
+            }
+          ],
+          "releaseDate": "2016-09-02",
+          "requiredCapabilities": "arm64 ",
+          "screenshotsByType": {
+            "appleWatch_2022": [
+              {
+                "bgColor": "000000",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 502,
+                "supportsLayeredImage": false,
+                "textColor1": "f36b15",
+                "textColor2": "e8640e",
+                "textColor3": "c25510",
+                "textColor4": "b9500b",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/5c/89/b3/5c89b394-fb38-9cc9-c335-12653304f3b1/e82e0c12-196a-47c6-a621-254a45016916_Simulator_Screenshot_-_Apple_Watch_Ultra__U002849mm_U0029_-_2023-05-05_at_15.08.30.png/{w}x{h}bb.{f}",
+                "width": 410
+              },
+              {
+                "bgColor": "414141",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 502,
+                "supportsLayeredImage": false,
+                "textColor1": "e8e8e8",
+                "textColor2": "e8e8e8",
+                "textColor3": "c6c6c6",
+                "textColor4": "c6c6c6",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/72/2d/06/722d067f-82e1-6873-7288-880cc8b16112/43b347f9-158b-4cab-af69-b7926bac3adb_Simulator_Screenshot_-_Apple_Watch_Ultra__U002849mm_U0029_-_2023-05-05_at_15.08.34.png/{w}x{h}bb.{f}",
+                "width": 410
+              },
+              {
+                "bgColor": "000000",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 502,
+                "supportsLayeredImage": false,
+                "textColor1": "feaf16",
+                "textColor2": "e39e1f",
+                "textColor3": "cb8c11",
+                "textColor4": "b57f19",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/1b/3c/f2/1b3cf202-5dbf-78eb-2cf7-b912030cbddf/0cfb46bc-8eb1-4cfe-8212-4d1bd8cfbaa4_Simulator_Screenshot_-_Apple_Watch_Ultra__U002849mm_U0029_-_2023-05-05_at_15.08.37.png/{w}x{h}bb.{f}",
+                "width": 410
+              }
+            ],
+            "cassatt": [
+              {
+                "bgColor": "e6f4fe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "060b15",
+                "textColor2": "080b13",
+                "textColor3": "333944",
+                "textColor4": "343a42",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/5b/4c/ce/5b4cce44-3922-d4ec-7166-b24807d3ccff/Duo-1.jpg/{w}x{h}bb.{f}",
+                "width": 2007
+              },
+              {
+                "bgColor": "deedfe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "040c06",
+                "textColor2": "050e07",
+                "textColor3": "303937",
+                "textColor4": "303a38",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/5d/f0/fa/5df0faac-1da1-4a06-b20c-da41e12bef44/Duo-2.jpg/{w}x{h}bb.{f}",
+                "width": 2007
+              },
+              {
+                "bgColor": "e6f4fe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "070b16",
+                "textColor2": "090d16",
+                "textColor3": "333a44",
+                "textColor4": "353b44",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/b2/03/44/b2034433-c458-5692-f28a-113f78288fd9/Duo-3.jpg/{w}x{h}bb.{f}",
+                "width": 2007
+              },
+              {
+                "bgColor": "e6f4fe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "1c271e",
+                "textColor2": "263229",
+                "textColor3": "45504b",
+                "textColor4": "4c5954",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/8f/06/92/8f0692c4-a897-b616-1b03-fb794dd3e438/Duo-4.jpg/{w}x{h}bb.{f}",
+                "width": 2007
+              },
+              {
+                "bgColor": "e6f4fe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "0a0e13",
+                "textColor2": "0d0e0e",
+                "textColor3": "363c42",
+                "textColor4": "393c3e",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/6f/83/80/6f838054-9b00-29ad-6b86-f2494235615e/Duo-5.jpg/{w}x{h}bb.{f}",
+                "width": 2007
+              }
+            ],
+            "ipadPro": [
+              {
+                "bgColor": "e0e5e5",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2048,
+                "supportsLayeredImage": false,
+                "textColor1": "1f2020",
+                "textColor2": "313131",
+                "textColor3": "454748",
+                "textColor4": "545555",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/c8/bd/e4/c8bde434-f453-9467-3c2a-f67ee561c62b/9c579154-6616-4979-bfa6-628d662bda5f_Screen_2.png/{w}x{h}bb.{f}",
+                "width": 2732
+              },
+              {
+                "bgColor": "e6eaeb",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2048,
+                "supportsLayeredImage": false,
+                "textColor1": "1f2020",
+                "textColor2": "2e323e",
+                "textColor3": "464849",
+                "textColor4": "535761",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d4/75/e7/d475e70d-7595-1df1-d112-5029e925cb97/8d854a11-4ead-4426-851d-f84f7670b690_Screen_4.png/{w}x{h}bb.{f}",
+                "width": 2732
+              },
+              {
+                "bgColor": "e7ebec",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2048,
+                "supportsLayeredImage": false,
+                "textColor1": "090909",
+                "textColor2": "1f1e1e",
+                "textColor3": "353636",
+                "textColor4": "474747",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/fe/07/24/fe07244c-4ad5-462f-906c-56f57a1f095e/78df797d-fc0e-4e23-a439-1f6efd4fe4f7_Screen_5.png/{w}x{h}bb.{f}",
+                "width": 2732
+              }
+            ],
+            "ipadPro_2018": [
+              {
+                "bgColor": "ffffff",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "0a0b0e",
+                "textColor2": "313337",
+                "textColor3": "3b3c3e",
+                "textColor4": "5a5c5f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/7e/94/7f/7e947f10-5532-0c7a-a363-762fe57363f7/iPad_Pro_12.9__-_1.jpg/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "ffffff",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "2f2921",
+                "textColor2": "541a0e",
+                "textColor3": "59544d",
+                "textColor4": "76483e",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/31/3d/ae/313dae20-3712-a2cb-729b-709097464f0b/iPad_Pro_12.9__-_2.jpg/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "ffffff",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "160b04",
+                "textColor2": "0a0e16",
+                "textColor3": "453c36",
+                "textColor4": "3b3e45",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/60/55/3a/60553a6b-c6d1-c2ce-4ea5-d4ecb11af933/iPad_Pro_12.9__-_4.jpg/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "ffffff",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "090d16",
+                "textColor2": "0b0f16",
+                "textColor3": "3a3d44",
+                "textColor4": "3c3f45",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/3d/bc/67/3dbc67e1-736c-2c09-c7bc-3929e7dec5d4/iPad_Pro_12.9__-_5.jpg/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "ffffff",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "0c0c14",
+                "textColor2": "090d16",
+                "textColor3": "3d3d43",
+                "textColor4": "3a3e45",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/e0/49/b3/e049b35b-2850-ef6d-2371-ba7604e37af2/iPad_Pro_12.9__-_6.jpg/{w}x{h}bb.{f}",
+                "width": 2048
+              }
+            ],
+            "iphone_d74": [
+              {
+                "bgColor": "dde3e8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2736,
+                "supportsLayeredImage": false,
+                "textColor1": "060b15",
+                "textColor2": "0b0c0c",
+                "textColor3": "31363f",
+                "textColor4": "353738",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/53/01/d9/5301d9dc-df7c-6921-39e2-f078b30ce5a7/English_V3.jpg/{w}x{h}bb.{f}",
+                "width": 1260
+              },
+              {
+                "bgColor": "eaf4fe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2736,
+                "supportsLayeredImage": false,
+                "textColor1": "080b0c",
+                "textColor2": "2b2b2a",
+                "textColor3": "36393c",
+                "textColor4": "515354",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/cb/20/80/cb20805b-7135-c669-a454-7d9b52071836/Japan_V3-6.jpg/{w}x{h}bb.{f}",
+                "width": 1260
+              },
+              {
+                "bgColor": "ecf6fe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2736,
+                "supportsLayeredImage": false,
+                "textColor1": "0c0c0d",
+                "textColor2": "0e0e0e",
+                "textColor3": "393b3d",
+                "textColor4": "3a3c3e",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/1b/d9/ab/1bd9ab1b-b025-ecfd-4f82-3daa4d41fdc6/Japan_V3.jpg/{w}x{h}bb.{f}",
+                "width": 1260
+              },
+              {
+                "bgColor": "bec1c7",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2736,
+                "supportsLayeredImage": false,
+                "textColor1": "090909",
+                "textColor2": "161616",
+                "textColor3": "2d2e2f",
+                "textColor4": "38383a",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/19/39/a8/1939a8de-aa77-938a-be9b-aa9b4c426b99/Japan_V3-1.jpg/{w}x{h}bb.{f}",
+                "width": 1260
+              },
+              {
+                "bgColor": "fffffe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2736,
+                "supportsLayeredImage": false,
+                "textColor1": "19220d",
+                "textColor2": "2e2e2e",
+                "textColor3": "474e3d",
+                "textColor4": "585858",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/aa/a3/fa/aaa3facb-9b1a-8742-feec-96e12536b7c6/Japan_V3-4.jpg/{w}x{h}bb.{f}",
+                "width": 1260
+              },
+              {
+                "bgColor": "d2d1d1",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2736,
+                "supportsLayeredImage": false,
+                "textColor1": "09090a",
+                "textColor2": "0b0c0f",
+                "textColor3": "313131",
+                "textColor4": "333435",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/4a/eb/d3/4aebd358-a33d-af4a-5992-56e635f931e1/Japan_V3-2.jpg/{w}x{h}bb.{f}",
+                "width": 1260
+              },
+              {
+                "bgColor": "b6babe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2736,
+                "supportsLayeredImage": false,
+                "textColor1": "090809",
+                "textColor2": "0a0a0b",
+                "textColor3": "2b2c2d",
+                "textColor4": "2c2d2e",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/56/ce/64/56ce64fb-b450-23e7-be1a-65477971a72d/Japan_V3-3.jpg/{w}x{h}bb.{f}",
+                "width": 1260
+              }
+            ]
+          },
+          "shortUrl": "https://apps.apple.com/jp/app/habitify-%E7%BF%92%E6%85%A3%E3%83%88%E3%83%A9%E3%83%83%E3%82%AB%E3%83%BC/id1111447047",
+          "subtitle": "習慣化で目標達成・ルーティン管理",
+          "templatizedArtwork": {
+            "bgColor": "ffffff",
+            "height": 1024,
+            "textColor1": "00183e",
+            "textColor2": "112a48",
+            "textColor3": "334665",
+            "textColor4": "40546d",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/3e/1c/7a/3e1c7a9d-f141-586f-cc24-9ccfa0f0c166/AppIcon-0-0-1x_U007epad-0-1-0-85-220.jpeg/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "url": "https://apps.apple.com/jp/app/habitify-%E7%BF%92%E6%85%A3%E3%83%88%E3%83%A9%E3%83%83%E3%82%AB%E3%83%BC/id1111447047",
+          "userRating": {
+            "ratingCount": 14771,
+            "value": 4.5
+          },
+          "videoPreviewByType": {}
+        },
+        "1120239484": {
+          "artistId": "805401904",
+          "artistName": "bondavi Inc.",
+          "artistUrl": "https://apps.apple.com/jp/developer/bondavi-inc/id805401904",
+          "artwork": {
+            "bgColor": "ffffff",
+            "hasAlpha": true,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "080f15",
+            "textColor2": "0b1115",
+            "textColor3": "393f44",
+            "textColor4": "3c4044",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/23/2c/a6/232ca67e-bc8f-1c0c-69d1-fca015d59b30/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "bundleId": "info.todice.habit",
+          "contentRatingsBySystem": {
+            "appsApple": {
+              "name": "4+",
+              "rank": 1,
+              "value": 100
+            }
+          },
+          "copyright": "© 2026 bondavi Inc.",
+          "deviceFamilies": [
+            "iphone",
+            "ipad",
+            "ipod"
+          ],
+          "editorialArtwork": {
+            "brandLogo": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/8a/b2/d3/8ab2d336-42e5-8fa2-c63a-391ca6e11055/68d86312-2703-485f-903a-d0548d9bd221.png/{w}x{h}{c}.{f}",
+              "width": 1080
+            },
+            "contentIconTrimmed": {
+              "bgColor": "6ed800",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "050a00",
+              "textColor2": "0b1500",
+              "textColor3": "1a3300",
+              "textColor4": "1f3c00",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features126/v4/f7/11/ec/f711ec55-a26f-0924-5b57-a48528afecd2/8af0705f-56cc-4e7e-a515-b257ae086aae.png/{w}x{h}{c}.{f}",
+              "width": 838
+            },
+            "contentIconTrimmedMonochrome": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features126/v4/ba/91/1a/ba911ac0-dae3-7dfc-46a5-3b2c1020955f/731619d1-37fa-4b57-ab3f-5621709a2343.png/{w}x{h}{c}.{f}",
+              "width": 838
+            }
+          },
+          "genreNames": [
+            "ヘルスケア／フィットネス",
+            "ライフスタイル"
+          ],
+          "genres": [
+            {
+              "genreId": "6013",
+              "mediaType": "8",
+              "name": "ヘルスケア／フィットネス",
+              "url": "https://itunes.apple.com/jp/genre/id6013"
+            },
+            {
+              "genreId": "6012",
+              "mediaType": "8",
+              "name": "ライフスタイル",
+              "url": "https://itunes.apple.com/jp/genre/id6012"
+            }
+          ],
+          "hasInAppPurchases": true,
+          "hasPrimaryArtist": true,
+          "iconArtwork": {
+            "bgColor": "fefefe",
+            "height": 1024,
+            "textColor1": "0b1015",
+            "textColor2": "0e1216",
+            "textColor3": "3c4044",
+            "textColor4": "3e4144",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/05/15/4c/05154cfe-cd80-15da-4424-c2e7689a6a46/Placeholder.mill/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "id": "1120239484",
+          "itunesNotes": {
+            "short": "目標を1つだけ決めて30日間続けよう。小さな成功体験の積み重ねが、継続する力に。"
+          },
+          "kind": "iosSoftware",
+          "messagesScreenshots": {},
+          "minimumOSVersion": "15.0",
+          "name": "継続する技術｜ダイエットも筋トレも記録・習慣化で目標達成",
+          "nameRaw": "継続する技術｜ダイエットも筋トレも記録・習慣化で目標達成",
+          "nameSortValue": "継続する技術ダイエットも筋トレも記録・習慣化で目標達成",
+          "offers": [
+            {
+              "actionText": {
+                "downloaded": "インストール済み",
+                "downloading": "インストール中",
+                "long": "アプリを入手",
+                "medium": "入手",
+                "short": "入手"
+              },
+              "assets": [
+                {
+                  "flavor": "iosSoftware",
+                  "size": 50112512
+                }
+              ],
+              "buyParams": "productType=C&price=0&salableAdamId=1120239484&pricingParameters=STDQ&pg=default&appExtVrsId=891276780",
+              "price": 0,
+              "priceFormatted": "¥0",
+              "type": "get",
+              "version": {
+                "display": "1.34.4",
+                "externalId": 891276780
+              }
+            }
+          ],
+          "releaseDate": "2016-06-18",
+          "requiredCapabilities": "arm64 ",
+          "screenshotsByType": {
+            "ipadPro_2018": [
+              {
+                "bgColor": "ebf0ef",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "0a0a09",
+                "textColor2": "050e15",
+                "textColor3": "373837",
+                "textColor4": "333b40",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/55/5d/57/555d5775-ae2e-6758-82a6-34b0b6c5d0a5/ipad_1.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "eaefef",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "050e15",
+                "textColor2": "080f15",
+                "textColor3": "333b40",
+                "textColor4": "353c41",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/b2/3e/95/b23e9589-6773-c654-4af9-c98f48045c5d/ipad_2.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "ebf0ef",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "0b0a0a",
+                "textColor2": "283138",
+                "textColor3": "383838",
+                "textColor4": "4f575d",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/e7/ef/1e/e7ef1e15-0e87-278f-82b8-497c08d869c6/ipad_3.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "dbe5e8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "090909",
+                "textColor2": "0d0d0d",
+                "textColor3": "333536",
+                "textColor4": "363839",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/a4/1d/20/a41d2023-3c5a-8e1b-5880-faaeb7c06097/ipad_4.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "dbe5e8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "090909",
+                "textColor2": "0d0d0d",
+                "textColor3": "333536",
+                "textColor4": "363838",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/05/71/9f/05719f4d-c5d7-db35-6e84-273001383cbd/ipad_5.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "dbe5e8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "040404",
+                "textColor2": "1f1f20",
+                "textColor3": "2f3132",
+                "textColor4": "444748",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/ce/94/18/ce9418ee-543a-e1a8-b0c7-5e09cc01980a/ipad_6.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "dbe5e8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "090909",
+                "textColor2": "0d0d0d",
+                "textColor3": "333536",
+                "textColor4": "363839",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/6d/73/7c/6d737c93-c7ae-7eec-282c-14784c0a3faa/ipad_7.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "eaf2ee",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "0d0d0d",
+                "textColor2": "2f3030",
+                "textColor3": "393b3a",
+                "textColor4": "545656",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/2d/54/92/2d549226-625c-65af-6d71-819430aacd0b/ipad_8.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "dbe5e8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "090909",
+                "textColor2": "0d0d0d",
+                "textColor3": "333536",
+                "textColor4": "363839",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/01/0c/82/010c82b3-c89c-cb51-905d-ec589b1ce92e/ipad_9.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "dbe5e8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "232424",
+                "textColor2": "333334",
+                "textColor3": "484a4b",
+                "textColor4": "545758",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/78/97/c7/7897c73d-e4c3-8a9c-2287-02146fe7aaaa/ipad_10.png/{w}x{h}bb.{f}",
+                "width": 2048
+              }
+            ],
+            "iphone_6_5": [
+              {
+                "bgColor": "e6eef0",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 1242,
+                "supportsLayeredImage": false,
+                "textColor1": "060e15",
+                "textColor2": "080f15",
+                "textColor3": "323b40",
+                "textColor4": "343b41",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/0a/07/01/0a0701df-9629-13b4-133b-815ad4e9798f/65_1_b.png/{w}x{h}bb.{f}",
+                "width": 2688
+              },
+              {
+                "bgColor": "f4f8f8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 1242,
+                "supportsLayeredImage": false,
+                "textColor1": "1f1f1f",
+                "textColor2": "323232",
+                "textColor3": "494a4a",
+                "textColor4": "595a5a",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/6c/3c/bf/6c3cbfa5-4c0b-7432-3c28-d8c2ed51c6c5/65-2.png/{w}x{h}bb.{f}",
+                "width": 2688
+              },
+              {
+                "bgColor": "f4f8f8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 1242,
+                "supportsLayeredImage": false,
+                "textColor1": "1f1f1f",
+                "textColor2": "323232",
+                "textColor3": "494a4a",
+                "textColor4": "595a5a",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/14/52/aa/1452aaa2-ffc9-e1b6-5836-9beeed00bc2f/65-3.png/{w}x{h}bb.{f}",
+                "width": 2688
+              },
+              {
+                "bgColor": "f4f8f8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 1242,
+                "supportsLayeredImage": false,
+                "textColor1": "1f1f1f",
+                "textColor2": "323232",
+                "textColor3": "494a4a",
+                "textColor4": "595a59",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/60/d8/3e/60d83ea4-a2ff-f58f-7456-5f2f24cbf8c9/65-4.png/{w}x{h}bb.{f}",
+                "width": 2688
+              },
+              {
+                "bgColor": "f4f8f8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 1242,
+                "supportsLayeredImage": false,
+                "textColor1": "030202",
+                "textColor2": "2e2e2e",
+                "textColor3": "333333",
+                "textColor4": "555756",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/91/49/52/9149528e-2e41-9882-f28b-a4b92b0c7a62/65-5.png/{w}x{h}bb.{f}",
+                "width": 2688
+              },
+              {
+                "bgColor": "f4f8f8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 1242,
+                "supportsLayeredImage": false,
+                "textColor1": "1f1f1f",
+                "textColor2": "323232",
+                "textColor3": "494a4a",
+                "textColor4": "595a5a",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/06/fe/4d/06fe4db5-20f8-c723-5f05-79e1532e7d6a/65-6.png/{w}x{h}bb.{f}",
+                "width": 2688
+              },
+              {
+                "bgColor": "f4f8f8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 1242,
+                "supportsLayeredImage": false,
+                "textColor1": "1f1f1f",
+                "textColor2": "323232",
+                "textColor3": "494b4a",
+                "textColor4": "595a5a",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/ed/99/95/ed999500-becd-b746-afb7-a5cb16ed38e0/65-7.png/{w}x{h}bb.{f}",
+                "width": 2688
+              },
+              {
+                "bgColor": "f4f8f8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 1242,
+                "supportsLayeredImage": false,
+                "textColor1": "1f1f1f",
+                "textColor2": "323232",
+                "textColor3": "494a4a",
+                "textColor4": "595959",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/5a/b1/c9/5ab1c930-8a83-4800-5f45-bd9575494bf9/65-8.png/{w}x{h}bb.{f}",
+                "width": 2688
+              },
+              {
+                "bgColor": "f4f8f8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 1242,
+                "supportsLayeredImage": false,
+                "textColor1": "090a0a",
+                "textColor2": "0b0c0d",
+                "textColor3": "38393a",
+                "textColor4": "393b3c",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/f5/eb/5f/f5eb5fad-8718-9726-a34d-ddc3b1d82cd4/65-9.png/{w}x{h}bb.{f}",
+                "width": 2688
+              },
+              {
+                "bgColor": "e6eef0",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 1242,
+                "supportsLayeredImage": false,
+                "textColor1": "060e15",
+                "textColor2": "080f15",
+                "textColor3": "323b40",
+                "textColor4": "343b41",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/be/75/8e/be758ea0-fc3a-72bd-c4c9-52b3eda573dd/65_1_b.png/{w}x{h}bb.{f}",
+                "width": 2688
+              }
+            ]
+          },
+          "shortUrl": "https://apps.apple.com/jp/app/%E7%B6%99%E7%B6%9A%E3%81%99%E3%82%8B%E6%8A%80%E8%A1%93-%E3%83%80%E3%82%A4%E3%82%A8%E3%83%83%E3%83%88%E3%82%82%E7%AD%8B%E3%83%88%E3%83%AC%E3%82%82%E8%A8%98%E9%8C%B2-%E7%BF%92%E6%85%A3%E5%8C%96%E3%81%A7%E7%9B%AE%E6%A8%99%E9%81%94%E6%88%90/id1120239484",
+          "subtitle": "ルーティン記録と目標管理！　筋トレ・ダイエット/だいえっとに",
+          "templatizedArtwork": {
+            "bgColor": "ffffff",
+            "height": 1024,
+            "textColor1": "080f15",
+            "textColor2": "0b1115",
+            "textColor3": "393f44",
+            "textColor4": "3c4044",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/23/2c/a6/232ca67e-bc8f-1c0c-69d1-fca015d59b30/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "url": "https://apps.apple.com/jp/app/%E7%B6%99%E7%B6%9A%E3%81%99%E3%82%8B%E6%8A%80%E8%A1%93-%E3%83%80%E3%82%A4%E3%82%A8%E3%83%83%E3%83%88%E3%82%82%E7%AD%8B%E3%83%88%E3%83%AC%E3%82%82%E8%A8%98%E9%8C%B2-%E7%BF%92%E6%85%A3%E5%8C%96%E3%81%A7%E7%9B%AE%E6%A8%99%E9%81%94%E6%88%90/id1120239484",
+          "userRating": {
+            "ratingCount": 53698,
+            "value": 5
+          },
+          "videoPreviewByType": {}
+        },
+        "1439938837": {
+          "artistId": "1439938836",
+          "artistName": "Mono Incorporated",
+          "artistUrl": "https://apps.apple.com/jp/developer/mono-incorporated/id1439938836",
+          "artwork": {
+            "bgColor": "ffffff",
+            "hasAlpha": true,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "080f14",
+            "textColor2": "080f14",
+            "textColor3": "393f43",
+            "textColor4": "393f43",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/60/65/11/6065110d-7921-0c16-bb0a-0a9852cded0d/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "bundleId": "com.supernora.DotHabit",
+          "contentRatingsBySystem": {
+            "appsApple": {
+              "name": "4+",
+              "rank": 1,
+              "value": 100
+            }
+          },
+          "copyright": "© Mono Inc.",
+          "deviceFamilies": [
+            "iphone"
+          ],
+          "editorialArtwork": {
+            "brandLogo": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/8a/b2/d3/8ab2d336-42e5-8fa2-c63a-391ca6e11055/68d86312-2703-485f-903a-d0548d9bd221.png/{w}x{h}{c}.{f}",
+              "width": 1080
+            },
+            "contentIconTrimmed": {
+              "bgColor": "6ed800",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "050a00",
+              "textColor2": "0b1500",
+              "textColor3": "1a3300",
+              "textColor4": "1f3c00",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features126/v4/f7/11/ec/f711ec55-a26f-0924-5b57-a48528afecd2/8af0705f-56cc-4e7e-a515-b257ae086aae.png/{w}x{h}{c}.{f}",
+              "width": 838
+            },
+            "contentIconTrimmedMonochrome": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features126/v4/ba/91/1a/ba911ac0-dae3-7dfc-46a5-3b2c1020955f/731619d1-37fa-4b57-ab3f-5621709a2343.png/{w}x{h}{c}.{f}",
+              "width": 838
+            }
+          },
+          "genreNames": [
+            "ヘルスケア／フィットネス",
+            "ライフスタイル"
+          ],
+          "genres": [
+            {
+              "genreId": "6013",
+              "mediaType": "8",
+              "name": "ヘルスケア／フィットネス",
+              "url": "https://itunes.apple.com/jp/genre/id6013"
+            },
+            {
+              "genreId": "6012",
+              "mediaType": "8",
+              "name": "ライフスタイル",
+              "url": "https://itunes.apple.com/jp/genre/id6012"
+            }
+          ],
+          "hasInAppPurchases": true,
+          "hasPrimaryArtist": true,
+          "iconArtwork": {
+            "bgColor": "fefefe",
+            "height": 1024,
+            "textColor1": "0b1014",
+            "textColor2": "0b1014",
+            "textColor3": "3b4043",
+            "textColor4": "3b4043",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/60/3d/da/603dda8c-66b4-3ead-cbfb-f0d0846c0eb7/Placeholder.mill/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "id": "1439938837",
+          "kind": "iosSoftware",
+          "messagesScreenshots": {},
+          "minimumOSVersion": "16.4",
+          "name": "習慣の記録で継続 DotHabit 運動・勉強・目標達成",
+          "nameRaw": "Habit Streak Tracker: DotHabit",
+          "nameSortValue": "習慣の記録で継続DotHabit運動・勉強・目標達成",
+          "offers": [
+            {
+              "actionText": {
+                "downloaded": "インストール済み",
+                "downloading": "インストール中",
+                "long": "アプリを入手",
+                "medium": "入手",
+                "short": "入手"
+              },
+              "assets": [
+                {
+                  "flavor": "iosSoftware",
+                  "size": 57829376
+                }
+              ],
+              "buyParams": "productType=C&price=0&salableAdamId=1439938837&pricingParameters=STDQ&pg=default&appExtVrsId=895996746",
+              "price": 0,
+              "priceFormatted": "¥0",
+              "type": "get",
+              "version": {
+                "display": "6.3.7",
+                "externalId": 895996746
+              }
+            }
+          ],
+          "releaseDate": "2018-10-26",
+          "requiredCapabilities": "arm64 ",
+          "screenshotsByType": {
+            "iphone_6_5": [
+              {
+                "bgColor": "5ab1e5",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "161615",
+                "textColor2": "161615",
+                "textColor3": "24353f",
+                "textColor4": "24353f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/1f/c2/1f/1fc21f16-278d-6e17-4314-df6024d9414c/2.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "f9f9f9",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "130808",
+                "textColor2": "0e0a0c",
+                "textColor3": "413838",
+                "textColor4": "3d3a3c",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/ad/e5/8b/ade58b39-d62f-9fb5-3e26-1fe1989b7e4f/2.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "ffffff",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "080f14",
+                "textColor2": "080f14",
+                "textColor3": "393f43",
+                "textColor4": "393f43",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/28/29/36/28293619-9b75-8ff0-17c4-a9789a1dc05b/3.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "feffff",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "150707",
+                "textColor2": "150707",
+                "textColor3": "443938",
+                "textColor4": "443938",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/87/36/39/873639d9-e92d-ebbc-25de-89b69a110572/4.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "fdfefe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "05110b",
+                "textColor2": "05110b",
+                "textColor3": "37403b",
+                "textColor4": "37403b",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/86/3b/c9/863bc996-088f-8229-b1f3-868845144813/5.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "feffff",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "0f0d0a",
+                "textColor2": "100c08",
+                "textColor3": "3e3d3b",
+                "textColor4": "3f3d3a",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/15/53/ba/1553bad6-e9b6-9223-0259-50eccccdf4c6/6.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "69bff2",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "10172a",
+                "textColor2": "151f3b",
+                "textColor3": "213852",
+                "textColor4": "263f60",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/35/63/37/3563378a-cfcd-4387-1b93-df5659743e67/84388.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "f98248",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "161616",
+                "textColor2": "161616",
+                "textColor3": "442c20",
+                "textColor4": "442c20",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/9f/4b/bb/9f4bbb8f-3947-c6d3-15f4-14c810a2d80b/7.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "f15651",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "161513",
+                "textColor2": "161616",
+                "textColor3": "42221f",
+                "textColor4": "422322",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/66/66/75/666675fa-7129-f7ed-984b-14e07e55b90e/9.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "bdaef2",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "161616",
+                "textColor2": "161616",
+                "textColor3": "383542",
+                "textColor4": "383542",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/e2/13/fe/e213fe3a-0095-b87d-5319-17dbe0d92681/5.png/{w}x{h}bb.{f}",
+                "width": 1242
+              }
+            ]
+          },
+          "shortUrl": "https://apps.apple.com/jp/app/%E7%BF%92%E6%85%A3%E3%81%AE%E8%A8%98%E9%8C%B2%E3%81%A7%E7%B6%99%E7%B6%9A-dothabit-%E9%81%8B%E5%8B%95-%E5%8B%89%E5%BC%B7-%E7%9B%AE%E6%A8%99%E9%81%94%E6%88%90/id1439938837",
+          "subtitle": "習慣の筋トレ・ストレッチ・ダイエットのメモ・ルーティンの管理",
+          "templatizedArtwork": {
+            "bgColor": "ffffff",
+            "height": 1024,
+            "textColor1": "080f14",
+            "textColor2": "080f14",
+            "textColor3": "393f43",
+            "textColor4": "393f43",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/60/65/11/6065110d-7921-0c16-bb0a-0a9852cded0d/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "url": "https://apps.apple.com/jp/app/%E7%BF%92%E6%85%A3%E3%81%AE%E8%A8%98%E9%8C%B2%E3%81%A7%E7%B6%99%E7%B6%9A-dothabit-%E9%81%8B%E5%8B%95-%E5%8B%89%E5%BC%B7-%E7%9B%AE%E6%A8%99%E9%81%94%E6%88%90/id1439938837",
+          "userRating": {
+            "ratingCount": 17011,
+            "value": 4.5
+          },
+          "videoPreviewByType": {}
+        },
+        "1456241316": {
+          "artistId": "493849479",
+          "artistName": "hbull",
+          "artistUrl": "https://apps.apple.com/jp/developer/hbull/id493849479",
+          "artwork": {
+            "bgColor": "feffff",
+            "hasAlpha": true,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "160909",
+            "textColor2": "160b0b",
+            "textColor3": "443a3a",
+            "textColor4": "443c3c",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/7b/d3/37/7bd33704-e40f-9845-c784-08c7fa9898e0/Icon-0-0-1x_U007ephone-0-1-0-85-220.png/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "bundleId": "com.hbull.daystamp",
+          "circularArtwork": {
+            "bgColor": "ffffff",
+            "hasAlpha": false,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "160807",
+            "textColor2": "160a0a",
+            "textColor3": "443939",
+            "textColor4": "453b3b",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/e0/e8/70/e0e870f8-6d19-ac5f-c477-70959a89d344/Icon-0-0-1x_U007ewatch-0-1-85-220.png/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "circularIconArtwork": {
+            "bgColor": "fefefe",
+            "hasAlpha": true,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "140808",
+            "textColor2": "150a0a",
+            "textColor3": "433939",
+            "textColor4": "433b3b",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/d0/f7/52/d0f752ac-a3f1-4997-9d99-ddd53eb81336/Placeholder.mill/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "contentRatingsBySystem": {
+            "appsApple": {
+              "name": "4+",
+              "rank": 1,
+              "value": 100
+            }
+          },
+          "copyright": "© 황동현",
+          "deviceFamilies": [
+            "watch",
+            "iphone"
+          ],
+          "editorialArtwork": {
+            "brandLogo": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/1c/2b/7c/1c2b7cc6-e029-9bf9-f26f-4b5f533ee2fc/af8e3a5e-dba7-4ad7-9b94-9340366eab93.png/{w}x{h}{c}.{f}",
+              "width": 1080
+            },
+            "contentIconTrimmed": {
+              "bgColor": "0092ff",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "00070c",
+              "textColor2": "000e19",
+              "textColor3": "00233d",
+              "textColor4": "002947",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features126/v4/09/15/89/091589bc-f33b-2d71-9e77-2ef3729cd955/abc2adb6-5a59-47b0-b8f5-84523bdd6bd8.png/{w}x{h}{c}.{f}",
+              "width": 1048
+            },
+            "contentIconTrimmedMonochrome": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/6e/e2/e7/6ee2e7db-bf98-0d30-7adf-15aa80debeb5/721e011e-109f-4227-8978-1f8c6071c48f.png/{w}x{h}{c}.{f}",
+              "width": 1048
+            }
+          },
+          "genreNames": [
+            "仕事効率化",
+            "ライフスタイル"
+          ],
+          "genres": [
+            {
+              "genreId": "6007",
+              "mediaType": "8",
+              "name": "仕事効率化",
+              "url": "https://itunes.apple.com/jp/genre/id6007"
+            },
+            {
+              "genreId": "6012",
+              "mediaType": "8",
+              "name": "ライフスタイル",
+              "url": "https://itunes.apple.com/jp/genre/id6012"
+            }
+          ],
+          "hasInAppPurchases": true,
+          "hasPrimaryArtist": true,
+          "iconArtwork": {
+            "bgColor": "fefefe",
+            "height": 1024,
+            "textColor1": "150a09",
+            "textColor2": "140c0b",
+            "textColor3": "433a3a",
+            "textColor4": "433c3c",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/d2/2b/45/d22b45f0-4b8b-0767-99eb-2b1e149a22d5/Placeholder.mill/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "id": "1456241316",
+          "isAppleWatchSupported": true,
+          "kind": "iosSoftware",
+          "messagesScreenshots": {},
+          "minimumOSVersion": "17.0",
+          "name": "デイスタンプ - 習慣化アプリ",
+          "nameRaw": "DayStamp - Habit Tracker",
+          "nameSortValue": "デイスタンプ習慣化アプリ",
+          "offers": [
+            {
+              "actionText": {
+                "downloaded": "インストール済み",
+                "downloading": "インストール中",
+                "long": "アプリを入手",
+                "medium": "入手",
+                "short": "入手"
+              },
+              "assets": [
+                {
+                  "flavor": "iosSoftware",
+                  "size": 170113024
+                }
+              ],
+              "buyParams": "productType=C&price=0&salableAdamId=1456241316&pricingParameters=STDQ&pg=default&appExtVrsId=895568017",
+              "price": 0,
+              "priceFormatted": "¥0",
+              "type": "get",
+              "version": {
+                "display": "3.3.1",
+                "externalId": 895568017
+              }
+            }
+          ],
+          "releaseDate": "2019-03-30",
+          "requiredCapabilities": "arm64 ",
+          "screenshotsByType": {
+            "appleWatch_2021": [
+              {
+                "bgColor": "021a2a",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 484,
+                "supportsLayeredImage": false,
+                "textColor1": "f8c315",
+                "textColor2": "f83f37",
+                "textColor3": "c7a119",
+                "textColor4": "c73735",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/25/3d/a9/253da9a4-a521-e2e0-eb5f-d71bc25abf9f/715d2a25-6a79-4c76-97df-12b8d4e09bb5_Simulator_Screenshot_-_Apple_Watch_Series_9__U002845mm_U0029_-_2023-12-30_at_13.33.28.png/{w}x{h}bb.{f}",
+                "width": 396
+              },
+              {
+                "bgColor": "3e4854",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 484,
+                "supportsLayeredImage": false,
+                "textColor1": "f6e5c7",
+                "textColor2": "cbd1d8",
+                "textColor3": "d1c6b0",
+                "textColor4": "afb6bd",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/5f/b4/00/5fb40074-897c-427a-123c-6dd4554d70a1/37d5aad8-e4dc-4848-89c3-24c97a1949a2_Simulator_Screenshot_-_Apple_Watch_Series_9__U002845mm_U0029_-_2023-12-30_at_13.52.05.png/{w}x{h}bb.{f}",
+                "width": 396
+              },
+              {
+                "bgColor": "000000",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 484,
+                "supportsLayeredImage": false,
+                "textColor1": "f8c075",
+                "textColor2": "e3c56d",
+                "textColor3": "c6995e",
+                "textColor4": "b69d57",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/0f/8b/b8/0f8bb8fc-5df4-6291-bfa8-c3b3da6bb7de/43711dae-fe08-4cb7-8aa2-805cc429e2f5_Simulator_Screenshot_-_Apple_Watch_Series_9__U002845mm_U0029_-_2023-12-30_at_13.34.39.png/{w}x{h}bb.{f}",
+                "width": 396
+              }
+            ],
+            "iphone6+": [
+              {
+                "bgColor": "efefef",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2208,
+                "supportsLayeredImage": false,
+                "textColor1": "292929",
+                "textColor2": "1c2b44",
+                "textColor3": "505050",
+                "textColor4": "465266",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/0d/85/ac/0d85ac9c-37ab-c12a-8d28-d7735738333b/1bf504c4-4273-420f-ab67-a02b3eb6b440_1.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "efefef",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2208,
+                "supportsLayeredImage": false,
+                "textColor1": "3f1a12",
+                "textColor2": "182b3e",
+                "textColor3": "62443e",
+                "textColor4": "435261",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/18/fe/f1/18fef1ce-1c10-89c3-5c60-2de9b3bc569d/8633a360-ba1c-47a4-9e68-38847e4ba98e_2.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "efefef",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2208,
+                "supportsLayeredImage": false,
+                "textColor1": "141414",
+                "textColor2": "282828",
+                "textColor3": "404040",
+                "textColor4": "505050",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/20/aa/9d/20aa9df2-f5fb-c5f3-c956-4a0401b03341/9a4f967c-2d4e-492f-9513-38d92dfb0316_3.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "efefef",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2208,
+                "supportsLayeredImage": false,
+                "textColor1": "131313",
+                "textColor2": "282828",
+                "textColor3": "3f3f3f",
+                "textColor4": "505050",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/77/a6/83/77a683eb-0648-ac60-7102-fea42e091a96/0f7b0d97-aafd-4b4a-bc89-0056a2c74f5f_4.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "efefef",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2208,
+                "supportsLayeredImage": false,
+                "textColor1": "151515",
+                "textColor2": "2b2a2b",
+                "textColor3": "414141",
+                "textColor4": "525152",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/de/d8/26/ded82665-e8e7-a2dd-681a-ad8a17d25a61/bea2c058-df16-4c90-8e83-a2b96c4446ae_5.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "efefef",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2208,
+                "supportsLayeredImage": false,
+                "textColor1": "141313",
+                "textColor2": "282828",
+                "textColor3": "403f3f",
+                "textColor4": "505050",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c8/cb/9c/c8cb9ce1-40c7-daaa-d931-54c346db43bd/e7577b06-df9e-4f90-8f7b-ecf8833680d2_6.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "efefef",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2208,
+                "supportsLayeredImage": false,
+                "textColor1": "090909",
+                "textColor2": "0a0a0a",
+                "textColor3": "373737",
+                "textColor4": "383838",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/1e/76/55/1e7655cd-7257-ca02-55c0-735511c88195/75c013d1-df2f-40d0-b482-890be50614e3_7.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "efefef",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2208,
+                "supportsLayeredImage": false,
+                "textColor1": "090909",
+                "textColor2": "0a0a0a",
+                "textColor3": "373737",
+                "textColor4": "383838",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cc/d1/df/ccd1df2a-b336-c150-fd38-338c8e5363ae/96efc879-4d9f-455b-9fd0-2cf2537907af_8.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "efefef",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2208,
+                "supportsLayeredImage": false,
+                "textColor1": "0a0a0b",
+                "textColor2": "0f0f0f",
+                "textColor3": "383839",
+                "textColor4": "3c3c3c",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/c2/a3/44/c2a344c5-e877-4282-db30-fd357c344a46/05f09395-ace3-49a2-ad93-8628301402ac_9.png/{w}x{h}bb.{f}",
+                "width": 1242
+              }
+            ],
+            "iphone_6_5": [
+              {
+                "bgColor": "fcfcfc",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "020c11",
+                "textColor2": "100909",
+                "textColor3": "343c40",
+                "textColor4": "3f393a",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/73/a0/35/73a0350a-35cb-54f1-1809-4d634d2286c9/1._Activity_List.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "e9eaeb",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "090d11",
+                "textColor2": "160b05",
+                "textColor3": "36393d",
+                "textColor4": "403833",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/47/32/65/47326566-2914-0c6f-1bd6-e0c02bf12126/widget-ja.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "fcfcfc",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "111111",
+                "textColor2": "242424",
+                "textColor3": "404040",
+                "textColor4": "4f4f4f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/4f/33/b0/4f33b077-58a2-fc2f-2773-8e9c0d23dd59/3._AI_Recommend.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "fcfcfc",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "111111",
+                "textColor2": "242424",
+                "textColor3": "404040",
+                "textColor4": "4f4f4f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/da/a6/3f/daa63faa-03c1-fb9e-3a51-1719c25f6895/6._Weekly_Report.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "fcfcfc",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "111111",
+                "textColor2": "242424",
+                "textColor3": "404040",
+                "textColor4": "4f4f4f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/2d/6d/10/2d6d1049-8006-5317-9e66-aa703e4f7daf/5._Integrated_Calendar.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "fcfcfc",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "101010",
+                "textColor2": "252525",
+                "textColor3": "3f3f3f",
+                "textColor4": "505050",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/65/93/5b/65935b2f-e57b-9551-764f-8cfbf57c4f22/7._Yearly_Report.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "fcfcfc",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "020c10",
+                "textColor2": "101010",
+                "textColor3": "343c3f",
+                "textColor4": "3f3f3f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/6b/a2/97/6ba29712-f6a3-8d7a-07ee-4df76338bed4/8._Monthly_Review.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "fcfcfc",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "16090a",
+                "textColor2": "242424",
+                "textColor3": "443a3a",
+                "textColor4": "4f4f4f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/ff/fe/9b/fffe9b55-8d1a-03a0-b636-8433c42d7418/3._Activity_View.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "fcfcfc",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "060e12",
+                "textColor2": "242424",
+                "textColor3": "373d41",
+                "textColor4": "4f4f4f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/9d/40/8b/9d408b86-0dca-1936-196a-d695eac46651/4._Statistics.png/{w}x{h}bb.{f}",
+                "width": 1242
+              },
+              {
+                "bgColor": "fcfcfc",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2688,
+                "supportsLayeredImage": false,
+                "textColor1": "030303",
+                "textColor2": "101010",
+                "textColor3": "353535",
+                "textColor4": "3f3f3f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/ff/26/c8/ff26c88d-5b65-017b-3d12-76aa79237eaf/9._Timeline.png/{w}x{h}bb.{f}",
+                "width": 1242
+              }
+            ]
+          },
+          "shortUrl": "https://apps.apple.com/jp/app/%E3%83%87%E3%82%A4%E3%82%B9%E3%82%BF%E3%83%B3%E3%83%97-%E7%BF%92%E6%85%A3%E5%8C%96%E3%82%A2%E3%83%97%E3%83%AA/id1456241316",
+          "subtitle": "毎日一回の、小さな習慣",
+          "templatizedArtwork": {
+            "bgColor": "feffff",
+            "height": 1024,
+            "textColor1": "160909",
+            "textColor2": "160b0b",
+            "textColor3": "443a3a",
+            "textColor4": "443c3c",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/7b/d3/37/7bd33704-e40f-9845-c784-08c7fa9898e0/Icon-0-0-1x_U007ephone-0-1-0-85-220.png/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "url": "https://apps.apple.com/jp/app/%E3%83%87%E3%82%A4%E3%82%B9%E3%82%BF%E3%83%B3%E3%83%97-%E7%BF%92%E6%85%A3%E5%8C%96%E3%82%A2%E3%83%97%E3%83%AA/id1456241316",
+          "userRating": {
+            "ratingCount": 340,
+            "value": 4.5
+          },
+          "videoPreviewByType": {}
+        },
+        "1518956326": {
+          "artistId": "1447465395",
+          "artistName": "Minding. co., Ltd.",
+          "artistUrl": "https://apps.apple.com/jp/developer/minding-co-ltd/id1447465395",
+          "artwork": {
+            "bgColor": "38ee92",
+            "hasAlpha": true,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "112211",
+            "textColor2": "132b18",
+            "textColor3": "194a2b",
+            "textColor4": "1a5230",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/6f/ed/4f/6fed4fe9-fa45-623b-d64e-380c568cc934/AppIcon-0-0-1x_U007epad-0-1-85-220.png/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "bundleId": "com.minding.myroutine",
+          "circularArtwork": {
+            "bgColor": "38ee92",
+            "hasAlpha": false,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "112211",
+            "textColor2": "132b18",
+            "textColor3": "194a2b",
+            "textColor4": "1a5230",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/30/74/15/30741526-f140-5927-7bf0-50553133b4e8/AppIcon-0-0-1x_U007ewatch-0-1-0-85-220.png/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "circularIconArtwork": {
+            "bgColor": "84eda4",
+            "hasAlpha": true,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "152113",
+            "textColor2": "1a2b1a",
+            "textColor3": "2b4a30",
+            "textColor4": "2f5136",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/15/bb/73/15bb73a5-c7f3-1935-97a4-4b2c1a9ea6dd/Placeholder.mill/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "contentRatingsBySystem": {
+            "appsApple": {
+              "name": "4+",
+              "rank": 1,
+              "value": 100
+            }
+          },
+          "copyright": "© Minding co., Ltd.",
+          "deviceFamilies": [
+            "watch",
+            "iphone",
+            "ipad"
+          ],
+          "editorialArtwork": {
+            "brandLogo": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/1c/2b/7c/1c2b7cc6-e029-9bf9-f26f-4b5f533ee2fc/af8e3a5e-dba7-4ad7-9b94-9340366eab93.png/{w}x{h}{c}.{f}",
+              "width": 1080
+            },
+            "contentIconTrimmed": {
+              "bgColor": "0092ff",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "00070c",
+              "textColor2": "000e19",
+              "textColor3": "00233d",
+              "textColor4": "002947",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features126/v4/09/15/89/091589bc-f33b-2d71-9e77-2ef3729cd955/abc2adb6-5a59-47b0-b8f5-84523bdd6bd8.png/{w}x{h}{c}.{f}",
+              "width": 1048
+            },
+            "contentIconTrimmedMonochrome": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/6e/e2/e7/6ee2e7db-bf98-0d30-7adf-15aa80debeb5/721e011e-109f-4227-8978-1f8c6071c48f.png/{w}x{h}{c}.{f}",
+              "width": 1048
+            }
+          },
+          "genreNames": [
+            "仕事効率化",
+            "ヘルスケア／フィットネス"
+          ],
+          "genres": [
+            {
+              "genreId": "6007",
+              "mediaType": "8",
+              "name": "仕事効率化",
+              "url": "https://itunes.apple.com/jp/genre/id6007"
+            },
+            {
+              "genreId": "6013",
+              "mediaType": "8",
+              "name": "ヘルスケア／フィットネス",
+              "url": "https://itunes.apple.com/jp/genre/id6013"
+            }
+          ],
+          "hasInAppPurchases": true,
+          "hasPrimaryArtist": true,
+          "iconArtwork": {
+            "bgColor": "84eda4",
+            "height": 1024,
+            "textColor1": "152113",
+            "textColor2": "1a2b1a",
+            "textColor3": "2b4a30",
+            "textColor4": "2f5136",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/95/df/8d/95df8d45-7580-54d2-ec78-81e9a6cf7aca/Placeholder.mill/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "id": "1518956326",
+          "isAppleWatchSupported": true,
+          "kind": "iosSoftware",
+          "messagesScreenshots": {},
+          "minimumOSVersion": "16.4",
+          "name": "マイ ルーティン : 習慣・計画・タイムスケジュール・習慣化",
+          "nameRaw": "MyRoutine: Organize your day",
+          "nameSortValue": "マイルーティン習慣・計画・タイムスケジュール・習慣化",
+          "offers": [
+            {
+              "actionText": {
+                "downloaded": "インストール済み",
+                "downloading": "インストール中",
+                "long": "アプリを入手",
+                "medium": "入手",
+                "short": "入手"
+              },
+              "assets": [
+                {
+                  "flavor": "iosSoftware",
+                  "size": 334811136
+                }
+              ],
+              "buyParams": "productType=C&price=0&salableAdamId=1518956326&pricingParameters=STDQ&pg=default&appExtVrsId=896189769",
+              "price": 0,
+              "priceFormatted": "¥0",
+              "type": "get",
+              "version": {
+                "display": "34.38",
+                "externalId": 896189769
+              }
+            }
+          ],
+          "releaseDate": "2020-07-04",
+          "requiredCapabilities": "arm64 ",
+          "screenshotsByType": {
+            "appleWatch_2018": [
+              {
+                "bgColor": "000100",
+                "hasAlpha": true,
+                "hasP3": false,
+                "height": 448,
+                "supportsLayeredImage": false,
+                "textColor1": "f2d571",
+                "textColor2": "c4c3be",
+                "textColor3": "c2ab5a",
+                "textColor4": "9d9c98",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c6/58/4a/c6584a5f-4a03-a6f0-6e35-ce0e76953b52/a2e8ac77-6b6a-42c2-a0d9-5d7e365095d1_apple-watch-ja-1.png/{w}x{h}bb.{f}",
+                "width": 368
+              },
+              {
+                "bgColor": "000100",
+                "hasAlpha": true,
+                "hasP3": false,
+                "height": 448,
+                "supportsLayeredImage": false,
+                "textColor1": "ffdb42",
+                "textColor2": "cda93f",
+                "textColor3": "cbaf35",
+                "textColor4": "a48732",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/9f/c9/31/9fc9312e-12f7-514d-6f51-dba309700ac5/053a023c-02d0-48f1-a929-19c355da069e_apple-watch-ja-2.png/{w}x{h}bb.{f}",
+                "width": 368
+              },
+              {
+                "bgColor": "000000",
+                "hasAlpha": true,
+                "hasP3": false,
+                "height": 448,
+                "supportsLayeredImage": false,
+                "textColor1": "efefef",
+                "textColor2": "efefef",
+                "textColor3": "bfbfbf",
+                "textColor4": "bfbfbf",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/da/0b/db/da0bdb12-4a60-75d9-4453-7935e1f0a3bf/b6e8826a-b577-4eb6-b5ec-e9170f0204d8_apple-watch-ja-3.png/{w}x{h}bb.{f}",
+                "width": 368
+              }
+            ],
+            "ipadPro_2018": [
+              {
+                "bgColor": "74e3a8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "060c09",
+                "textColor2": "070e0a",
+                "textColor3": "1c3729",
+                "textColor4": "1d382a",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/50/91/18/50911839-51c7-71c0-a702-8a35cdad95d2/01__U8a08_U753b_U8868.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "a3db8f",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "080b07",
+                "textColor2": "0a0d09",
+                "textColor3": "273422",
+                "textColor4": "283623",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/4e/7a/04/4e7a047b-2c71-04c3-c607-458a0ca8faa3/02__U7d71_U8a08.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "fae269",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "0e0d06",
+                "textColor2": "0d1108",
+                "textColor3": "3d371a",
+                "textColor4": "3c3b1b",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/ed/b5/9b/edb59b81-4ced-0aa7-929e-9505bc4cdb61/03__U30eb_U30fc_U30c6_U30a3_U30f3_U30e2_U30fc_U30c8_U3099.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "ffd27c",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "0a0a0b",
+                "textColor2": "0e0b07",
+                "textColor3": "3b3221",
+                "textColor4": "3e331e",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/e6/7d/eb/e67debaf-0b5b-9690-d651-40bf136536bd/04__U4ee3_U308f_U308a_U306e_U7fd2_U6163.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "e3a389",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "0b0807",
+                "textColor2": "0d0a08",
+                "textColor3": "362721",
+                "textColor4": "382822",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/1e/ba/f8/1ebaf82a-b604-5840-e535-0f446473a73c/05_Todo.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "ff8c8c",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "161616",
+                "textColor2": "161616",
+                "textColor3": "452e2e",
+                "textColor4": "452e2e",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/97/48/0b/97480b1e-4208-a960-992b-9c112fbca8e2/06__U8a18_U9332.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "ff92c2",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "050907",
+                "textColor2": "0e090b",
+                "textColor3": "37242d",
+                "textColor4": "3e2430",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/f6/29/23/f6292348-f0d5-e08a-47e9-5ee01dcd2bac/07__U7e70_U308a_U8fd4_U3057_U5468_U671f.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "cdaef5",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "0c0b0f",
+                "textColor2": "161616",
+                "textColor3": "332b3d",
+                "textColor4": "3b3543",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/6c/b1/df/6cb1dfe8-2e45-390a-7719-f57db07b6594/08__U30bf_U30a4_U30de_U30fc.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "92b1e5",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "07090b",
+                "textColor2": "080b0d",
+                "textColor3": "232a37",
+                "textColor4": "242c38",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/59/a3/5d/59a35d20-9db6-1a71-a289-9ca7fcc990c9/09__U30a6_U30a3_U30b7_U3099_U30a7_U30c3_U30c8.png/{w}x{h}bb.{f}",
+                "width": 2048
+              },
+              {
+                "bgColor": "83d5fe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2732,
+                "supportsLayeredImage": false,
+                "textColor1": "080a08",
+                "textColor2": "111514",
+                "textColor3": "21333a",
+                "textColor4": "283b43",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/ea/03/12/ea0312df-076b-001d-0daa-5cea5b69210d/10__U901a_U77e5.png/{w}x{h}bb.{f}",
+                "width": 2048
+              }
+            ],
+            "iphone_d74": [
+              {
+                "bgColor": "74e3a8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2796,
+                "supportsLayeredImage": false,
+                "textColor1": "090a0a",
+                "textColor2": "090d0c",
+                "textColor3": "1e3529",
+                "textColor4": "1e382b",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/68/be/82/68be8266-cefc-ded4-cca6-0f37793d824c/01__U8a08_U753b_U8868.png/{w}x{h}bb.{f}",
+                "width": 1290
+              },
+              {
+                "bgColor": "f6efee",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2796,
+                "supportsLayeredImage": false,
+                "textColor1": "090c08",
+                "textColor2": "080e09",
+                "textColor3": "393a36",
+                "textColor4": "373b36",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/23/fd/d8/23fdd846-addd-a7a6-f626-02491cc417fe/02__U7d71_U8a08.png/{w}x{h}bb.{f}",
+                "width": 1290
+              },
+              {
+                "bgColor": "e7f4f1",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2796,
+                "supportsLayeredImage": false,
+                "textColor1": "100e07",
+                "textColor2": "131108",
+                "textColor3": "3b3c36",
+                "textColor4": "3d3e36",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/be/e4/13/bee41379-ef67-8d83-9e5b-661f16a6f5ee/03__U30eb_U30fc_U30c6_U30a3_U30f3_U30e2_U30fc_U30c8_U3099.png/{w}x{h}bb.{f}",
+                "width": 1290
+              },
+              {
+                "bgColor": "ffd27c",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2796,
+                "supportsLayeredImage": false,
+                "textColor1": "090908",
+                "textColor2": "0a0b0b",
+                "textColor3": "3a311f",
+                "textColor4": "3b3321",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/ee/4f/e3/ee4fe3c9-bfbb-8b0b-0a61-aabce8c377d7/04__U4ee3_U308f_U308a_U306e_U7fd2_U6163.png/{w}x{h}bb.{f}",
+                "width": 1290
+              },
+              {
+                "bgColor": "c3c0c2",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2796,
+                "supportsLayeredImage": false,
+                "textColor1": "0f0b09",
+                "textColor2": "161616",
+                "textColor3": "332f2e",
+                "textColor4": "383838",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/1f/0c/ab/1f0cab1b-be5a-0172-da1e-71fb6cdc0a97/05_Todo.png/{w}x{h}bb.{f}",
+                "width": 1290
+              },
+              {
+                "bgColor": "ff8c8c",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2796,
+                "supportsLayeredImage": false,
+                "textColor1": "161515",
+                "textColor2": "161616",
+                "textColor3": "452d2d",
+                "textColor4": "442e2e",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/02/7c/ac/027cac2a-cd70-859a-a51f-4f8fd288084f/06__U8a18_U9332.png/{w}x{h}bb.{f}",
+                "width": 1290
+              },
+              {
+                "bgColor": "ff92c2",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2796,
+                "supportsLayeredImage": false,
+                "textColor1": "060807",
+                "textColor2": "090809",
+                "textColor3": "37242d",
+                "textColor4": "3a242e",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/a5/3e/d5/a53ed53c-776b-a562-13c5-31b77e524e0c/07__U7e70_U308a_U8fd4_U3057_U5468_U671f.png/{w}x{h}bb.{f}",
+                "width": 1290
+              },
+              {
+                "bgColor": "fefffc",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2796,
+                "supportsLayeredImage": false,
+                "textColor1": "0c0c0c",
+                "textColor2": "0e0c10",
+                "textColor3": "3d3d3c",
+                "textColor4": "3e3c3f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/72/f7/2a/72f72aa2-dfa3-c8a5-b9a4-c08bec1e32e0/08__U30bf_U30a4_U30de_U30fc.png/{w}x{h}bb.{f}",
+                "width": 1290
+              },
+              {
+                "bgColor": "fffffd",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2796,
+                "supportsLayeredImage": false,
+                "textColor1": "0a0c0f",
+                "textColor2": "0b0e12",
+                "textColor3": "3b3c3f",
+                "textColor4": "3c3e41",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/32/0b/fe/320bfe93-1627-7ee3-52ed-34000543f1f7/09__U30a6_U30a3_U30b7_U3099_U30a7_U30c3_U30c8.png/{w}x{h}bb.{f}",
+                "width": 1290
+              },
+              {
+                "bgColor": "83d5fe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2796,
+                "supportsLayeredImage": false,
+                "textColor1": "0d0b08",
+                "textColor2": "2f2f30",
+                "textColor3": "24333a",
+                "textColor4": "3f5059",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/8c/e7/c9/8ce7c92a-f3ea-2452-1ebc-5a711c01adfe/10__U901a_U77e5.png/{w}x{h}bb.{f}",
+                "width": 1290
+              }
+            ]
+          },
+          "shortUrl": "https://apps.apple.com/jp/app/%E3%83%9E%E3%82%A4-%E3%83%AB%E3%83%BC%E3%83%86%E3%82%A3%E3%83%B3-%E7%BF%92%E6%85%A3-%E8%A8%88%E7%94%BB-%E3%82%BF%E3%82%A4%E3%83%A0%E3%82%B9%E3%82%B1%E3%82%B8%E3%83%A5%E3%83%BC%E3%83%AB-%E7%BF%92%E6%85%A3%E5%8C%96/id1518956326",
+          "subtitle": "生活習慣・ダイエット・筋トレ記録、タイムスケジュール管理",
+          "templatizedArtwork": {
+            "bgColor": "38ee92",
+            "height": 1024,
+            "textColor1": "112211",
+            "textColor2": "132b18",
+            "textColor3": "194a2b",
+            "textColor4": "1a5230",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/6f/ed/4f/6fed4fe9-fa45-623b-d64e-380c568cc934/AppIcon-0-0-1x_U007epad-0-1-85-220.png/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "url": "https://apps.apple.com/jp/app/%E3%83%9E%E3%82%A4-%E3%83%AB%E3%83%BC%E3%83%86%E3%82%A3%E3%83%B3-%E7%BF%92%E6%85%A3-%E8%A8%88%E7%94%BB-%E3%82%BF%E3%82%A4%E3%83%A0%E3%82%B9%E3%82%B1%E3%82%B8%E3%83%A5%E3%83%BC%E3%83%AB-%E7%BF%92%E6%85%A3%E5%8C%96/id1518956326",
+          "userRating": {
+            "ratingCount": 6563,
+            "value": 4.5
+          },
+          "videoPreviewByType": {}
+        },
+        "6754836931": {
+          "artistId": "1691453636",
+          "artistName": "AppWise Innovation",
+          "artistUrl": "https://apps.apple.com/jp/developer/appwise-innovation/id1691453636",
+          "artwork": {
+            "bgColor": "19aa8c",
+            "hasAlpha": true,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "161616",
+            "textColor2": "161616",
+            "textColor3": "16342e",
+            "textColor4": "16342e",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e6/2d/a0/e62da09c-1e76-8650-bef3-25201b376a2b/AppIcon-1x_U007emarketing-0-11-0-85-220-0.png/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "bundleId": "app.habittracker.appwise",
+          "contentRatingsBySystem": {
+            "appsApple": {
+              "name": "4+",
+              "rank": 1,
+              "value": 100
+            }
+          },
+          "copyright": "© AppWise Innovation",
+          "deviceFamilies": [
+            "iphone",
+            "ipad",
+            "ipod"
+          ],
+          "editorialArtwork": {
+            "brandLogo": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/1c/2b/7c/1c2b7cc6-e029-9bf9-f26f-4b5f533ee2fc/af8e3a5e-dba7-4ad7-9b94-9340366eab93.png/{w}x{h}{c}.{f}",
+              "width": 1080
+            },
+            "contentIconTrimmed": {
+              "bgColor": "0092ff",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "00070c",
+              "textColor2": "000e19",
+              "textColor3": "00233d",
+              "textColor4": "002947",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features126/v4/09/15/89/091589bc-f33b-2d71-9e77-2ef3729cd955/abc2adb6-5a59-47b0-b8f5-84523bdd6bd8.png/{w}x{h}{c}.{f}",
+              "width": 1048
+            },
+            "contentIconTrimmedMonochrome": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/6e/e2/e7/6ee2e7db-bf98-0d30-7adf-15aa80debeb5/721e011e-109f-4227-8978-1f8c6071c48f.png/{w}x{h}{c}.{f}",
+              "width": 1048
+            }
+          },
+          "genreNames": [
+            "仕事効率化",
+            "ライフスタイル"
+          ],
+          "genres": [
+            {
+              "genreId": "6007",
+              "mediaType": "8",
+              "name": "仕事効率化",
+              "url": "https://itunes.apple.com/jp/genre/id6007"
+            },
+            {
+              "genreId": "6012",
+              "mediaType": "8",
+              "name": "ライフスタイル",
+              "url": "https://itunes.apple.com/jp/genre/id6012"
+            }
+          ],
+          "hasPrimaryArtist": true,
+          "iconArtwork": {
+            "bgColor": "58b297",
+            "height": 1024,
+            "textColor1": "121411",
+            "textColor2": "161616",
+            "textColor3": "20332c",
+            "textColor4": "233530",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/25/8d/80/258d80e1-3151-02a1-a644-50539816b3f3/Placeholder.mill/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "id": "6754836931",
+          "kind": "iosSoftware",
+          "messagesScreenshots": {},
+          "minimumOSVersion": "15.0",
+          "name": "Streqa: 毎日の習慣トラッカー",
+          "nameRaw": "Streqa: Daily Habit Tracker",
+          "nameSortValue": "Streqa毎日の習慣トラッカー",
+          "offers": [
+            {
+              "actionText": {
+                "downloaded": "インストール済み",
+                "downloading": "インストール中",
+                "long": "アプリを入手",
+                "medium": "入手",
+                "short": "入手"
+              },
+              "assets": [
+                {
+                  "flavor": "iosSoftware",
+                  "size": 41980928
+                }
+              ],
+              "buyParams": "productType=C&price=0&salableAdamId=6754836931&pricingParameters=STDQ&pg=default&appExtVrsId=896017790",
+              "price": 0,
+              "priceFormatted": "¥0",
+              "type": "get",
+              "version": {
+                "display": "1.0.15",
+                "externalId": 896017790
+              }
+            }
+          ],
+          "releaseDate": "2025-11-12",
+          "requiredCapabilities": "arm64 ",
+          "screenshotsByType": {
+            "cassatt": [
+              {
+                "bgColor": "fffcf6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "151617",
+                "textColor2": "1a1e23",
+                "textColor3": "434444",
+                "textColor4": "474a4d",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/c5/89/7e/c5897ef4-0043-6b4b-3b84-ecd4f77540f7/01.png/{w}x{h}bb.{f}",
+                "width": 2007
+              },
+              {
+                "bgColor": "fffcf6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "0a0c0e",
+                "textColor2": "1d231e",
+                "textColor3": "3b3c3c",
+                "textColor4": "4a4e49",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/72/38/61/72386157-b769-3533-8a45-5e1b75ac63cc/02.png/{w}x{h}bb.{f}",
+                "width": 2007
+              },
+              {
+                "bgColor": "fff0dd",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "050709",
+                "textColor2": "0e0f11",
+                "textColor3": "373534",
+                "textColor4": "3e3c3a",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/46/22/f9/4622f96d-e7b0-9644-a6ea-3114ee201905/03.png/{w}x{h}bb.{f}",
+                "width": 2007
+              },
+              {
+                "bgColor": "fff0dd",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "08090b",
+                "textColor2": "0e1214",
+                "textColor3": "3a3735",
+                "textColor4": "3e3f3c",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/ba/a7/d0/baa7d007-b69e-95d9-2734-258e6dbb84a6/04.png/{w}x{h}bb.{f}",
+                "width": 2007
+              },
+              {
+                "bgColor": "f2f5fe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "090b0d",
+                "textColor2": "0f1113",
+                "textColor3": "373a3d",
+                "textColor4": "3d3f42",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/b4/e8/f5/b4e8f5fc-76af-e4bb-013e-c4b9ee5357ce/05.png/{w}x{h}bb.{f}",
+                "width": 2007
+              },
+              {
+                "bgColor": "f0faf7",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "0a0b0e",
+                "textColor2": "1a1b1d",
+                "textColor3": "383b3c",
+                "textColor4": "444748",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/49/4a/b6/494ab6ed-b451-9cf1-abbc-840604362c25/06.png/{w}x{h}bb.{f}",
+                "width": 2007
+              },
+              {
+                "bgColor": "fffcf6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "050609",
+                "textColor2": "0e0f11",
+                "textColor3": "373738",
+                "textColor4": "3e3e3f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/9a/7f/7c/9a7f7c50-58e2-1be5-413a-e44e9e0d8f25/07.png/{w}x{h}bb.{f}",
+                "width": 2007
+              },
+              {
+                "bgColor": "14151a",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "f2fcf9",
+                "textColor2": "c5f2e8",
+                "textColor3": "c6cecc",
+                "textColor4": "a2c6bf",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/c9/bf/50/c9bf502a-08db-b84b-a042-6bb9c3312753/08.png/{w}x{h}bb.{f}",
+                "width": 2007
+              },
+              {
+                "bgColor": "fffcf6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "050608",
+                "textColor2": "131718",
+                "textColor3": "373738",
+                "textColor4": "424545",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/cf/89/3c/cf893cee-ca0c-0926-5819-981a9761738a/09.png/{w}x{h}bb.{f}",
+                "width": 2007
+              },
+              {
+                "bgColor": "fffcf6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2853,
+                "supportsLayeredImage": false,
+                "textColor1": "020306",
+                "textColor2": "141d1f",
+                "textColor3": "353536",
+                "textColor4": "43494a",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/be/b9/e3/beb9e36e-437a-8d84-2ba6-c3b6f80b72df/10.png/{w}x{h}bb.{f}",
+                "width": 2007
+              }
+            ],
+            "ipadPro_2018": [
+              {
+                "bgColor": "fffcf6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "141619",
+                "textColor2": "1d2125",
+                "textColor3": "434445",
+                "textColor4": "4a4d4f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/ea/a9/82/eaa98292-0fa8-7626-c80c-c05ff8b80238/01.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "fff0dd",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "08090c",
+                "textColor2": "101113",
+                "textColor3": "3a3735",
+                "textColor4": "403e3b",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/d1/fb/56/d1fb56de-1251-77f4-e68e-df4d9c5f1ae7/02.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "fffcf6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "0c0c0e",
+                "textColor2": "0d0f0f",
+                "textColor3": "3c3c3d",
+                "textColor4": "3d3e3d",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/8b/59/46/8b594616-6dd7-70b8-7b77-bd86980ce812/03.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "1e1f23",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "fff0dd",
+                "textColor2": "ffd8ab",
+                "textColor3": "d1c6b7",
+                "textColor4": "d1b28f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/97/4a/0f/974a0f5f-967d-5197-11d4-de81f53e1f4d/04.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "f2f5fe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "050709",
+                "textColor2": "101314",
+                "textColor3": "34373a",
+                "textColor4": "3d4043",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/a6/bf/a3/a6bfa304-1f70-cad2-234e-e317c987d7d0/05.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "f1faf7",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "0c0d10",
+                "textColor2": "0f1012",
+                "textColor3": "393d3e",
+                "textColor4": "3c3f40",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/d3/5f/5b/d35f5b77-f013-b0df-dc5b-5874643e8b65/06.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "fffcf6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "0c0c0e",
+                "textColor2": "101416",
+                "textColor3": "3c3c3d",
+                "textColor4": "3f4243",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/c5/02/7f/c5027fba-c1b3-038f-c96e-71c2ddab3c58/07.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "1c1d22",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "f3fcf9",
+                "textColor2": "d9f6f0",
+                "textColor3": "c8cfce",
+                "textColor4": "b3cbc7",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/9b/1f/bc/9b1fbc72-e3ef-2f6a-eb62-18699b0d409e/08.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "fffcf6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "030306",
+                "textColor2": "0d1012",
+                "textColor3": "353536",
+                "textColor4": "3e3f3f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/32/13/50/32135054-7348-8f5d-a227-424798cd348c/09.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "fffcf6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "0c0d0f",
+                "textColor2": "1b231c",
+                "textColor3": "3d3c3d",
+                "textColor4": "484e47",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/e4/e8/78/e4e87879-dfa5-198f-5c26-f878e9c13dcb/10.png/{w}x{h}bb.{f}",
+                "width": 2064
+              }
+            ],
+            "iphone_d73": [
+              {
+                "bgColor": "fffcf6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2622,
+                "supportsLayeredImage": false,
+                "textColor1": "101012",
+                "textColor2": "252425",
+                "textColor3": "3f3f40",
+                "textColor4": "504f4f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/66/65/94/666594b4-f59a-55c9-6d56-64e84bd059d1/01.png/{w}x{h}bb.{f}",
+                "width": 1206
+              },
+              {
+                "bgColor": "1e1f23",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2622,
+                "supportsLayeredImage": false,
+                "textColor1": "fff0dd",
+                "textColor2": "fed5a5",
+                "textColor3": "d1c6b7",
+                "textColor4": "d1b18b",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/a9/00/90/a90090d2-cf63-29fc-0c72-549b1583720d/02.png/{w}x{h}bb.{f}",
+                "width": 1206
+              },
+              {
+                "bgColor": "f0faf7",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2622,
+                "supportsLayeredImage": false,
+                "textColor1": "0c0b0e",
+                "textColor2": "111315",
+                "textColor3": "393b3c",
+                "textColor4": "3e4142",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/e4/77/12/e477120d-9437-7c91-32a1-0da203bdf2ad/03.png/{w}x{h}bb.{f}",
+                "width": 1206
+              },
+              {
+                "bgColor": "fffcf6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2622,
+                "supportsLayeredImage": false,
+                "textColor1": "0d0d0f",
+                "textColor2": "1a1a1c",
+                "textColor3": "3d3d3d",
+                "textColor4": "484847",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/31/71/3d/31713d00-555c-0fb3-b829-23d02cfc4ca9/04.png/{w}x{h}bb.{f}",
+                "width": 1206
+              },
+              {
+                "bgColor": "1a1a1f",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2622,
+                "supportsLayeredImage": false,
+                "textColor1": "fff0dd",
+                "textColor2": "fcd5a7",
+                "textColor3": "d1c5b6",
+                "textColor4": "cfaf8c",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/b4/c6/ed/b4c6ed3d-1407-4486-2115-d5a658f10acf/05.png/{w}x{h}bb.{f}",
+                "width": 1206
+              },
+              {
+                "bgColor": "f2f5fe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2622,
+                "supportsLayeredImage": false,
+                "textColor1": "08090c",
+                "textColor2": "0f0f11",
+                "textColor3": "37383c",
+                "textColor4": "3c3d40",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/75/27/70/75277077-1c83-c9c0-75e3-c1fb0a133a6a/06.png/{w}x{h}bb.{f}",
+                "width": 1206
+              },
+              {
+                "bgColor": "f0faf7",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2622,
+                "supportsLayeredImage": false,
+                "textColor1": "0d0d0e",
+                "textColor2": "1a221b",
+                "textColor3": "3a3c3c",
+                "textColor4": "454d47",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/18/ce/65/18ce657f-295e-05da-74ba-bef1f26af51c/07.png/{w}x{h}bb.{f}",
+                "width": 1206
+              },
+              {
+                "bgColor": "fffcf6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2622,
+                "supportsLayeredImage": false,
+                "textColor1": "0c0d0e",
+                "textColor2": "0c0f0e",
+                "textColor3": "3d3d3d",
+                "textColor4": "3d3f3c",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/77/0b/c0/770bc035-49e6-922a-4c77-a2d123993913/08.png/{w}x{h}bb.{f}",
+                "width": 1206
+              },
+              {
+                "bgColor": "f2f5fe",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2622,
+                "supportsLayeredImage": false,
+                "textColor1": "0d1116",
+                "textColor2": "08121f",
+                "textColor3": "3b3f44",
+                "textColor4": "373f4b",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/b0/e5/d4/b0e5d400-d8b3-470a-ad9f-05331e43590c/09.png/{w}x{h}bb.{f}",
+                "width": 1206
+              },
+              {
+                "bgColor": "1b1c20",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2622,
+                "supportsLayeredImage": false,
+                "textColor1": "fffcf6",
+                "textColor2": "fedbbe",
+                "textColor3": "d1cfcb",
+                "textColor4": "d0b59f",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/f4/b2/4b/f4b24b2c-d305-2239-a0cb-c46dae0f2ac2/10.png/{w}x{h}bb.{f}",
+                "width": 1206
+              }
+            ]
+          },
+          "shortUrl": "https://apps.apple.com/jp/app/streqa-%E6%AF%8E%E6%97%A5%E3%81%AE%E7%BF%92%E6%85%A3%E3%83%88%E3%83%A9%E3%83%83%E3%82%AB%E3%83%BC/id6754836931",
+          "subtitle": "連続記録で毎日続ける",
+          "templatizedArtwork": {
+            "bgColor": "19aa8c",
+            "height": 1024,
+            "textColor1": "161616",
+            "textColor2": "161616",
+            "textColor3": "16342e",
+            "textColor4": "16342e",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e6/2d/a0/e62da09c-1e76-8650-bef3-25201b376a2b/AppIcon-1x_U007emarketing-0-11-0-85-220-0.png/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "url": "https://apps.apple.com/jp/app/streqa-%E6%AF%8E%E6%97%A5%E3%81%AE%E7%BF%92%E6%85%A3%E3%83%88%E3%83%A9%E3%83%83%E3%82%AB%E3%83%BC/id6754836931",
+          "userRating": {
+            "ratingCount": 4,
+            "value": 5
+          },
+          "videoPreviewByType": {}
+        },
+        "6755934238": {
+          "artistId": "1809619560",
+          "artistName": "RYOTA AZUMA",
+          "artistUrl": "https://apps.apple.com/jp/developer/ryota-azuma/id1809619560",
+          "artwork": {
+            "bgColor": "ffffff",
+            "hasAlpha": true,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "17232c",
+            "textColor2": "212c34",
+            "textColor3": "454f56",
+            "textColor4": "4d565c",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/de/04/5f/de045fbc-5cc8-bb5f-b8be-a65fe8e63115/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "bundleId": "dev.az.habittrackercalendar",
+          "contentRatingsBySystem": {
+            "appsApple": {
+              "name": "4+",
+              "rank": 1,
+              "value": 100
+            }
+          },
+          "copyright": "© Ryota Azuma",
+          "deviceFamilies": [
+            "iphone",
+            "ipad",
+            "ipod"
+          ],
+          "editorialArtwork": {
+            "brandLogo": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/8a/b2/d3/8ab2d336-42e5-8fa2-c63a-391ca6e11055/68d86312-2703-485f-903a-d0548d9bd221.png/{w}x{h}{c}.{f}",
+              "width": 1080
+            },
+            "contentIconTrimmed": {
+              "bgColor": "6ed800",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "050a00",
+              "textColor2": "0b1500",
+              "textColor3": "1a3300",
+              "textColor4": "1f3c00",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features126/v4/f7/11/ec/f711ec55-a26f-0924-5b57-a48528afecd2/8af0705f-56cc-4e7e-a515-b257ae086aae.png/{w}x{h}{c}.{f}",
+              "width": 838
+            },
+            "contentIconTrimmedMonochrome": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features126/v4/ba/91/1a/ba911ac0-dae3-7dfc-46a5-3b2c1020955f/731619d1-37fa-4b57-ab3f-5621709a2343.png/{w}x{h}{c}.{f}",
+              "width": 838
+            }
+          },
+          "genreNames": [
+            "ヘルスケア／フィットネス",
+            "仕事効率化"
+          ],
+          "genres": [
+            {
+              "genreId": "6013",
+              "mediaType": "8",
+              "name": "ヘルスケア／フィットネス",
+              "url": "https://itunes.apple.com/jp/genre/id6013"
+            },
+            {
+              "genreId": "6007",
+              "mediaType": "8",
+              "name": "仕事効率化",
+              "url": "https://itunes.apple.com/jp/genre/id6007"
+            }
+          ],
+          "hasPrimaryArtist": true,
+          "iconArtwork": {
+            "bgColor": "fefefe",
+            "height": 1024,
+            "textColor1": "1a222b",
+            "textColor2": "242b33",
+            "textColor3": "484e55",
+            "textColor4": "4f555c",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/5c/76/ae/5c76ae12-8aae-e261-7d7f-e86f02db2b57/Placeholder.mill/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "id": "6755934238",
+          "kind": "iosSoftware",
+          "messagesScreenshots": {},
+          "minimumOSVersion": "15.0",
+          "name": "習慣チェック Habit Tracker Calendar",
+          "nameRaw": "Habit Check: Daily Tracker",
+          "nameSortValue": "習慣チェックHabitTrackerCalendar",
+          "offers": [
+            {
+              "actionText": {
+                "downloaded": "インストール済み",
+                "downloading": "インストール中",
+                "long": "アプリを入手",
+                "medium": "入手",
+                "short": "入手"
+              },
+              "assets": [
+                {
+                  "flavor": "iosSoftware",
+                  "size": 29277184
+                }
+              ],
+              "buyParams": "productType=C&price=0&salableAdamId=6755934238&pricingParameters=STDQ&pg=default&appExtVrsId=895866479",
+              "price": 0,
+              "priceFormatted": "¥0",
+              "type": "get",
+              "version": {
+                "display": "3.2.0",
+                "externalId": 895866479
+              }
+            }
+          ],
+          "releaseDate": "2025-12-02",
+          "requiredCapabilities": "arm64 ",
+          "screenshotsByType": {
+            "ipadPro_2018": [
+              {
+                "bgColor": "dcd9e6",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "09080c",
+                "textColor2": "090a0a",
+                "textColor3": "333237",
+                "textColor4": "333336",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/a0/4a/8f/a04a8fcd-3fff-55e4-be9a-e03cb83d96fe/01-device-bottom.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "57575b",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "e6e3f1",
+                "textColor2": "c9c4fc",
+                "textColor3": "c9c7d3",
+                "textColor4": "b2aedc",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/b6/d8/eb/b6d8eb95-ff7b-9949-fd9d-0555446ceafc/02-device-bottom.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "efecf8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "0b0b0c",
+                "textColor2": "0c0c16",
+                "textColor3": "39383b",
+                "textColor4": "3a3843",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/0f/6e/47/0f6e471a-8726-1732-436e-a4ce3932d346/03-no-device.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "d8d5e2",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "15161a",
+                "textColor2": "161719",
+                "textColor3": "3c3c42",
+                "textColor4": "3d3d41",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/98/b9/b7/98b9b745-2948-6f86-5ba9-7931d15c5c7f/04-two-devices.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "ede9f5",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "09090a",
+                "textColor2": "2c2b3b",
+                "textColor3": "373639",
+                "textColor4": "535160",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/c2/90/cc/c290cc9d-3bcc-e0c9-bedc-f973f43878a4/05-device-bottom.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "f2eff8",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "303032",
+                "textColor2": "313138",
+                "textColor3": "575659",
+                "textColor4": "58575e",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/e6/78/b8/e678b80b-9a50-6172-efe9-7317a8964257/06-two-devices.png/{w}x{h}bb.{f}",
+                "width": 2064
+              },
+              {
+                "bgColor": "18182e",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2752,
+                "supportsLayeredImage": false,
+                "textColor1": "c0bdd0",
+                "textColor2": "8880f8",
+                "textColor3": "9e9cb0",
+                "textColor4": "726bcf",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/62/78/1f/62781f0e-9efe-0b4e-54de-12ed70ec83c3/07-no-device.png/{w}x{h}bb.{f}",
+                "width": 2064
+              }
+            ],
+            "iphone_d74": [
+              {
+                "bgColor": "f0edf9",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2868,
+                "supportsLayeredImage": false,
+                "textColor1": "090909",
+                "textColor2": "0b0b0e",
+                "textColor3": "373739",
+                "textColor4": "39383d",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/17/a9/6b/17a96b44-802e-f17a-939b-7a82c233eeff/01-device-bottom.png/{w}x{h}bb.{f}",
+                "width": 1320
+              },
+              {
+                "bgColor": "f0edf9",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2868,
+                "supportsLayeredImage": false,
+                "textColor1": "1f1e1d",
+                "textColor2": "2f2f2e",
+                "textColor3": "484749",
+                "textColor4": "565557",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/5b/56/4d/5b564dd6-ee66-9943-f97d-286dc0a2e721/02-device-bottom.png/{w}x{h}bb.{f}",
+                "width": 1320
+              },
+              {
+                "bgColor": "efecf9",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2868,
+                "supportsLayeredImage": false,
+                "textColor1": "0b0a0c",
+                "textColor2": "0d0d0f",
+                "textColor3": "38373b",
+                "textColor4": "3a3a3e",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/5c/78/e1/5c78e158-917b-b590-d79f-c166bc8a7057/03-no-device.png/{w}x{h}bb.{f}",
+                "width": 1320
+              },
+              {
+                "bgColor": "f2effb",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2868,
+                "supportsLayeredImage": false,
+                "textColor1": "17191c",
+                "textColor2": "1a1b1b",
+                "textColor3": "434449",
+                "textColor4": "464548",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/7a/b6/f4/7ab6f40b-841e-c6d4-d10e-498ed4da5327/04-two-devices.png/{w}x{h}bb.{f}",
+                "width": 1320
+              },
+              {
+                "bgColor": "f1edfa",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2868,
+                "supportsLayeredImage": false,
+                "textColor1": "001623",
+                "textColor2": "352c2a",
+                "textColor3": "30414e",
+                "textColor4": "5a5253",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/96/14/06/961406e4-321a-88bc-719e-799be013b5c9/05-device-bottom.png/{w}x{h}bb.{f}",
+                "width": 1320
+              },
+              {
+                "bgColor": "f2effb",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2868,
+                "supportsLayeredImage": false,
+                "textColor1": "0a0a0a",
+                "textColor2": "080b0e",
+                "textColor3": "39383a",
+                "textColor4": "36383d",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/b9/16/b0/b916b045-a90f-8a22-b3a6-e33c8699b984/06-device-bottom.png/{w}x{h}bb.{f}",
+                "width": 1320
+              },
+              {
+                "bgColor": "f2effb",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2868,
+                "supportsLayeredImage": false,
+                "textColor1": "2a2929",
+                "textColor2": "2c2e30",
+                "textColor3": "525153",
+                "textColor4": "545458",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/a0/0b/7c/a00b7cd1-de29-ef95-ac0b-5a6c751ffc04/07-two-devices.png/{w}x{h}bb.{f}",
+                "width": 1320
+              },
+              {
+                "bgColor": "19192f",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2868,
+                "supportsLayeredImage": false,
+                "textColor1": "c0bfd2",
+                "textColor2": "877ff6",
+                "textColor3": "9e9db1",
+                "textColor4": "716bce",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/fc/12/f3/fc12f3d8-42da-5e27-68d1-89356b3a16b1/08-no-device.png/{w}x{h}bb.{f}",
+                "width": 1320
+              }
+            ]
+          },
+          "shortUrl": "https://apps.apple.com/jp/app/%E7%BF%92%E6%85%A3%E3%83%81%E3%82%A7%E3%83%83%E3%82%AF-habit-tracker-calendar/id6755934238",
+          "subtitle": "三日坊主を卒業！毎日の達成が見える習慣記録",
+          "templatizedArtwork": {
+            "bgColor": "ffffff",
+            "height": 1024,
+            "textColor1": "17232c",
+            "textColor2": "212c34",
+            "textColor3": "454f56",
+            "textColor4": "4d565c",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/de/04/5f/de045fbc-5cc8-bb5f-b8be-a65fe8e63115/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "url": "https://apps.apple.com/jp/app/%E7%BF%92%E6%85%A3%E3%83%81%E3%82%A7%E3%83%83%E3%82%AF-habit-tracker-calendar/id6755934238",
+          "userRating": {
+            "ratingCount": 27,
+            "value": 4.5
+          },
+          "videoPreviewByType": {}
+        },
+        "6801066427": {
+          "artistId": "1887439345",
+          "artistName": "rikuto nishioka",
+          "artistUrl": "https://apps.apple.com/jp/developer/rikuto-nishioka/id1887439345",
+          "artwork": {
+            "bgColor": "ffde59",
+            "hasAlpha": true,
+            "hasP3": false,
+            "height": 1024,
+            "supportsLayeredImage": false,
+            "textColor1": "26210e",
+            "textColor2": "26272b",
+            "textColor3": "51471d",
+            "textColor4": "514b34",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/fa/4c/8b/fa4c8b36-014f-954a-974a-b7a6602e4d13/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/{w}x{h}bb.{f}",
+            "width": 1024
+          },
+          "bundleId": "com.ccya.nekokintai",
+          "contentRatingsBySystem": {
+            "appsApple": {
+              "name": "4+",
+              "rank": 1,
+              "value": 100
+            }
+          },
+          "copyright": "© 2026 c-cya",
+          "deviceFamilies": [
+            "iphone"
+          ],
+          "editorialArtwork": {
+            "brandLogo": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/1c/2b/7c/1c2b7cc6-e029-9bf9-f26f-4b5f533ee2fc/af8e3a5e-dba7-4ad7-9b94-9340366eab93.png/{w}x{h}{c}.{f}",
+              "width": 1080
+            },
+            "contentIconTrimmed": {
+              "bgColor": "0092ff",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "00070c",
+              "textColor2": "000e19",
+              "textColor3": "00233d",
+              "textColor4": "002947",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features126/v4/09/15/89/091589bc-f33b-2d71-9e77-2ef3729cd955/abc2adb6-5a59-47b0-b8f5-84523bdd6bd8.png/{w}x{h}{c}.{f}",
+              "width": 1048
+            },
+            "contentIconTrimmedMonochrome": {
+              "bgColor": "000000",
+              "hasAlpha": false,
+              "hasP3": false,
+              "height": 1080,
+              "supportsLayeredImage": false,
+              "textColor1": "f2f2f2",
+              "textColor2": "e5e5e5",
+              "textColor3": "c1c1c1",
+              "textColor4": "b7b7b7",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/6e/e2/e7/6ee2e7db-bf98-0d30-7adf-15aa80debeb5/721e011e-109f-4227-8978-1f8c6071c48f.png/{w}x{h}{c}.{f}",
+              "width": 1048
+            }
+          },
+          "genreNames": [
+            "仕事効率化"
+          ],
+          "genres": [
+            {
+              "genreId": "6007",
+              "mediaType": "8",
+              "name": "仕事効率化",
+              "url": "https://itunes.apple.com/jp/genre/id6007"
+            }
+          ],
+          "hasInAppPurchases": true,
+          "hasPrimaryArtist": true,
+          "iconArtwork": {
+            "bgColor": "ffe977",
+            "height": 1024,
+            "textColor1": "282414",
+            "textColor2": "2a2b2f",
+            "textColor3": "534b28",
+            "textColor4": "54513d",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/45/6e/8e/456e8ee2-6a25-26f9-60df-19dc4e3aa2f5/Placeholder.mill/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "id": "6801066427",
+          "kind": "iosSoftware",
+          "messagesScreenshots": {},
+          "minimumOSVersion": "16.4",
+          "name": "ねこ勤怠 作業記録をつけるにゃー",
+          "nameRaw": "ねこ勤怠 作業記録をつけるにゃー",
+          "nameSortValue": "ねこ勤怠作業記録をつけるにゃー",
+          "offers": [
+            {
+              "actionText": {
+                "downloaded": "インストール済み",
+                "downloading": "インストール中",
+                "long": "アプリを入手",
+                "medium": "入手",
+                "short": "入手"
+              },
+              "assets": [
+                {
+                  "flavor": "iosSoftware",
+                  "size": 74344448
+                }
+              ],
+              "buyParams": "productType=C&price=0&salableAdamId=6801066427&pricingParameters=STDQ&pg=default&appExtVrsId=895799856",
+              "price": 0,
+              "priceFormatted": "¥0",
+              "type": "get",
+              "version": {
+                "display": "2.6.2",
+                "externalId": 895799856
+              }
+            }
+          ],
+          "releaseDate": "2026-08-17",
+          "requiredCapabilities": "arm64 ",
+          "screenshotsByType": {
+            "iphone_6_5": [
+              {
+                "bgColor": "eaf4f7",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2778,
+                "supportsLayeredImage": false,
+                "textColor1": "15100d",
+                "textColor2": "101112",
+                "textColor3": "3f3e3c",
+                "textColor4": "3b3f40",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/9d/77/f2/9d77f240-f123-381b-635c-75b7e121cab1/final-1.png/{w}x{h}bb.{f}",
+                "width": 1284
+              },
+              {
+                "bgColor": "eaf4f7",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2778,
+                "supportsLayeredImage": false,
+                "textColor1": "070e0f",
+                "textColor2": "090f10",
+                "textColor3": "343c3d",
+                "textColor4": "363c3e",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/b3/7b/73/b37b73e3-4ee2-fbc8-d674-034c242385bc/final-2.png/{w}x{h}bb.{f}",
+                "width": 1284
+              },
+              {
+                "bgColor": "eaf4f7",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2778,
+                "supportsLayeredImage": false,
+                "textColor1": "0a0c0c",
+                "textColor2": "050d0e",
+                "textColor3": "373a3b",
+                "textColor4": "333b3d",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/07/42/21/074221f5-9d59-7947-1a2c-ad03be4caf9a/final-3.png/{w}x{h}bb.{f}",
+                "width": 1284
+              },
+              {
+                "bgColor": "eaf4f7",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2778,
+                "supportsLayeredImage": false,
+                "textColor1": "090a0a",
+                "textColor2": "0c0d0e",
+                "textColor3": "363839",
+                "textColor4": "383b3c",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/0e/db/90/0edb90ce-f1a6-bf31-207e-60d1875bb534/final-4.png/{w}x{h}bb.{f}",
+                "width": 1284
+              },
+              {
+                "bgColor": "eaf4f7",
+                "hasAlpha": false,
+                "hasP3": false,
+                "height": 2778,
+                "supportsLayeredImage": false,
+                "textColor1": "0e1010",
+                "textColor2": "101212",
+                "textColor3": "3a3d3e",
+                "textColor4": "3c3f40",
+                "url": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/6c/f5/c6/6cf5c6bb-44e7-954e-193c-0acfeddec7f7/final-5.png/{w}x{h}bb.{f}",
+                "width": 1284
+              }
+            ]
+          },
+          "shortUrl": "https://apps.apple.com/jp/app/%E3%81%AD%E3%81%93%E5%8B%A4%E6%80%A0-%E4%BD%9C%E6%A5%AD%E8%A8%98%E9%8C%B2%E3%82%92%E3%81%A4%E3%81%91%E3%82%8B%E3%81%AB%E3%82%83%E3%83%BC/id6801066427",
+          "subtitle": "がんばった時間が、ぜんぶわかる",
+          "templatizedArtwork": {
+            "bgColor": "ffde59",
+            "height": 1024,
+            "textColor1": "26210e",
+            "textColor2": "26272b",
+            "textColor3": "51471d",
+            "textColor4": "514b34",
+            "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/fa/4c/8b/fa4c8b36-014f-954a-974a-b7a6602e4d13/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/{w}x{h}{c}.{f}",
+            "width": 1024
+          },
+          "url": "https://apps.apple.com/jp/app/%E3%81%AD%E3%81%93%E5%8B%A4%E6%80%A0-%E4%BD%9C%E6%A5%AD%E8%A8%98%E9%8C%B2%E3%82%92%E3%81%A4%E3%81%91%E3%82%8B%E3%81%AB%E3%82%83%E3%83%BC/id6801066427",
+          "userRating": {
+            "ratingCount": 3837,
+            "value": 5
+          },
+          "videoPreviewByType": {}
+        }
+      }
+    }
+  },
+  "pageData": {
+    "bubbles": [
+      {
+        "results": [
+          {
+            "type": 0,
+            "id": "1439938837",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1120239484",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1456241316",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1111447047",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6801066427",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6755934238",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1518956326",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6754836931",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1438388363",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6445857381",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6810275918",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6760905736",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6761710713",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6745852000",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6755345082",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6752891343",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6799933540",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6772423229",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6801620712",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6792700003",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6746483721",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6804955518",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6818495441",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758414821",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6796747380",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6762289314",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6772600216",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6780175102",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6762513103",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6749192623",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6814264554",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6808265744",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6790932572",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6505137869",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6467082746",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6742632433",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6759932544",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1609057703",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6810074463",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6772256917",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1156046798",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6801161886",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6736531215",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6756763855",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6457203069",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6749515833",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6767158354",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6737303408",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6833956517",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6804172794",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6755751406",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6800968856",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6782147444",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6782271385",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6756091774",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6762226370",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6757958698",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1524073056",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758329382",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6761697914",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6761435709",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6744823516",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6754885406",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6762803313",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6459830396",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6754531834",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6743002584",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6738892062",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6737147977",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6757343039",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6751550021",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6811768481",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758521131",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6476888812",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6755671329",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6762140147",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6479995817",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6752989649",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758581469",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6753787418",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6747948986",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6789906020",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6743635589",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6791463413",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6755734557",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6740490951",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6759683726",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6744344581",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6448731173",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6800236631",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758529531",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6799605348",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6820941022",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6754813951",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6796928746",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6760742271",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6541762053",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1579177562",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6751227158",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6772803750",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6744983364",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6776680324",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6759268628",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6503028399",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6798186620",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6742254716",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6746382725",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6821027753",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6776610496",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6816849723",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "988402523",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6811914693",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1668319723",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1615904956",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6759009279",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6760688166",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6747366699",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6756675929",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6804717094",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6745617462",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6806301198",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6740871191",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6810650908",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1627643049",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6738030829",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6807858942",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6764252951",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758995768",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6737206675",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6743650755",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6817825220",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6661028276",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6804384165",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1528204230",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6802078410",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6757762159",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1629530240",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6754610077",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6776116789",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6739256038",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6803282156",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6773581502",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6747311368",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6816369597",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6737612812",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6759515731",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6751516528",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6816555888",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6834972438",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6753073630",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758789835",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6469588855",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6741083440",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6804970786",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6774956996",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6792864467",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6790132874",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6738211763",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6828761594",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6468681996",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6740816961",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1608743665",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6781681916",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6761221806",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6763784759",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6760551842",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1621952748",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6737922102",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1474375861",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6459411412",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6738342994",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6761447074",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6478046939",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6748946909",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1265144950",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6763928375",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6766213980",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6790157126",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6807983635",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6741720921",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6498626662",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6834696719",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6757654373",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6742727455",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6447870803",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6755771956",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6760587579",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6744504658",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6470896303",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6790154134",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6468949934",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6757318524",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758448916",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6747403599",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6744716317",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6756774589",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6775495100",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6744766836",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1569060484",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6822047150",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6760480813",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6760925652",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1601885716",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6473401972",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6474597340",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6502933719",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758142158",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6752352900",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6745330068",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6476596978",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1664611510",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6756961710",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758895892",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6443640124",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6807335724",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6757984661",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6802160324",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6784927841",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6762530108",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6760100505",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6759209498",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6759209322",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6754799942",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6760122891",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6736968637",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6801335010",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6791652400",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6831446748",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6759487422",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1542987079",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758333502",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758862511",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6807451913",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6747146233",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6550912304",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6794843903",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1558863452",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6760764570",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "1573067039",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6784190595",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758990383",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6760725710",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6759444226",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6511250768",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6761351988",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6781336189",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6758965230",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6797192944",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6759368354",
+            "entity": "software"
+          },
+          {
+            "type": 0,
+            "id": "6780022311",
+            "entity": "software"
+          }
+        ],
+        "name": "software",
+        "totalCount": 250
+      }
+    ]
+  }
+}

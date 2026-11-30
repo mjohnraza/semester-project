@@ -1,4 +1,14 @@
-import type { OAuthTokenResponse, CreateProductRequest, CreateProductResponse } from '../types/api';
+import type {
+  OAuthTokenResponse,
+  CreateProductRequest,
+  CreateProductResponse,
+  AppStoreApp,
+  AppStoreBoard,
+  AppStoreCheckResult,
+  AppStoreMarket,
+  AppStoreQueryResult,
+  AppStoreTermDetail,
+} from '../types/api';
 
 export class ApiError extends Error {
   status: number;
@@ -88,4 +98,72 @@ export async function createProduct(
     body: JSON.stringify(request),
   });
   return data;
+}
+
+/** App Store market intelligence (measured data only; nulls stay null). */
+export async function fetchAppStoreMarkets(): Promise<AppStoreMarket[]> {
+  const data = await apiFetch<{ markets: AppStoreMarket[] }>('/api/appstore/markets');
+  return data.markets;
+}
+
+export async function fetchAppStoreApps(): Promise<AppStoreApp[]> {
+  const data = await apiFetch<{ apps: AppStoreApp[] }>('/api/appstore/apps');
+  return data.apps;
+}
+
+export async function addAppStoreApp(
+  input: string,
+  markets: string[],
+  kind: 'mine' | 'competitor' | 'brainstorm' = 'competitor',
+): Promise<AppStoreApp> {
+  const data = await apiFetch<{ app: AppStoreApp }>('/api/appstore/apps', {
+    method: 'POST',
+    body: JSON.stringify({ input, markets, kind }),
+  });
+  return data.app;
+}
+
+export async function fetchAppStoreBoard(appId: string): Promise<AppStoreBoard> {
+  return apiFetch<AppStoreBoard>(`/api/appstore/board?app_id=${encodeURIComponent(appId)}`);
+}
+
+export async function runAppStoreCheck(
+  appId: string,
+  force = false,
+  maxPairs = 10,
+): Promise<AppStoreCheckResult> {
+  return apiFetch<AppStoreCheckResult>('/api/appstore/check', {
+    method: 'POST',
+    body: JSON.stringify({ app_id: appId, force, max_pairs: maxPairs }),
+  });
+}
+
+export async function fetchAppStoreTerm(
+  appId: string,
+  text: string,
+  storefront: string,
+): Promise<AppStoreTermDetail> {
+  const params = new URLSearchParams({ app_id: appId, text, storefront });
+  return apiFetch<AppStoreTermDetail>(`/api/appstore/term?${params.toString()}`);
+}
+
+export async function addAppStoreTerm(
+  appId: string,
+  storefront: string,
+  text: string,
+): Promise<void> {
+  await apiFetch<{ term: unknown }>('/api/appstore/terms', {
+    method: 'POST',
+    body: JSON.stringify({ app_id: appId, storefront, text }),
+  });
+}
+
+export async function queryAppStore(
+  query: string,
+  storefronts: string[],
+): Promise<AppStoreQueryResult> {
+  return apiFetch<AppStoreQueryResult>('/api/appstore/query', {
+    method: 'POST',
+    body: JSON.stringify({ query, storefronts }),
+  });
 }

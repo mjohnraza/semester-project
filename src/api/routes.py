@@ -343,6 +343,12 @@ async def mcp_jsonrpc(
     method = payload.get("method")
     if method == "tools/call":
         tool_name = (payload.get("params") or {}).get("name")
+        if str(tool_name).startswith("appstore_"):
+            # App Store data is user-scoped: never trust a client-supplied owner.
+            params = payload.setdefault("params", {})
+            arguments = params.setdefault("arguments", {})
+            if isinstance(arguments, dict):
+                arguments["user_id"] = user.user_id
         required = TOOL_SCOPES.get(str(tool_name))
         if required and required not in user.scopes:
             raise HTTPException(

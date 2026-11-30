@@ -111,6 +111,21 @@ class Settings(BaseSettings):
     agent_max_steps: int = 8
     agent_step_timeout_seconds: float = 12.0
     agent_total_timeout_seconds: float = 45.0
+
+    # PydanticAI typed agents. The provider is the existing vLLM OpenAI-compatible
+    # endpoint; failures degrade to deterministic behaviour after one attempt.
+    ai_agent_enabled: bool = True
+    ai_agent_model: Optional[str] = None  # blank -> VLLM_MODEL
+    ai_agent_timeout_seconds: float = 8.0
+    # Bounded TCP connect probe: an unreachable vLLM must not stall a request.
+    ai_agent_connect_timeout_seconds: float = 1.0
+    ai_agent_probe_timeout_seconds: float = 0.4
+    ai_agent_max_retries: int = 1
+    ai_agent_failure_cooldown_seconds: float = 60.0
+
+    # LangGraph workflow engine.
+    langgraph_checkpointing: bool = True
+    agent_max_verification_retries: int = 2
     context_max_evidence_entries: int = 12
     context_max_evidence_chars: int = 2000
     context_max_notes: int = 24
@@ -126,6 +141,10 @@ class Settings(BaseSettings):
     saved_data_file: str = "data/saved_items.json"
     vault_data_file: str = "data/vault_items.json"
     history_data_file: str = "data/history_items.json"
+
+    # App Store market intelligence (SQLite, user-scoped, on-demand checks).
+    appstore_db_file: str = "data/appstore.sqlite3"
+    appstore_max_check_pairs: int = 15
 
     # CORS: comma-separated exact origins (wildcard is invalid with credentials)
     cors_origins: str = (

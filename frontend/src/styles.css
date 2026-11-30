@@ -1,0 +1,26 @@
+
+/* App Store market intelligence board */
+.aso-board {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.aso-board th,
+.aso-board td {
+  border: 1px solid var(--rule);
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.aso-board thead th {
+  background: var(--panel);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.aso-board tbody tr:hover {
+  background: var(--panel-soft, rgba(255, 255, 255, 0.03));
+}

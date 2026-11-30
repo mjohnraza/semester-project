@@ -26,6 +26,7 @@ export const InstrumentBar: React.FC = () => {
     { to: '/history', label: 'History' },
     { to: '/catalog', label: 'Catalog' },
   ];
+  if (hasScope('read:products')) links.push({ to: '/appstore', label: 'App Store' });
   if (hasScope('read:evaluate')) links.push({ to: '/evaluate', label: 'Evaluate' });
   if (hasScope('read:audit')) links.push({ to: '/audit', label: 'Audit' });
   if (hasScope('admin:lora')) links.push({ to: '/admin-lab', label: 'Lab' });

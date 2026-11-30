@@ -213,6 +213,7 @@ export interface HistoryEntryRecord {
 
 export interface LoRAStatusResponse {
   adapter_loaded: boolean;
+  base_model_available: boolean;
   adapter_path?: string;
   adapter_files?: string[];
   base_model: string;
@@ -232,4 +233,138 @@ export interface CreateProductRequest {
 export interface CreateProductResponse {
   product: DigitalProduct;
   model_used: string | null;
+}
+
+export interface AppStoreMarket {
+  code: string;
+  storefront_id: number;
+  language_id: number | null;
+  language: string;
+  asc_locales: string[];
+  name: string;
+  flag: string;
+  note: string;
+  header: string;
+}
+
+export interface AppStoreApp {
+  app_id: string;
+  name: string;
+  developer: string;
+  icon_url: string;
+  store_url: string;
+  genre: string;
+  kind: 'mine' | 'competitor' | 'brainstorm';
+  markets: string[];
+  added_at: string;
+}
+
+export type AppStoreVerdict =
+  | 'unchecked'
+  | 'unknown'
+  | 'dead'
+  | 'swap'
+  | 'own'
+  | 'push'
+  | 'maybe'
+  | 'target'
+  | 'hard';
+
+export interface AppStoreCell {
+  term_id?: string;
+  text: string | null;
+  hidden?: boolean;
+  checked: boolean;
+  in_listing: boolean | null;
+  verdict: AppStoreVerdict;
+  rank?: number | null;
+  volume?: number | null;
+  difficulty?: number | null;
+  density?: number | null;
+  checked_at?: string;
+}
+
+export interface AppStoreBoardRow {
+  concept_id: string | null;
+  label: string;
+  tier: string;
+  cells: Record<string, AppStoreCell>;
+}
+
+export interface AppStoreBoard {
+  app: AppStoreApp;
+  markets: { code: string; name: string; language: string; flag: string }[];
+  rows: AppStoreBoardRow[];
+  tracked_pairs: number;
+}
+
+export interface AppStoreTopApp {
+  id: string;
+  name: string;
+  developer: string;
+  icon_url: string;
+  rating_count: number | null;
+  genre: string;
+  store_url: string;
+  subtitle?: string | null;
+}
+
+export interface AppStoreTermDetail {
+  app_id: string;
+  text: string;
+  storefront: { code: string; name: string; language: string; flag: string };
+  checked: boolean;
+  verdict: AppStoreVerdict;
+  rank: number | null;
+  volume: number | null;
+  volume_parts?: {
+    score: number;
+    relevance_component: number;
+    hint_depth: number | null;
+    hint_boost: number;
+    estimated: boolean;
+    basis: string;
+  };
+  difficulty: number | null;
+  density?: number;
+  hint_depth: number | null;
+  top: AppStoreTopApp[];
+  history: { day: string; rank: number | null }[];
+  in_listing: boolean | null;
+  hidden: boolean;
+}
+
+export interface AppStoreCheckResult {
+  app_id: string;
+  day: string;
+  pairs_planned: number;
+  pairs_checked: number;
+  pairs_skipped_today: number;
+  pairs_failed: { text: string; storefront: string; error: string }[];
+  stopped: string | null;
+}
+
+export interface AppStoreQueryMarket {
+  storefront: { code: string; name: string; language: string; flag: string };
+  volume: number;
+  volume_parts: { estimated: boolean; basis: string };
+  difficulty: number | null;
+  top: AppStoreTopApp[];
+  result_count: number;
+}
+
+export interface AppStoreQueryResult {
+  query: string;
+  normalized: string;
+  markets: AppStoreQueryMarket[];
+  errors: { storefront: string; error: string }[];
+  related_products: {
+    id: string;
+    name: string;
+    category: string;
+    pricing: string;
+    source_url: string;
+    score: number;
+  }[];
+  note: string;
 }

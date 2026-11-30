@@ -4,7 +4,9 @@ Generates verifiable rationale from product facts and user intent, plus a short
 novelty signal so the studio and recommendation card can surface products that
 are either freshly indexed or no longer representative of the current field.
 """
-from typing import Any, Dict, List
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
 from src.models.product import DigitalProduct
 from src.models.query import UserQuery
 
@@ -31,6 +33,22 @@ class RecommendationExplainer:
 
     NOVEL_FRESH_DAYS = 90
     NOVEL_STALE_DAYS = 365
+
+    @staticmethod
+    def _age_days(collected_at: Any) -> Optional[int]:
+        """Return how many whole days ago a product was collected.
+
+        Naive timestamps are treated as UTC so a stored record without a
+        timezone does not crash the explanation path. Future timestamps clamp
+        to zero rather than reporting a negative age.
+        """
+        if not isinstance(collected_at, datetime):
+            return None
+        collected = collected_at
+        if collected.tzinfo is None:
+            collected = collected.replace(tzinfo=timezone.utc)
+        delta = datetime.now(timezone.utc) - collected.astimezone(timezone.utc)
+        return max(0, delta.days)
 
     def generate_explanation(
         self,
@@ -76,18 +94,17 @@ class RecommendationExplainer:
             f"{', '.join(product.integrations[:3]) if product.integrations else 'modern cloud pipelines'}."
         )
 
-        collected_at = getattr(product, "collected_at", None)
-        if collected_at is not None:
-            try:
-                import datetime
-                age_days = (product.collected_at.date() - product.collected_at.date()).days
-            except Exception:
-                age_days = None
-            if age_days is not None:
-                if age_days <= self.NOVEL_FRESH_DAYS:
-                    novelty_note = f"Recently indexed ({age_days} days ago) — good candidate if you want current market coverage."
-                elif age_days >= self.NOVEL_STALE_DAYS:
-                    novelty_note = f"Indexed {age_days} days ago — verify current pricing/features before relying on it."
+        age_days = self._age_days(getattr(product, "collected_at", None))
+        if age_days is not None:
+            if age_days <= self.NOVEL_FRESH_DAYS:
+                label = "today" if age_days == 0 else f"{age_days} days ago"
+                novelty_note = (
+                    f"Recently indexed ({label}) — good candidate if you want current market coverage."
+                )
+            elif age_days >= self.NOVEL_STALE_DAYS:
+                novelty_note = (
+                    f"Indexed {age_days} days ago — verify current pricing/features before relying on it."
+                )
 
         return {
             "explanation": explanation,

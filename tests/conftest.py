@@ -14,10 +14,14 @@ os.environ["USERS_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "users.json")
 os.environ["SAVED_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "saved_items.json")
 os.environ["VAULT_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "vault_items.json")
 os.environ["HISTORY_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "history_items.json")
+os.environ["APPSTORE_DB_FILE"] = os.path.join(_TEST_DATA_DIR, "appstore.sqlite3")
 os.environ["OAUTH_STATE_FILE"] = os.path.join(_TEST_DATA_DIR, "oauth_state.sqlite3")
 os.environ["OTEL_AUDIT_LOG_FILE"] = os.path.join(_TEST_DATA_DIR, "audit_telemetry.log")
 # Keep the ranking agent offline: no vLLM server is available during tests.
 os.environ["VLLM_BASE_URL"] = ""
+# PydanticAI agents use the same vLLM endpoint; disable them explicitly so a
+# developer's local server cannot change deterministic test outcomes.
+os.environ["AI_AGENT_ENABLED"] = "false"
 # Never download a model or launch a real training run from the test suite.
 os.environ["LORA_TRAINING_ENABLED"] = "false"
 os.environ["LORA_ALLOW_MODEL_DOWNLOAD"] = "false"
@@ -45,7 +49,7 @@ import pytest  # noqa: E402  (import after the environment is configured)
 @pytest.fixture(autouse=True)
 def _reset_auth_rate_limiters():
     """Give every test a clean authentication throttle budget."""
-    from src.api import auth_routes, routes
+    from src.api import appstore_routes, auth_routes, routes
     from src.optimization.cache import clear_pipeline_caches
     from src.optimization.tool_guard import tool_guard
 
@@ -61,6 +65,7 @@ def _reset_auth_rate_limiters():
         auth_routes._resend_limiter,
         routes._RECOMMEND_LIMITER,
         routes._CRAWL_LIMITER,
+        appstore_routes._APPSTORE_LIMITER,
     )
     for limiter in limiters:
         limiter.reset()

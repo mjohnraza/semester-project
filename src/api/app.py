@@ -10,6 +10,7 @@ from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from src.config import assert_secure_configuration, settings
 from src.telemetry.sentry_setup import init_sentry
 from src.api.auth_routes import auth_router
+from src.api.appstore_routes import router as appstore_router
 from src.api.routes import router as api_router
 
 logger = logging.getLogger(__name__)
@@ -81,6 +82,7 @@ def create_app() -> FastAPI:
     # Include REST API and OAuth 2.0 routes
     app.include_router(api_router)
     app.include_router(auth_router)
+    app.include_router(appstore_router)
 
     # OpenTelemetry Instrumentation
     FastAPIInstrumentor.instrument_app(app)

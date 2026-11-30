@@ -1,0 +1,202 @@
+{
+  "us": {
+    "storefront": 143441,
+    "cc": "us",
+    "language": "en-us"
+  },
+  "gb": {
+    "storefront": 143444,
+    "cc": "gb",
+    "language": "en-gb"
+  },
+  "ca": {
+    "storefront": 143455,
+    "cc": "ca",
+    "language": "en-ca"
+  },
+  "au": {
+    "storefront": 143460,
+    "cc": "au",
+    "language": "en-au"
+  },
+  "de": {
+    "storefront": 143443,
+    "cc": "de",
+    "language": "de-de"
+  },
+  "fr": {
+    "storefront": 143442,
+    "cc": "fr",
+    "language": "fr-fr"
+  },
+  "es": {
+    "storefront": 143454,
+    "cc": "es",
+    "language": "es-es"
+  },
+  "it": {
+    "storefront": 143450,
+    "cc": "it",
+    "language": "it-it"
+  },
+  "nl": {
+    "storefront": 143452,
+    "cc": "nl",
+    "language": "nl-nl"
+  },
+  "se": {
+    "storefront": 143456,
+    "cc": "se",
+    "language": "sv-se"
+  },
+  "no": {
+    "storefront": 143457,
+    "cc": "no",
+    "language": "en-gb"
+  },
+  "dk": {
+    "storefront": 143458,
+    "cc": "dk",
+    "language": "en-gb"
+  },
+  "fi": {
+    "storefront": 143447,
+    "cc": "fi",
+    "language": "en-gb"
+  },
+  "pl": {
+    "storefront": 143478,
+    "cc": "pl",
+    "language": "en-gb"
+  },
+  "pt": {
+    "storefront": 143453,
+    "cc": "pt",
+    "language": "pt-pt"
+  },
+  "br": {
+    "storefront": 143503,
+    "cc": "br",
+    "language": "pt-br"
+  },
+  "mx": {
+    "storefront": 143468,
+    "cc": "mx",
+    "language": "es-mx"
+  },
+  "ar": {
+    "storefront": 143505,
+    "cc": "ar",
+    "language": "es-mx"
+  },
+  "cl": {
+    "storefront": 143483,
+    "cc": "cl",
+    "language": "es-mx"
+  },
+  "co": {
+    "storefront": 143501,
+    "cc": "co",
+    "language": "es-mx"
+  },
+  "jp": {
+    "storefront": 143462,
+    "cc": "jp",
+    "language": "ja-jp"
+  },
+  "kr": {
+    "storefront": 143466,
+    "cc": "kr",
+    "language": "ko-kr"
+  },
+  "cn": {
+    "storefront": 143465,
+    "cc": "cn",
+    "language": "zh-cn"
+  },
+  "tw": {
+    "storefront": 143470,
+    "cc": "tw",
+    "language": "zh-tw"
+  },
+  "hk": {
+    "storefront": 143463,
+    "cc": "hk",
+    "language": "zh-hk"
+  },
+  "sg": {
+    "storefront": 143464,
+    "cc": "sg",
+    "language": "en-gb"
+  },
+  "in": {
+    "storefront": 143467,
+    "cc": "in",
+    "language": "en-gb"
+  },
+  "id": {
+    "storefront": 143476,
+    "cc": "id",
+    "language": "en-gb"
+  },
+  "th": {
+    "storefront": 143475,
+    "cc": "th",
+    "language": "en-gb"
+  },
+  "vn": {
+    "storefront": 143471,
+    "cc": "vn",
+    "language": "en-gb"
+  },
+  "my": {
+    "storefront": 143473,
+    "cc": "my",
+    "language": "en-gb"
+  },
+  "ph": {
+    "storefront": 143474,
+    "cc": "ph",
+    "language": "en-gb"
+  },
+  "tr": {
+    "storefront": 143480,
+    "cc": "tr",
+    "language": "en-gb"
+  },
+  "ru": {
+    "storefront": 143469,
+    "cc": "ru",
+    "language": "ru-ru"
+  },
+  "ua": {
+    "storefront": 143492,
+    "cc": "ua",
+    "language": "en-gb"
+  },
+  "sa": {
+    "storefront": 143479,
+    "cc": "sa",
+    "language": "en-gb"
+  },
+  "ae": {
+    "storefront": 143481,
+    "cc": "ae",
+    "language": "en-gb"
+  },
+  "il": {
+    "storefront": 143491,
+    "cc": "il",
+    "language": "en-gb"
+  },
+  "za": {
+    "storefront": 143472,
+    "cc": "za",
+    "language": "en-gb"
+  },
+  "nz": {
+    "storefront": 143461,
+    "cc": "nz",
+    "language": "en-au"
+  }
+}

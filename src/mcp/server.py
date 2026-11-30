@@ -13,6 +13,8 @@ import logging
 import sys
 from typing import Any, Dict, List, Optional
 
+from src.appstore.service import appstore_service
+from src.data.appstore import storefront_catalog
 from src.data.crawler import CrawlError, crawler
 from src.data.loader import catalog
 from src.models.query import UserQuery
@@ -33,6 +35,10 @@ TOOL_SCOPES: Dict[str, str] = {
     "rank_recommendations": "run:recommend",
     "verify_product_claims": "read:products",
     "get_audit_telemetry": "read:audit",
+    "appstore_board": "read:products",
+    "appstore_term": "read:products",
+    "appstore_markets": "read:products",
+    "appstore_check": "write:crawl",
 }
 
 
@@ -131,6 +137,66 @@ class MCPServer:
                     "required": ["trace_id"],
                 },
             },
+            {
+                "name": "appstore_markets",
+                "description": (
+                    "List supported App Store storefronts with their verified storefront "
+                    "and language ids."
+                ),
+                "inputSchema": {"type": "object", "properties": {}},
+            },
+            {
+                "name": "appstore_board",
+                "description": (
+                    "Return the keyword board for one tracked app: concepts as rows, markets "
+                    "as columns, with rank/volume/difficulty/verdict. Missing measurements "
+                    "are null with verdict 'unchecked', never zero. The HTTP transport "
+                    "injects user_id from the authenticated caller."
+                ),
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "app_id": {"type": "string", "description": "Tracked App Store app id"},
+                        "user_id": {"type": "string", "description": "Owner id (stdio only)"},
+                    },
+                    "required": ["app_id"],
+                },
+            },
+            {
+                "name": "appstore_term",
+                "description": (
+                    "Return one phrase's top apps, rank history and hint depth in one market. "
+                    "Null means not measured; null is never reported as zero."
+                ),
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "app_id": {"type": "string"},
+                        "text": {"type": "string"},
+                        "storefront": {"type": "string", "description": "Two-letter market code"},
+                        "user_id": {"type": "string", "description": "Owner id (stdio only)"},
+                    },
+                    "required": ["app_id", "text", "storefront"],
+                },
+            },
+            {
+                "name": "appstore_check",
+                "description": (
+                    "Measure tracked phrases for one app through the real App Store search. "
+                    "Runs immediately under the tool guard (no background queue); may take "
+                    "up to a minute. Skips pairs already measured today unless force=true."
+                ),
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "app_id": {"type": "string"},
+                        "force": {"type": "boolean", "default": False},
+                        "max_pairs": {"type": "integer", "default": 10},
+                        "user_id": {"type": "string", "description": "Owner id (stdio only)"},
+                    },
+                    "required": ["app_id"],
+                },
+            },
         ]
 
     async def call_tool(self, name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
@@ -200,6 +266,44 @@ class MCPServer:
             trace_id = str(arguments.get("trace_id", ""))
             events = audit_logger.get_events_for_trace(trace_id)
             return {"trace_id": trace_id, "events": [event.model_dump(mode="json") for event in events]}
+
+        if name == "appstore_markets":
+            return {"markets": storefront_catalog()}
+
+        if name.startswith("appstore_"):
+            user_id = str(arguments.get("user_id") or "")
+            if not user_id:
+                raise MCPProtocolError(
+                    -32602,
+                    "appstore tools need a user_id; the HTTP transport injects it from the caller.",
+                )
+            app_id = str(arguments.get("app_id") or "")
+            try:
+                if name == "appstore_board":
+                    return appstore_service.board(user_id, app_id)
+                if name == "appstore_term":
+                    return appstore_service.term_detail(
+                        user_id,
+                        app_id,
+                        str(arguments.get("text") or ""),
+                        str(arguments.get("storefront") or ""),
+                    )
+                if name == "appstore_check":
+                    from src.optimization.tool_guard import tool_guard
+
+                    force = bool(arguments.get("force", False))
+                    max_pairs = int(arguments.get("max_pairs", 10))
+                    return await tool_guard.run_async(
+                        "appstore_check",
+                        {"user_id": user_id, "app_id": app_id, "force": force, "max_pairs": max_pairs},
+                        lambda: appstore_service.run_check(
+                            user_id, app_id, force=force, max_pairs=max_pairs
+                        ),
+                    )
+            except KeyError as exc:
+                raise MCPProtocolError(-32602, str(exc)) from exc
+            except ValueError as exc:
+                raise MCPProtocolError(-32602, str(exc)) from exc
 
         raise MCPProtocolError(-32602, f"Unknown tool: {name}")
 

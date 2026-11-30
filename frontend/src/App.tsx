@@ -20,6 +20,9 @@ const OAuthCallbackPage = lazy(() =>
 const StudioPage = lazy(() => import('./pages/StudioPage').then((m) => ({ default: m.StudioPage })));
 const VaultPage = lazy(() => import('./pages/VaultPage').then((m) => ({ default: m.VaultPage })));
 const CreatePage = lazy(() => import('./pages/CreatePage').then((m) => ({ default: m.CreatePage })));
+const AppStorePage = lazy(() =>
+  import('./pages/AppStorePage').then((m) => ({ default: m.AppStorePage })),
+);
 
 export interface Auth0RuntimeConfig {
   configured: boolean;
@@ -77,6 +80,14 @@ const RoutedContent: React.FC = () => {
           element={
             <ProtectedRoute requiredScopes={['read:products']}>
               <CreatePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/appstore"
+          element={
+            <ProtectedRoute requiredScopes={['read:products']}>
+              <AppStorePage />
             </ProtectedRoute>
           }
         />
