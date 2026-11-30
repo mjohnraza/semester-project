@@ -168,7 +168,7 @@ const StudioPage: React.FC = () => {
             <Search size={14} /> {loading ? 'Scanning…' : 'Run radar'}
           </button>
           <span className="small" style={{ color: 'var(--ink-soft)' }}>
-            {loading ? 'Search is in-flight across all selected storefronts.' : 'Scores are estimates from Apple's search endpoint; Apple does not publish search volume.'}
+            {loading ? 'Search is in-flight across all selected storefronts.' : 'Scores are estimates from Apple\u2019s search endpoint; Apple does not publish search volume.'}
           </span>
         </div>
       </section>
@@ -183,7 +183,7 @@ const StudioPage: React.FC = () => {
 
       {scan?.top.length > 0 && (
         <section className="stack-md">
-          {scan.by_decision && scan.by_decision[promising && 'promising'] && (
+          {scan.by_decision && scan.by_decision.promising && (
             <div className="row-wrap" style={{ gap: 8, marginBottom: 12 }}>
               <span className="tag tag-success small">{DECISION_CONFIG.promising.label}</span>
               <span className="small">

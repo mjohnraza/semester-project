@@ -121,7 +121,7 @@ class Settings(BaseSettings):
 
     # PydanticAI typed agents. The provider is the existing vLLM OpenAI-compatible
     # endpoint; failures degrade to deterministic behaviour after one attempt.
-    ai_agent_enabled: bool = True
+    ai_agent_enabled: bool = False
     ai_agent_model: Optional[str] = None  # blank -> VLLM_MODEL
     # Structured-output mode: "prompted" works with any vLLM/LoRA model;
     # "tool" needs a tool-call parser; "native" needs response_format support.
@@ -165,6 +165,9 @@ class Settings(BaseSettings):
     appstore_db_file: str = "data/appstore.sqlite3"
     preferences_db_file: str = "data/preferences.sqlite3"
     appstore_max_check_pairs: int = 15
+
+    # Webz analytics (SQLite, user-scoped, on-demand scans).
+    webz_analytics_db_file: str = "data/webz_analytics.sqlite3"
 
     # CORS: comma-separated exact origins (wildcard is invalid with credentials)
     cors_origins: str = (

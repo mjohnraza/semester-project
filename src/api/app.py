@@ -12,6 +12,7 @@ from src.telemetry.sentry_setup import init_sentry
 from src.api.auth_routes import auth_router
 from src.api.appstore_routes import router as appstore_router
 from src.api.routes import router as api_router
+from src.webz.routes import router as webz_router
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +84,7 @@ def create_app() -> FastAPI:
     app.include_router(api_router)
     app.include_router(auth_router)
     app.include_router(appstore_router)
+    app.include_router(webz_router)
 
     # OpenTelemetry Instrumentation
     FastAPIInstrumentor.instrument_app(app)
