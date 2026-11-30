@@ -18,16 +18,20 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from typing import Optional, TypeVar
+from typing import Any, Dict, Optional, TypeVar
 from urllib.parse import urlparse
 
 import httpx
 from openai import AsyncOpenAI
+from contextvars import ContextVar
+
 from pydantic_ai import Agent, NativeOutput, PromptedOutput, ToolOutput
 from pydantic_ai.models import Model
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
+
+from src.optimization.cache import make_cache_key, tool_cache
 
 from src.agents.contracts import (
     AgentDependencies,
@@ -90,6 +94,47 @@ async def provider_reachable() -> bool:
         return True
     except (OSError, asyncio.TimeoutError):
         return False
+
+
+UsageSink = Dict[str, int]
+_current_usage: ContextVar[Optional[UsageSink]] = ContextVar("advisor_usage", default=None)
+
+
+def bind_usage_sink(sink: UsageSink):
+    """Bind a per-workflow usage accumulator for the current async context."""
+    return _current_usage.set(sink)
+
+
+def release_usage_sink(token) -> None:
+    _current_usage.reset(token)
+
+
+def _record_usage(usage: Any, *, cached: bool = False) -> None:
+    sink = _current_usage.get()
+    if sink is None:
+        return
+    input_tokens = int(getattr(usage, "input_tokens", 0) or 0)
+    output_tokens = int(getattr(usage, "output_tokens", 0) or 0)
+    sink["input_tokens"] = sink.get("input_tokens", 0) + input_tokens
+    sink["output_tokens"] = sink.get("output_tokens", 0) + output_tokens
+    sink["total_tokens"] = sink.get("total_tokens", 0) + input_tokens + output_tokens
+    sink["requests"] = sink.get("requests", 0) + (0 if cached else 1)
+    if cached:
+        sink["cached_requests"] = sink.get("cached_requests", 0) + 1
+
+
+def token_budget_exhausted() -> bool:
+    sink = _current_usage.get()
+    budget = int(settings.ai_agent_token_budget)
+    return bool(budget > 0 and sink is not None and sink.get("total_tokens", 0) >= budget)
+
+
+def token_cost_usd(usage: Dict[str, int]) -> float:
+    return round(
+        usage.get("input_tokens", 0) / 1000.0 * settings.ai_agent_input_cost_per_1k
+        + usage.get("output_tokens", 0) / 1000.0 * settings.ai_agent_output_cost_per_1k,
+        6,
+    )
 
 
 def resolve_output_spec(model: type):
@@ -186,6 +231,9 @@ class StructuredAdvisor:
         """Run once, returning validated output or ``None`` on any failure."""
         if not self.circuit.allow():
             return None
+        if token_budget_exhausted():
+            logger.warning("%s skipped: AI_AGENT_TOKEN_BUDGET exhausted.", self.name)
+            return None
         # Only probe the configured provider; an injected test model is local.
         if self._model is None and not await provider_reachable():
             self.circuit.trip()
@@ -196,6 +244,18 @@ class StructuredAdvisor:
         agent = self.agent()
         if agent is None:
             return None
+        cache_key = make_cache_key(
+            "advisor",
+            self.name,
+            settings.ai_agent_model or settings.vllm_model,
+            self.output_type.__name__,
+            prompt,
+        )
+        if settings.ai_agent_cache_enabled:
+            cached = tool_cache.get(cache_key)
+            if cached is not None:
+                _record_usage(None, cached=True)
+                return self.output_type.model_validate(cached)  # type: ignore[attr-defined]
         try:
             result = await asyncio.wait_for(
                 agent.run(prompt, deps=deps),
@@ -206,6 +266,10 @@ class StructuredAdvisor:
             logger.warning("%s PydanticAI call failed: %s", self.name, exc)
             return None
         self.circuit.reset()
+        usage = getattr(result, "usage", None)
+        _record_usage(usage)
+        if settings.ai_agent_cache_enabled:
+            tool_cache.set(cache_key, result.output.model_dump(mode="json"))
         return result.output  # type: ignore[return-value]
 
 

@@ -187,6 +187,9 @@ The PydanticAI agents use the **existing vLLM OpenAI-compatible endpoint**, so t
 | `AI_AGENT_ENABLED` | `true` | Master switch for the PydanticAI advisors. |
 | `AI_AGENT_MODEL` | empty | Overrides `VLLM_MODEL` for PydanticAI only. |
 | `AI_AGENT_OUTPUT_MODE` | `prompted` | Structured-output mode. `prompted` works with any vLLM LoRA (no tool parser); `tool` requires `--enable-auto-tool-choice`; `native` requires `response_format` support. |
+| `AI_AGENT_TOKEN_BUDGET` | `0` | Per-request token cap; `0` disables it. |
+| `AI_AGENT_CACHE_ENABLED` | `true` | Cache advisor results by prompt/model. |
+| `LANGGRAPH_CHECKPOINT_DB` | `data/workflow_runs.sqlite3` | SQLite checkpoints and persisted runs. |
 | `AI_AGENT_TIMEOUT_SECONDS` | `8` | Per-call model timeout. |
 | `AI_AGENT_CONNECT_TIMEOUT_SECONDS` | `1` | TCP connect timeout for the provider HTTP client. |
 | `AI_AGENT_PROBE_TIMEOUT_SECONDS` | `0.4` | Reachability probe before the first model call. |

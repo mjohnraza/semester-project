@@ -15,9 +15,13 @@ import time
 import uuid
 from typing import Any, Dict, Optional
 
-from langgraph.checkpoint.memory import MemorySaver
-
+from src.agents.ai_runtime import (
+    bind_usage_sink,
+    release_usage_sink,
+    token_cost_usd,
+)
 from src.agents.graph import WorkflowServices, WorkflowState, build_workflow_graph
+from src.agents.persistence import WorkflowStore, build_checkpointer
 from src.agents.ranking_agent import RankingAgent
 from src.agents.requirement_analyzer import RequirementAnalysisAgent
 from src.agents.retrieval_agent import RetrievalAgent
@@ -57,8 +61,9 @@ class AgenticWorkflowOrchestrator:
         self.services = services
 
         if checkpointer is None and settings.langgraph_checkpointing:
-            checkpointer = MemorySaver()
+            checkpointer = build_checkpointer(settings.langgraph_checkpoint_db)
         self.checkpointer = checkpointer
+        self.store = WorkflowStore(settings.langgraph_checkpoint_db)
         self.graph = build_workflow_graph(self.services, checkpointer=checkpointer)
 
     def refresh_retriever(self) -> None:
@@ -124,6 +129,8 @@ class AgenticWorkflowOrchestrator:
 
         final: Optional[WorkflowState] = None
         failure_note = ""
+        usage_sink: Dict[str, int] = {}
+        usage_token = bind_usage_sink(usage_sink)
         try:
             final = await asyncio.wait_for(
                 self.graph.ainvoke(initial_state, config),
@@ -139,6 +146,8 @@ class AgenticWorkflowOrchestrator:
         except Exception as exc:  # noqa: BLE001 - API must still answer safely
             failure_note = f"Guardrail: workflow graph failed: {type(exc).__name__}: {exc}"
             logger.exception("LangGraph workflow failed")
+        finally:
+            release_usage_sink(usage_token)
 
         if final is not None:
             state = final["agent_state"]
@@ -157,6 +166,7 @@ class AgenticWorkflowOrchestrator:
             steps = 0
             verification_attempts = 0
 
+        state.llm_usage = dict(usage_sink)
         elapsed_ms = (time.perf_counter() - start_time) * 1000.0
         state.execution_time_ms = round(elapsed_ms, 2)
 
@@ -189,6 +199,9 @@ class AgenticWorkflowOrchestrator:
             ],
             "stage_trace": stage_trace,
             "notes": list(state.guardrail_notes),
+            "llm_usage": dict(state.llm_usage),
+            "llm_cost_usd": token_cost_usd(state.llm_usage),
+            "token_budget": settings.ai_agent_token_budget,
         }
 
         response = RecommendationResponse(
@@ -207,6 +220,52 @@ class AgenticWorkflowOrchestrator:
             guardrails=guardrails,
         )
         response_cache.set(cache_key, response.model_dump(mode="json"))
+        self.store.save_run(
+            trace_id, query.raw_query, response.model_dump(mode="json")
+        )
+        return response
+
+    async def resume_workflow(self, trace_id: str) -> Optional[RecommendationResponse]:
+        """Continue a persisted thread, or return the stored result if it finished."""
+        stored = self.store.get_run(trace_id)
+        if stored and stored.get("response"):
+            return RecommendationResponse.model_validate(stored["response"])
+        config = {
+            "configurable": {"thread_id": trace_id},
+            "recursion_limit": max(10, settings.agent_max_steps * 3),
+        }
+        snapshot = await self.graph.aget_state(config)
+        if not snapshot.values:
+            return None
+        final = await self.graph.ainvoke(None, config)
+        state = final["agent_state"]
+        response = RecommendationResponse(
+            query_id=f"qry_{uuid.uuid4().hex[:8]}",
+            original_query=state.query.raw_query,
+            parsed_intent=state.parsed_intent,
+            items=state.ranked_items,
+            retrieval_count=len(state.retrieved_candidates),
+            execution_time_ms=state.execution_time_ms,
+            model_adapter_used=state.model_adapter_used,
+            audit_trace_id=trace_id,
+            deterministic=state.deterministic_path,
+            cache_hit=False,
+            model_tier=state.model_tier,
+            model_routing_reason=state.model_routing_reason,
+            guardrails={
+                "engine": "langgraph",
+                "checkpointer": type(self.checkpointer).__name__,
+                "resumed": True,
+                "llm_usage": dict(state.llm_usage),
+                "notes": list(state.guardrail_notes),
+            },
+        )
+        self.store.save_run(
+            trace_id,
+            state.query.raw_query,
+            response.model_dump(mode="json"),
+            status="resumed",
+        )
         return response
 
 

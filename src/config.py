@@ -120,6 +120,11 @@ class Settings(BaseSettings):
     # "tool" needs a tool-call parser; "native" needs response_format support.
     ai_agent_output_mode: str = "prompted"
     ai_agent_timeout_seconds: float = 8.0
+    # Usage governance: 0 disables the cap. Prices are USD per 1K tokens.
+    ai_agent_token_budget: int = 0
+    ai_agent_input_cost_per_1k: float = 0.0
+    ai_agent_output_cost_per_1k: float = 0.0
+    ai_agent_cache_enabled: bool = True
     # Bounded TCP connect probe: an unreachable vLLM must not stall a request.
     ai_agent_connect_timeout_seconds: float = 1.0
     ai_agent_probe_timeout_seconds: float = 0.4
@@ -128,6 +133,7 @@ class Settings(BaseSettings):
 
     # LangGraph workflow engine.
     langgraph_checkpointing: bool = True
+    langgraph_checkpoint_db: str = "data/workflow_runs.sqlite3"
     agent_max_verification_retries: int = 2
     context_max_evidence_entries: int = 12
     context_max_evidence_chars: int = 2000

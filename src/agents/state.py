@@ -28,4 +28,5 @@ class AgentState(BaseModel):
     model_routing_reason: str = ""
     context_summary: Dict[str, Any] = Field(default_factory=dict)
     guardrail_notes: List[str] = Field(default_factory=list)
+    llm_usage: Dict[str, int] = Field(default_factory=dict)
     cache_hit: bool = False
