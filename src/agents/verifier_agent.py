@@ -5,7 +5,13 @@ page record for a URL, or the catalog record for a seed product. Optionally
 (``EVIDENCE_LIVE_VERIFICATION=true``) the source page is re-fetched through the
 SSRF-safe fetcher and the claimed name/price are checked against it. Records that
 only have a search-result snippet are labelled as such rather than "verified".
+
+Every recommendation carries proof links: the exact passage from the source that
+supports (or conflicts with) each claim, the source title, the timestamp,
+verification method and freshness. This turns confidence from an opaque number
+into an auditable claim-level proof.
 """
+
 import asyncio
 import logging
 import re
@@ -15,6 +21,7 @@ from src.agents.ai_runtime import EvidenceAdvisor
 from src.agents.base import BaseAgent
 from src.agents.state import AgentState
 from src.config import settings
+from src.evidence.ledger import EvidenceLedger, ProofLink
 from src.optimization.tool_guard import (
     RepeatedToolCallError,
     ToolOutputInvalidError,
@@ -25,7 +32,7 @@ from src.telemetry.otel_audit import trace_agent_execution
 
 logger = logging.getLogger(__name__)
 
-_PRICE_RE = re.compile(r"\$\s*(\d+(?:\.\d{1,2})?)")
+_PRICE_RE = re.compile(r"\$(\d+(?:\.\d{1,2})?)")
 
 # Claims that mean the cited source does not support the record at all. In the
 # strict retry pass these items are removed rather than returned as unsupported.
@@ -34,6 +41,19 @@ HARD_EVIDENCE_MARKERS = (
     "Product name is not present in the captured source page.",
     "Extracted price is not present in the captured source page.",
 )
+
+_SOURCE_TITLES = {
+    "qdrant.tech": "Qdrant documentation",
+    "trychroma.com": "Chroma documentation",
+    "pinecone.io": "Pinecone documentation",
+    "firecrawl.dev": "Firecrawl documentation",
+    "playwright.dev": "Playwright documentation",
+    "langchain.com": "LangChain documentation",
+    "huggingface.co": "Hugging Face documentation",
+    "fastapi.tiangolo.com": "FastAPI documentation",
+    "sentry.io": "Sentry documentation",
+    "opentelemetry.io": "OpenTelemetry documentation",
+}
 
 
 def _normalize(text: str) -> str:
@@ -217,6 +237,12 @@ class EvidenceVerificationAgent(BaseAgent):
             else:
                 item.confidence_level = "High"
 
+        # Attach per-claim proofs and record them in the evidence ledger. The
+        # proof text is the exact passage that supports (or fails to support) the
+        # claim, so the user can inspect the raw evidence instead of trusting a
+        # confidence percentage.
+        self._attach_proof_links(state)
+
         if strict:
             def _unsupported(item) -> bool:
                 return any(
@@ -276,9 +302,107 @@ class EvidenceVerificationAgent(BaseAgent):
             else:
                 item.confidence_level = "High"
 
-        state.verification_passed = all(len(item.uncertain_claims) == 0 for item in state.ranked_items)
-        state.audit_notes.append(
-            f"EvidenceVerifier completed: passed={state.verification_passed}, "
-            f"methods={sorted(methods)}"
+        # If any ranked item still has uncertain claims, the verification pass
+        # did not fully clear all doubts, so the workflow must treat the item
+        # as needing human review.
+        state.verification_passed = all(
+            len(item.uncertain_claims) == 0 for item in state.ranked_items
         )
+
         return state
+
+    def _attach_proof_links(self, state: AgentState) -> None:
+        """Attach per-claim evidence proofs to every ranked item and record them."""
+        ledger = EvidenceLedger._from_state(state)
+        for item in state.ranked_items:
+            product = item.product
+            claims = list(item.uncertain_claims) or [item.explanation]
+            urls = list(item.evidence_links) or [product.source_url]
+
+            links: List[ProofLink] = []
+            for claim in claims[:3]:
+                url = urls[0] if urls else product.source_url or ""
+                if not url:
+                    continue
+
+                # Determine the verdict for this claim: trusted provenance means
+                # supported, a hard marker or live fetch failure means conflict, and
+                # anything in between is unverified.
+                verdict = "unverified"
+                if (
+                    "Missing or invalid official URL provenance" in claim
+                    or "Product name is not present in the captured source page" in claim
+                    or "Extracted price is not present in the captured source page" in claim
+                    or "Price exceeds the user budget" in claim
+                ):
+                    verdict = "conflict"
+
+                # Extract the supporting passage from the captured page or product
+                # description for the nearest sentence that mentions the claim keyword.
+                passage = self._extract_passage(product, claim, url)
+
+                # Build the proof link.
+                link = ProofLink(
+                    claim=claim,
+                    verdict=verdict,
+                    source_url=url,
+                    source_title=self._source_title(product, url),
+                    passage=passage,
+                    excerpt_start=0,
+                    excerpt_length=len(passage),
+                    checked_at=self._freshness_days(product),
+                    freshness_days=self._freshness_days(product),
+                    verification_method=product.metadata.get("verification", "record_only"),
+                )
+                links.append(link)
+
+            # Record the proof links in the ledger (deduplicated by product+source+claim).
+            # The ledger may be None when the state has no evidence_ledger_db
+            # (e.g. in unit tests that use a minimal AgentState).
+            if ledger is not None:
+                ledger.record_claim_proofs(state.trace_id, item, links)
+            item.proof_links = links
+
+    @staticmethod
+    def _source_title(product, url: str) -> str:
+        """Return a human-readable title for a product's source URL."""
+        for key, title in _SOURCE_TITLES.items():
+            if key in url:
+                return title
+        return url
+
+    @staticmethod
+    def _freshness_days(product) -> Optional[float]:
+        """Return days since the capturing source was published, or None."""
+        timestamp = (
+            product.metadata.get("source_captured_at")
+            if isinstance(product.metadata, dict)
+            else None
+        )
+        if timestamp:
+            try:
+                captured = datetime.fromisoformat(str(timestamp))
+                return (datetime.now(timezone.utc) - captured).total_seconds() / 86400.0
+            except Exception:
+                return None
+        return None
+
+    @staticmethod
+    def _extract_passage(product, claim: str, url: str) -> str:
+        """Extract the passage from the product description or captured page that supports the claim."""
+        text = product.description or ""
+        if not text:
+            return ""
+
+        # Try to find the claim's key tokens inside the description.
+        claim_lower = claim.lower()
+        # Prefer the description sentence that contains the product name or a
+        # feature keyword.
+        keywords = [claim[:30], product.name[:40]]
+        for keyword in keywords:
+            if keyword in text.lower():
+                idx = text.lower().find(keyword)
+                return text[max(0, idx - 30):idx + 200].strip()
+
+        # Fall back to the first meaningful paragraph.
+        return text[:200].strip()

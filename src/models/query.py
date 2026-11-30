@@ -22,3 +22,9 @@ class UserQuery(BaseModel):
     # When True, the economic re-ranker prefers the cheapest projected cost
     # subject to every hard constraint passing.
     most_economical: bool = Field(default=False, description="Prefer lowest projected monthly cost, not the cheapest advertised plan")
+
+    # When True, the recommendation engine also computes a Pareto decision
+    # studio: four decision profiles across price, evidence, openness and
+    # feature coverage, so the user sees trade-offs rather than one opaque
+    # answer.
+    pareto_studio: bool = Field(default=True, description="Compute a Pareto decision studio of four trade-off profiles")
