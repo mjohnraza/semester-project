@@ -39,7 +39,7 @@ export const LabPage: React.FC = () => {
         <h1>LoRA Adapter Lab</h1>
         <DiamondRule />
         <p className="intro">
-          Fine-tune the LoRA ranking adapter on the current catalog on demand. Monitor hyperparameters,
+          Fine-tune the LoRA ranking adapter on the product dataset on demand. Monitor hyperparameters,
           adapter status, and training metrics in real time.
         </p>
       </header>
