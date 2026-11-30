@@ -14,8 +14,8 @@ from pydantic import BaseModel, Field
 
 from src.appstore.scoring import STOPWORDS, _SIBLING_WORDS
 from src.appstore.service import AppStoreService, appstore_service, market_scan
-from src.auth.dependencies import require_scopes
-from src.auth.rate_limit import SlidingWindowRateLimiter, client_key
+from src.api.identity import LocalUser, get_local_user
+from src.api.rate_limit import SlidingWindowRateLimiter, client_key
 from src.config import settings
 from src.data.appstore import (
     AppStoreError,
@@ -23,7 +23,6 @@ from src.data.appstore import (
     OfflineError,
     storefront_catalog,
 )
-from src.models.auth import AuthenticatedUser
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/appstore", tags=["appstore"])
@@ -35,7 +34,7 @@ def _service() -> AppStoreService:
     return appstore_service
 
 
-def _throttle(request: Request, user: Optional[AuthenticatedUser]) -> None:
+def _throttle(request: Request, user: Optional[LocalUser]) -> None:
     key = f"user:{user.user_id}" if user else f"ip:{client_key(request)}"
     _APPSTORE_LIMITER.check(key)
 
@@ -90,7 +89,7 @@ class MarketQuery(BaseModel):
 
 @router.get("/markets")
 async def list_markets(
-    _: AuthenticatedUser = Depends(require_scopes("read:products")),
+    _: LocalUser = Depends(get_local_user),
 ):
     """Supported storefronts with verified storefront/language ids."""
     return {"markets": storefront_catalog()}
@@ -98,7 +97,7 @@ async def list_markets(
 
 @router.get("/apps")
 async def list_tracked_apps(
-    user: AuthenticatedUser = Depends(require_scopes("read:products")),
+    user: LocalUser = Depends(get_local_user),
 ):
     return {"apps": _service().list_apps(user.user_id)}
 
@@ -107,7 +106,7 @@ async def list_tracked_apps(
 async def add_tracked_app(
     payload: AppCreate,
     request: Request,
-    user: AuthenticatedUser = Depends(require_scopes("write:saved")),
+    user: LocalUser = Depends(get_local_user),
 ):
     _throttle(request, user)
     try:
@@ -122,7 +121,7 @@ async def add_tracked_app(
 @router.delete("/apps/{app_id}")
 async def remove_tracked_app(
     app_id: str,
-    user: AuthenticatedUser = Depends(require_scopes("write:saved")),
+    user: LocalUser = Depends(get_local_user),
 ):
     from src.appstore.store import appstore_store
 
@@ -135,7 +134,7 @@ async def remove_tracked_app(
 @router.get("/board")
 async def get_board(
     app_id: str = Query(...),
-    user: AuthenticatedUser = Depends(require_scopes("read:products")),
+    user: LocalUser = Depends(get_local_user),
 ):
     try:
         return _service().board(user.user_id, app_id)
@@ -146,7 +145,7 @@ async def get_board(
 @router.post("/terms")
 async def add_term(
     payload: TermCreate,
-    user: AuthenticatedUser = Depends(require_scopes("write:saved")),
+    user: LocalUser = Depends(get_local_user),
 ):
     try:
         term = _service().add_term(
@@ -164,7 +163,7 @@ async def add_term(
 @router.delete("/terms/{term_id}")
 async def remove_term(
     term_id: str,
-    user: AuthenticatedUser = Depends(require_scopes("write:saved")),
+    user: LocalUser = Depends(get_local_user),
 ):
     from src.appstore.store import appstore_store
 
@@ -178,7 +177,7 @@ async def remove_term(
 async def run_check(
     payload: CheckRequest,
     request: Request,
-    user: AuthenticatedUser = Depends(require_scopes("write:crawl")),
+    user: LocalUser = Depends(get_local_user),
 ):
     """Measure tracked phrases on demand; skips pairs already measured today."""
     _throttle(request, user)
@@ -198,7 +197,7 @@ async def get_term(
     app_id: str = Query(...),
     text: str = Query(...),
     storefront: str = Query(...),
-    user: AuthenticatedUser = Depends(require_scopes("read:products")),
+    user: LocalUser = Depends(get_local_user),
 ):
     try:
         return _service().term_detail(user.user_id, app_id, text, storefront)
@@ -210,7 +209,7 @@ async def get_term(
 async def query_market(
     payload: MarketQuery,
     request: Request,
-    user: AuthenticatedUser = Depends(require_scopes("read:products")),
+    user: LocalUser = Depends(get_local_user),
 ):
     """App Store demand evidence for a query, plus related catalog recommendations."""
     _throttle(request, user)
@@ -233,7 +232,7 @@ class OpportunityQuery(BaseModel):
 async def scan_opportunities(
     payload: OpportunityQuery,
     request: Request,
-    user: AuthenticatedUser = Depends(require_scopes("read:products")),
+    user: LocalUser = Depends(get_local_user),
 ):
     """Cross-market radar: find underserved app categories and keywords.
 

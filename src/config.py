@@ -73,21 +73,6 @@ class Settings(BaseSettings):
     vllm_api_key: Optional[str] = None
     vllm_timeout_seconds: float = 45.0
 
-    # OAuth 2.0 & Authentication / RBAC Settings
-    auth_secret_key: str = "dev-agentic-recommender-secret-change-in-production"
-    auth_issuer: str = "https://agentic-recommender.local"
-    auth_audience: str = "agentic-recommender-api"
-    access_token_ttl_seconds: int = 1800
-    refresh_token_ttl_seconds: int = 604800
-    auth_code_ttl_seconds: int = 300
-    # Scope-labelled endpoints are private by default; anonymous browsing is
-    # only available by explicitly setting AUTH_ENFORCE_ALL=false.
-    auth_enforce_all: bool = True
-    # Development-only seed accounts. Never enable outside a local environment.
-    seed_dev_users: bool = False
-    oauth_state_file: str = "data/oauth_state.sqlite3"
-    users_data_file: str = "data/users.json"
-
     # Cost-control layers: deterministic routing, model tiering, caching,
     # tool guards, and workflow guardrails. All are opt-out configurable.
     deterministic_first_enabled: bool = True
@@ -175,19 +160,12 @@ class Settings(BaseSettings):
         "http://localhost:8000,http://127.0.0.1:8000"
     )
 
-    # Gmail / SMTP Email Verification Settings
-    smtp_host: Optional[str] = None
-    smtp_port: int = 587
-    smtp_user: Optional[str] = None
-    smtp_password: Optional[str] = None
-    smtp_from_email: Optional[str] = None
-    email_verification_ttl_seconds: int = 900
+
 
 
 settings = Settings()
 
 
-DEV_AUTH_SECRET = "dev-agentic-recommender-secret-change-in-production"
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -196,18 +174,8 @@ def assert_secure_configuration() -> None:
     environment = (settings.app_env or "development").strip().lower()
     if environment in {"development", "dev", "test", "testing", "local"}:
         return
-    if settings.auth_secret_key == DEV_AUTH_SECRET or len(settings.auth_secret_key) < 32:
-        raise RuntimeError(
-            "AUTH_SECRET_KEY must be set to a unique value of at least 32 characters "
-            f"when APP_ENV='{settings.app_env}'. Refusing to start with the development default."
-        )
     if settings.cors_origins.strip() == "*":
         raise RuntimeError("CORS_ORIGINS must not be '*' outside development.")
-    if settings.seed_dev_users:
-        raise RuntimeError(
-            "SEED_DEV_USERS must not be enabled outside development: the seeded "
-            "accounts use well-known passwords. Create real users instead."
-        )
     if settings.allow_private_url_fetch:
         raise RuntimeError(
             "ALLOW_PRIVATE_URL_FETCH must not be enabled outside development; it "

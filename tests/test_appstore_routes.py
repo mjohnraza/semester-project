@@ -41,15 +41,6 @@ class FakeClient:
         )
 
 
-def _token(username: str, password: str) -> str:
-    response = client.post(
-        "/api/auth/oauth/token",
-        json={"grant_type": "password", "username": username, "password": password},
-    )
-    assert response.status_code == 200, response.text
-    return response.json()["access_token"]
-
-
 @pytest.fixture
 def fake_client(monkeypatch):
     fake = FakeClient()
@@ -57,9 +48,8 @@ def fake_client(monkeypatch):
     return fake
 
 
-def test_markets_are_listed_for_authenticated_viewers():
-    headers = {"Authorization": f"Bearer {_token('viewer@recommender.local', 'ViewerPass!2026')}"}
-    response = client.get("/api/appstore/markets", headers=headers)
+def test_markets_are_listed():
+    response = client.get("/api/appstore/markets")
     assert response.status_code == 200
     markets = response.json()["markets"]
     assert len(markets) >= 40
@@ -68,14 +58,10 @@ def test_markets_are_listed_for_authenticated_viewers():
     assert us["header"] == "143441-1,29"
 
 
-def test_tracking_flow_is_scoped_and_scope_protected(fake_client):
-    admin = {"Authorization": f"Bearer {_token('admin@recommender.local', 'AdminPass!2026')}"}
-    viewer = {"Authorization": f"Bearer {_token('viewer@recommender.local', 'ViewerPass!2026')}"}
-
+def test_tracking_flow(fake_client):
     added = client.post(
         "/api/appstore/apps",
         json={"input": "https://apps.apple.com/us/app/habit-tracker/id900001", "markets": ["us", "de"]},
-        headers=admin,
     )
     assert added.status_code == 200, added.text
     app_id = added.json()["app"]["app_id"]
@@ -84,32 +70,25 @@ def test_tracking_flow_is_scoped_and_scope_protected(fake_client):
     term = client.post(
         "/api/appstore/terms",
         json={"app_id": app_id, "storefront": "us", "text": "habit tracker"},
-        headers=admin,
     )
     assert term.status_code == 200, term.text
 
-    # Another user cannot see this app, and viewers cannot run an outbound check.
-    assert client.get(f"/api/appstore/board?app_id={app_id}", headers=viewer).status_code == 404
-    assert client.get("/api/appstore/apps", headers=viewer).json()["apps"] == []
-    blocked = client.post("/api/appstore/check", json={"app_id": app_id}, headers=viewer)
-    assert blocked.status_code == 403
+    assert client.get("/api/appstore/apps").json()["apps"][0]["app_id"] == app_id
 
     checked = client.post(
         "/api/appstore/check",
         json={"app_id": app_id, "force": True, "max_pairs": 2},
-        headers=admin,
     )
     assert checked.status_code == 200, checked.text
     assert checked.json()["pairs_checked"] == 1
 
-    board = client.get(f"/api/appstore/board?app_id={app_id}", headers=admin).json()
+    board = client.get(f"/api/appstore/board?app_id={app_id}").json()
     cell = board["rows"][0]["cells"]["us"]
     assert cell["verdict"] in {"own", "dead", "push"}
     assert cell["volume"] is not None
 
     detail = client.get(
         f"/api/appstore/term?app_id={app_id}&text=habit%20tracker&storefront=us",
-        headers=admin,
     )
     assert detail.status_code == 200
     assert detail.json()["top"][0]["name"] == "Habit Tracker"
@@ -117,7 +96,6 @@ def test_tracking_flow_is_scoped_and_scope_protected(fake_client):
     query = client.post(
         "/api/appstore/query",
         json={"query": "habit tracker", "storefronts": ["us"]},
-        headers=viewer,
     )
     assert query.status_code == 200, query.text
     assert query.json()["markets"][0]["volume"] is not None

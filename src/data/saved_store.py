@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 
 from src.config import settings
 from src.data.persistence import atomic_write_json
-from src.models.auth import HistoryEntryRecord, SavedProductRecord, VaultItemRecord
+from src.models.user_data import HistoryEntryRecord, SavedProductRecord, VaultItemRecord
 from src.models.product import DigitalProduct
 
 

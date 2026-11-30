@@ -1,8 +1,8 @@
-"""Tests for the authentication sliding-window rate limiter."""
+"""Tests for the sliding-window request rate limiter."""
 import pytest
 from fastapi import HTTPException
 
-from src.auth import rate_limit
+from src.api import rate_limit
 
 
 def test_limiter_allows_up_to_limit_then_blocks():

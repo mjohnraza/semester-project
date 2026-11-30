@@ -1,14 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bookmark, Check, ExternalLink, Search, Trash2 } from 'lucide-react';
 import { apiFetch } from '../api/client';
-import { useAuth } from '../auth/AuthContext';
 import { DiamondRule } from '../components/DiamondRule';
 import { ProductSocialProof, RatingBadge } from '../components/ProductSocialProof';
 import type { DigitalProduct, SavedProductEntry } from '../types/api';
 
 export const CatalogPage: React.FC = () => {
-  const { hasScope } = useAuth();
-  const canSave = hasScope('write:saved');
+  const canSave = true;
 
   const [products, setProducts] = useState<DigitalProduct[]>([]);
   const [savedEntries, setSavedEntries] = useState<SavedProductEntry[]>([]);

@@ -280,15 +280,6 @@ async def test_langgraph_checkpoint_is_written_per_run():
 
 def test_api_recommend_uses_the_langgraph_engine():
     client = TestClient(app)
-    tokens = client.post(
-        "/api/auth/oauth/token",
-        json={
-            "grant_type": "password",
-            "username": "analyst@recommender.local",
-            "password": "AnalystPass!2026",
-        },
-    ).json()
-
     response = client.post(
         "/api/recommend",
         json={
@@ -296,7 +287,6 @@ def test_api_recommend_uses_the_langgraph_engine():
             "top_k": 3,
             "include_web_search": False,
         },
-        headers={"Authorization": f"Bearer {tokens['access_token']}"},
     )
 
     assert response.status_code == 200, response.text

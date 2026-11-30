@@ -1,5 +1,4 @@
 import type {
-  OAuthTokenResponse,
   CreateProductRequest,
   CreateProductResponse,
   AppStoreApp,
@@ -22,17 +21,6 @@ export class ApiError extends Error {
   }
 }
 
-export interface TokenAccessor {
-  getAccessToken: () => string | null;
-  refreshAccessToken: () => Promise<OAuthTokenResponse | null>;
-}
-
-let tokenAccessor: TokenAccessor | null = null;
-
-export function registerTokenAccessor(accessor: TokenAccessor): void {
-  tokenAccessor = accessor;
-}
-
 function parseErrorMessage(body: unknown, status: number): string {
   if (typeof body === 'string' && body) return body;
   if (body && typeof body === 'object') {
@@ -49,38 +37,16 @@ function parseErrorMessage(body: unknown, status: number): string {
   return `Request failed with HTTP ${status}`;
 }
 
-export async function apiFetch<T>(
-  path: string,
-  options: RequestInit = {},
-  retryOn401 = true,
-): Promise<T> {
+export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
   if (!headers.has('Content-Type') && options.body && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
-  }
-
-  const accessToken = tokenAccessor?.getAccessToken();
-  if (accessToken && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${accessToken}`);
   }
 
   const response = await fetch(path, {
     ...options,
     headers,
   });
-
-  if (response.status === 401 && retryOn401 && tokenAccessor) {
-    const refreshed = await tokenAccessor.refreshAccessToken();
-    if (refreshed?.access_token) {
-      headers.set('Authorization', `Bearer ${refreshed.access_token}`);
-      const retryResp = await fetch(path, { ...options, headers });
-      if (!retryResp.ok) {
-        const errBody = await retryResp.json().catch(() => null);
-        throw new ApiError(retryResp.status, parseErrorMessage(errBody, retryResp.status), errBody);
-      }
-      return (await retryResp.json()) as T;
-    }
-  }
 
   if (!response.ok) {
     const errBody = await response.json().catch(() => null);

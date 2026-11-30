@@ -12,10 +12,9 @@ from typing import Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from src.auth.dependencies import require_scopes
-from src.auth.rate_limit import SlidingWindowRateLimiter, client_key
+from src.api.identity import LocalUser, get_local_user
+from src.api.rate_limit import SlidingWindowRateLimiter, client_key
 from src.config import settings
-from src.models.auth import AuthenticatedUser
 from src.webz.market import scan as build_webz_scan
 
 logger = logging.getLogger(__name__)
@@ -62,7 +61,7 @@ def _error(exc: Exception) -> HTTPException:
 async def webz_analytics_scan(
     payload: WebzScanQuery,
     request: Request,
-    user: AuthenticatedUser = Depends(require_scopes("read:products")),
+    user: LocalUser = Depends(get_local_user),
 ):
     """Per-market review volume, top sources, language density, freshness and
     delta from the previous scan.  Feeds opportunity_scan and the

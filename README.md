@@ -99,52 +99,41 @@ The detailed node/state/routing reference is in [`docs/workflow-architecture.md`
 - **Fixture-based regression benchmark**: nDCG@5, MRR, Precision@K, constraint satisfaction, and grounding; queries and gold labels are self-authored.
 - **Pareto decision studio**: `RecommendationResponse.pareto_frontier` carries four trade-off profiles — best overall, best value, most verified, and best open source — computed across price, evidence, openness, and feature coverage (`src/recommendation/engine.py`).
 - **App Store intelligence**: tracked apps, keyword boards per storefront, demand/difficulty scoring from Apple's public search endpoint, and a cross-market opportunity radar (`src/appstore/`, `POST /api/appstore/opportunities`).
-- **Webz cohort analytics**: user-scoped corpus, product and market scoring over on-demand scans (`src/webz/`, `POST /api/webz/scan`).
-- **Saved vault and history**: per-user saved products and past recommendation runs, both scoped to the signed-in account.
+- **Webz cohort analytics**: corpus, product and market scoring over on-demand scans (`src/webz/`, `POST /api/webz/scan`).
+- **Saved vault and history**: saved products and past recommendation runs, stored for the single local user.
 
 ---
 
-## 🔐 Authentication
+## 🔓 No Accounts
 
-The app has exactly one identity path: its own **OAuth 2.0 Authorization Code + S256 PKCE** server with email/password accounts. Google and GitHub sign-in have been removed, and no external identity provider (or Auth0 tenant) is contacted.
+There is no sign-up, sign-in, session, token or role system. Authentication was removed: every request runs as one built-in local user (`src/api/identity.py`), no credential is read, and no `/api/auth/*` route exists.
 
-| Capability | Endpoint |
-| --- | --- |
-| OIDC discovery | `GET /api/auth/.well-known/openid-configuration` |
-| Provider list (local only) | `GET /api/auth/oauth/providers` |
-| Authorization request + consent | `GET /oauth/authorize`, `POST /api/auth/oauth/authorize/decision` |
-| Token exchange / refresh / password grant | `POST /api/auth/oauth/token` |
-| Sign in | `POST /api/auth/login` |
-| Register + 6-digit email verification | `POST /api/auth/register`, `/verify-email`, `/resend-verification` |
-| Session identity / revoke | `GET /api/auth/me`, `POST /api/auth/oauth/revoke` |
+- The saved list, Vault, history, App Store tracking and preference pairs are all stored under the constant `local` user id.
+- Requests are throttled per client IP instead of per account (`src/api/rate_limit.py`).
+- `/api` responses are still `Cache-Control: no-store`, and security headers plus the SSRF guard are unchanged.
+- `AUTH_*`, `SMTP_*`, `SEED_DEV_USERS`, `OAUTH_STATE_FILE` and `USERS_DATA_FILE` are no longer read; delete them from an existing `.env`.
 
-- Access tokens are HS256 JWTs issued by `src/auth/oauth_server.py`; refresh tokens and revoked `jti`s are stored in SQLite (`src/auth/oauth_state.py`) so a restart cannot resurrect a revoked session.
-- New accounts confirm a 6-digit email code before the first sign-in. Without SMTP configured (`SMTP_HOST`, `SMTP_USER`, ...) the code is returned in the API response for local development.
-- RBAC scopes (`viewer` → `analyst` → `admin`) are enforced by `require_scopes` in `src/auth/dependencies.py`; every `/api` response is `Cache-Control: no-store`.
-- The frontend keeps the session in `localStorage`, refreshes it against `/api/auth/oauth/token`, and registers a bearer-token accessor with the API client.
-- No Google/GitHub/Auth0 environment variables are read. `GOOGLE_OAUTH_*`, `GITHUB_OAUTH_*` and `AUTH0_*` may be deleted from `.env` if an older copy still has them.
+> **Deployment note:** with accounts gone, anyone who can reach the app can read and modify the saved data and trigger crawls and training. Run it on a trusted network, or put an authenticating proxy in front of it.
 
 ---
 
 ## 🖥️ Web App Surfaces
 
-The FastAPI app serves the built React SPA (`frontend/dist`) at `/`, so one origin runs both the API and the UI.
+The FastAPI app serves the built React SPA (`frontend/dist`) at `/`, so one origin runs both the API and the UI. Every route is public.
 
-| Route | Purpose | Required scope |
-| --- | --- | --- |
-| `/` | Opportunity radar: scan app categories across storefronts and rank phrase-market pairs | signed in |
-| `/vault` | Saved products for the current account | `read:products` |
-| `/history` | Past recommendation runs | `read:products` |
-| `/catalog` | Verified product catalog with recommendation search | `read:products` |
-| `/create` | Draft a new catalog product from a brief | `read:products` |
-| `/appstore` | App Store intelligence: apps, keyword boards, checks, and market queries | `read:products` |
-| `/admin-lab` | LoRA adapter status and training controls | `admin:lora` |
-| `/evaluate` | Fixture benchmark and model comparison | `read:evaluate` |
-| `/audit` | Audit log with trace IDs | `read:audit` |
-| `/access` | Session and role details | signed in |
-| `/login`, `/oauth/authorize`, `/oauth/callback` | Email sign-in, consent screen, PKCE token exchange | public |
+| Route | Purpose |
+| --- | --- |
+| `/` | Opportunity radar: scan app categories across storefronts and rank phrase-market pairs |
+| `/vault` | Saved products |
+| `/history` | Past recommendation runs |
+| `/catalog` | Verified product catalog with recommendation search |
+| `/create` | Draft a new catalog product from a brief |
+| `/appstore` | App Store intelligence: apps, keyword boards, checks, and market queries |
+| `/admin-lab` | LoRA adapter status and training controls |
+| `/evaluate` | Fixture benchmark and model comparison |
+| `/audit` | Audit log with trace IDs |
 
-API groups: `/api/recommend`, `/api/products`, `/api/evaluate`, `/api/audit`, `/api/runs`, `/api/appstore/*`, `/api/webz/*`, `/api/mcp`, and `/api/auth/*`. Interactive docs are at `/docs`.
+API groups: `/api/recommend`, `/api/products`, `/api/evaluate`, `/api/audit`, `/api/runs`, `/api/appstore/*`, `/api/webz/*`, `/api/mcp`. Interactive docs are at `/docs`.
 
 ---
 
@@ -334,7 +323,7 @@ No model server was reachable during either run, so the language-model token cou
 - `tests/test_pydantic_agents.py` — typed outputs, gap-fill rules, invented-feature rejection, advisor failures, evidence-review constraints.
 - `tests/test_langgraph_workflow.py` — every node, deterministic research/retrieval skips, empty-candidate termination, verification retry budgets, strict evidence filtering, stage timeouts, state preservation, checkpoints, API and MCP integration.
 - `tests/test_ai_provider_integration.py` — real provider connectivity (opt-in only).
-- `tests/test_auth.py`, `tests/test_security.py`, `tests/test_rate_limit.py` — PKCE flow and replay protection, email verification, RBAC scopes, revocation, security headers, and throttles. Only the built-in provider is expected; no external SSO branch is advertised.
+- `tests/test_security.py`, `tests/test_rate_limit.py` — SSRF guard, security headers, and per-IP request throttles.
 - `tests/test_appstore_*.py` — demand/difficulty scoring, tracked boards, store persistence, and the opportunity radar routes.
 - `tests/test_retrieval*.py`, `tests/test_recommendation.py`, `tests/test_ranking_agent.py` — hybrid retrieval, constraint reranking, MMR, and Pareto profiles.
 - `tests/test_lora.py`, `tests/test_lora_shim.py`, `tests/test_vllm_client.py` — adapter training/inference, the CPU OpenAI shim, and reranker fallbacks.
