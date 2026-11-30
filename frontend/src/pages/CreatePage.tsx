@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { apiFetch, ApiError, queryAppStore } from '../api/client';
+import { apiFetch, ApiError } from '../api/client';
 import { DiamondRule } from '../components/DiamondRule';
-import type { AppStoreQueryResult, DigitalProduct, LoRAStatusResponse } from '../types/api';
+import type { DigitalProduct, LoRAStatusResponse } from '../types/api';
 
 interface ModelOption {
   id: string;
@@ -43,7 +43,6 @@ function detectCategoryFromBrief(brief: string): string {
 }
 
 export const CreatePage: React.FC = () => {
-  // A radar row can hand its keyword, market and evidence over as ?brief=.
   const [searchParams] = useSearchParams();
   const incomingBrief = searchParams.get('brief') ?? '';
   const [brief, setBrief] = useState(incomingBrief);
@@ -58,9 +57,6 @@ export const CreatePage: React.FC = () => {
   const [result, setResult] = useState<{ product: DigitalProduct; model_used: string | null } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loraStatus, setLoraStatus] = useState<LoRAStatusResponse | null>(null);
-  const [marketResult, setMarketResult] = useState<AppStoreQueryResult | null>(null);
-  const [marketLoading, setMarketLoading] = useState(false);
-  const [marketError, setMarketError] = useState<string | null>(null);
 
   useEffect(() => {
     apiFetch<LoRAStatusResponse>('/api/lora/status')
@@ -69,7 +65,6 @@ export const CreatePage: React.FC = () => {
   }, []);
 
   const availableModels: ModelOption[] = [
-    { id: 'none', label: 'None (draft only, generate on the front end later)', source: '' },
     {
       id: 'lora',
       label: 'Trained LoRA ranking adapter (local)',
@@ -94,22 +89,6 @@ export const CreatePage: React.FC = () => {
     setBrief(text);
     const detected = detectCategoryFromBrief(text);
     if (detected && !category) setCategory(detected);
-  };
-
-  const handleMarketCheck = async () => {
-    if (!brief.trim()) return;
-    setMarketLoading(true);
-    setMarketError(null);
-    setMarketResult(null);
-    try {
-      setMarketResult(await queryAppStore(brief.trim(), ['us', 'de', 'jp']));
-    } catch (err) {
-      setMarketError(
-        err instanceof ApiError ? `HTTP ${err.status}: ${err.message}` : 'App Store check failed',
-      );
-    } finally {
-      setMarketLoading(false);
-    }
   };
 
   const chooseLabelledOption = (option: ModelOption) => {
@@ -301,7 +280,7 @@ export const CreatePage: React.FC = () => {
                 }}
               />
               <p className="small" style={{ marginTop: 6 }}>
-                Type the model identifier the server’s free multimodal adapter should use. Any multimodal free model is supported here — this is the extra capability.
+                Type the model identifier the server's free multimodal adapter should use. Any multimodal free model is supported here — this is the extra capability.
               </p>
             </div>
           )}
@@ -317,60 +296,6 @@ export const CreatePage: React.FC = () => {
           </button>
         </section>
       </div>
-
-      <section className="tool-panel stack-md">
-        <div className="row-between">
-          <div>
-            <div className="italic-label">App Store market check</div>
-            <h2 style={{ marginBottom: 0 }}>Is anyone searching for this?</h2>
-          </div>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => void handleMarketCheck()}
-            disabled={marketLoading || !brief.trim()}
-          >
-            {marketLoading ? 'Measuring App Store…' : 'Check App Store demand'}
-          </button>
-        </div>
-        <p className="small" style={{ margin: 0 }}>
-          Runs the App Store’s own search for your brief in US, DE and JP, then asks the retrieval
-          pipeline for related catalog products. Demand is estimated from result relevance and
-          Apple’s suggestions; Apple does not publish search volume.
-        </p>
-        {marketError && <div className="status-callout error">{marketError}</div>}
-        {marketResult && (
-          <div className="stack-sm">
-            <div className="row-wrap" style={{ gap: 10 }}>
-              {marketResult.markets.map((market) => (
-                <div key={market.storefront.code} className="gold-callout" style={{ minWidth: 200 }}>
-                  <div className="italic-label">
-                    {market.storefront.flag} {market.storefront.name} ({market.storefront.language})
-                  </div>
-                  <div className="small">
-                    demand <strong>{market.volume}</strong> (estimate) · difficulty{' '}
-                    <strong>{market.difficulty == null ? 'not checked' : market.difficulty}</strong>
-                  </div>
-                  <div className="small mono" style={{ fontSize: '0.74rem' }}>
-                    {market.top.slice(0, 2).map((app) => app.name).join(' · ')}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {marketResult.related_products.length > 0 && (
-              <div className="small">
-                Related catalog products: 
-                <strong>{marketResult.related_products.map((item) => item.name).join(', ')}</strong>
-              </div>
-            )}
-            {marketResult.errors.length > 0 && (
-              <div className="status-callout error small">
-                {marketResult.errors.map((item) => `${item.storefront}: ${item.error}`).join(' · ')}
-              </div>
-            )}
-          </div>
-        )}
-      </section>
 
       {result && (
         <div className="stack-md" style={{ marginTop: 28 }}>
