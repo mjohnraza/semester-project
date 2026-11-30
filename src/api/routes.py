@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from src.agents.orchestrator import orchestrator
@@ -58,6 +59,88 @@ _LORA_TRAINING_LOCK = threading.Lock()
 # Expensive endpoints get their own per-client budget.
 _RECOMMEND_LIMITER = SlidingWindowRateLimiter(settings.recommend_rate_limit_per_minute, 60.0)
 _CRAWL_LIMITER = SlidingWindowRateLimiter(settings.crawl_rate_limit_per_minute, 60.0)
+
+
+# ---------------------------------------------------------------------------
+# Free open-source AI draft generation (HuggingFace Inference API, no key)
+# ---------------------------------------------------------------------------
+
+class DraftRequest(BaseModel):
+    brief: str
+
+
+@router.post("/draft/generate")
+async def generate_draft(req: DraftRequest):
+    """
+    Call HuggingFace free Inference API to expand a brief into a full product concept.
+    Uses mistralai/Mistral-7B-Instruct-v0.3 — no API key needed for free tier.
+    Returns: { name, tagline, description, features, image_url }
+    """
+    import httpx
+
+    brief = req.brief.strip()
+    if not brief:
+        raise HTTPException(status_code=422, detail="brief is required")
+
+    prompt = (
+        f"[INST] You are a product designer. Given this idea:\n\"{brief}\"\n\n"
+        "Return ONLY valid JSON with these fields:\n"
+        "- name: short catchy product name (3-5 words)\n"
+        "- tagline: one sentence pitch (max 15 words)\n"
+        "- description: 2-3 sentence product description\n"
+        "- features: list of 4 key features (strings)\n"
+        "- image_prompt: a vivid 10-word prompt for an image of this product\n\n"
+        "Output only the JSON object, no markdown, no explanation. [/INST]"
+    )
+
+    hf_url = "https://api-inference.huggingface.co/models/mistralai/Mistral-7B-Instruct-v0.3"
+    payload = {
+        "inputs": prompt,
+        "parameters": {
+            "max_new_tokens": 400,
+            "temperature": 0.7,
+            "return_full_text": False,
+        },
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(hf_url, json=payload)
+        if resp.status_code == 503:
+            raise HTTPException(status_code=503, detail="HuggingFace model is loading, try again in 20s")
+        if resp.status_code != 200:
+            raise HTTPException(status_code=502, detail=f"HuggingFace returned {resp.status_code}")
+
+        raw = resp.json()
+        text = raw[0]["generated_text"] if isinstance(raw, list) else str(raw)
+
+        # Extract JSON from response
+        import json as _json
+        import re
+        match = re.search(r"\{[\s\S]*\}", text)
+        if not match:
+            raise HTTPException(status_code=502, detail="Model returned non-JSON output")
+        data = _json.loads(match.group(0))
+
+        # Build Pollinations image URL from image_prompt
+        image_prompt = data.get("image_prompt", brief[:80])
+        from urllib.parse import quote
+        image_url = f"https://image.pollinations.ai/prompt/{quote(image_prompt)}?width=800&height=400&nologo=true"
+
+        return {
+            "name": data.get("name", "Draft Product"),
+            "tagline": data.get("tagline", ""),
+            "description": data.get("description", brief),
+            "features": data.get("features", []),
+            "image_prompt": image_prompt,
+            "image_url": image_url,
+        }
+
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Draft generation failed: %s", exc)
+        raise HTTPException(status_code=502, detail=f"Draft generation failed: {exc}") from exc
 
 
 def _internal_error(context: str, exc: Exception) -> HTTPException:

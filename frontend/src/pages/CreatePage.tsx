@@ -1,14 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Sparkles, Image } from 'lucide-react';
 import { apiFetch, ApiError } from '../api/client';
 import { DiamondRule } from '../components/DiamondRule';
-import type { DigitalProduct, LoRAStatusResponse } from '../types/api';
-
-interface ModelOption {
-  id: string;
-  label: string;
-  source: string;
-}
+import type { DigitalProduct } from '../types/api';
 
 const CATEGORY_PROMPTS: Record<string, string[]> = {
   'Something to show': [
@@ -30,11 +25,9 @@ function detectCategoryFromBrief(brief: string): string {
   if (!text) return '';
   const matchCount = (terms: string[]) =>
     terms.filter((term) => text.includes(term)).length;
-
   const showScore = matchCount(CATEGORY_PROMPTS['Something to show']);
   const teachScore = matchCount(CATEGORY_PROMPTS['Something to teach']);
   const doScore = matchCount(CATEGORY_PROMPTS['Something to do']);
-
   const best = Math.max(showScore, teachScore, doScore);
   if (best === 0) return '';
   if (showScore === best) return 'Something to show';
@@ -42,48 +35,32 @@ function detectCategoryFromBrief(brief: string): string {
   return 'Something to do';
 }
 
+interface DraftResult {
+  name: string;
+  tagline: string;
+  description: string;
+  features: string[];
+  image_prompt: string;
+  image_url: string;
+}
+
 export const CreatePage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const incomingBrief = searchParams.get('brief') ?? '';
   const [brief, setBrief] = useState(incomingBrief);
   const [category, setCategory] = useState(() => detectCategoryFromBrief(incomingBrief));
-  const [modelChoice, setModelChoice] = useState<ModelOption>({
-    id: 'none',
-    label: 'None (draft only)',
-    source: '',
-  });
-  const [modelFreeText, setModelFreeText] = useState('');
+
+  // Draft product (rule-based)
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ product: DigitalProduct; model_used: string | null } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [loraStatus, setLoraStatus] = useState<LoRAStatusResponse | null>(null);
 
-  useEffect(() => {
-    apiFetch<LoRAStatusResponse>('/api/lora/status')
-      .then(setLoraStatus)
-      .catch(() => {});
-  }, []);
-
-  const availableModels: ModelOption[] = [
-    {
-      id: 'lora',
-      label: 'Trained LoRA ranking adapter (local)',
-      source: loraStatus?.adapter_loaded ? 'Loaded' : 'Not available on this server',
-    },
-    {
-      id: 'vllm',
-      label: 'Multimodal-ready free model served by vLLM (extra)',
-      source:
-        loraStatus?.base_model_available
-          ? 'Base model available locally'
-          : 'No base model available on this server',
-    },
-  ];
-
-  const enrichedModels = availableModels.map((m) => ({
-    ...m,
-    label: m.id === 'vllm' ? 'Multimodal-ready free model served by vLLM (extra)' : m.label,
-  }));
+  // AI Draft Studio
+  const [drafting, setDrafting] = useState(false);
+  const [draftResult, setDraftResult] = useState<DraftResult | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [imageError, setImageError] = useState(false);
 
   const updateDetectedCategory = (text: string) => {
     setBrief(text);
@@ -91,53 +68,41 @@ export const CreatePage: React.FC = () => {
     if (detected && !category) setCategory(detected);
   };
 
-  const chooseLabelledOption = (option: ModelOption) => {
-    if (option.id === 'vllm' && modelFreeText.trim()) {
-      setModelChoice({ id: 'vllm', label: option.label, source: modelFreeText.trim() });
-      return;
+  const handleAIDraft = async () => {
+    if (!brief.trim()) return;
+    setDrafting(true);
+    setDraftError(null);
+    setDraftResult(null);
+    setImageLoaded(false);
+    setImageError(false);
+    try {
+      const data = await apiFetch<DraftResult>('/api/draft/generate', {
+        method: 'POST',
+        body: JSON.stringify({ brief: brief.trim() }),
+      });
+      setDraftResult(data);
+    } catch (err) {
+      const msg = err instanceof ApiError ? `${err.message}` : 'AI draft generation failed';
+      setDraftError(msg);
+    } finally {
+      setDrafting(false);
     }
-    setModelChoice(option);
-    setModelFreeText('');
   };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!brief.trim()) return;
-
     const targetCategory = category || detectCategoryFromBrief(brief) || 'Something to do';
-    if (!modelChoice.id || modelChoice.id === 'none') {
-      setLoading(true);
-      setErrorMsg(null);
-      setResult(null);
-      try {
-        const product = await createDraftProduct({
-          brief,
-          category: targetCategory,
-          modelInfo: null,
-        });
-        setResult({ product, model_used: null });
-      } catch (err) {
-        setErrorMsg(err instanceof ApiError ? `HTTP ${err.status}: ${err.message}` : 'Create failed');
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-
     setLoading(true);
     setErrorMsg(null);
     setResult(null);
     try {
-      const product = await createDraftProduct({
-        brief,
-        category: targetCategory,
-        modelInfo: {
-          id: modelChoice.id,
-          label: modelChoice.label,
-          source: modelChoice.source || modelFreeText.trim(),
-        },
+      type CreateResponse = { product: DigitalProduct; model_used: string | null };
+      const data = await apiFetch<CreateResponse>('/api/products/create', {
+        method: 'POST',
+        body: JSON.stringify({ brief, category: targetCategory, model: null }),
       });
-      setResult({ product, model_used: modelChoice.label });
+      setResult({ product: data.product, model_used: data.model_used });
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? `HTTP ${err.status}: ${err.message}` : 'Create failed');
     } finally {
@@ -151,41 +116,35 @@ export const CreatePage: React.FC = () => {
         <h1>Create Your Digital Product</h1>
         <DiamondRule />
         <p className="intro">
-          Sketch a product idea in plain language, pick whether it is something to show, teach, or do,
-          and optionally enrich its metadata with a free multimodal model the server can reach (LoRA or
-          a vLLM-hosted free model). The result is a draft product you can refine later.
+          Sketch a product idea in plain language, then let the free open-source AI expand it into
+          a full concept with generated imagery — or save it directly as a draft.
         </p>
       </header>
 
       {errorMsg && <div className="status-callout error">{errorMsg}</div>}
 
       <div className="grid-2">
+        {/* ── Left: Brief input ───────────────────────────────────── */}
         <section className="tool-panel stack-md">
-          <div className="row-between">
-            <div>
-              <div className="italic-label">Product Concept</div>
-              <h2 style={{ marginBottom: 0 }}>What are you building?</h2>
-            </div>
+          <div>
+            <div className="italic-label">Product Concept</div>
+            <h2 style={{ marginBottom: 0 }}>What are you building?</h2>
           </div>
 
           <div style={{ marginTop: 18 }}>
-            <label className="field-label" htmlFor="briefInput">
-              Product Brief
-            </label>
+            <label className="field-label" htmlFor="briefInput">Product Brief</label>
             <textarea
               id="briefInput"
               className="textarea"
-              rows={4}
+              rows={5}
               placeholder="Describe the product in a few sentences. Example: a free web app that lets indie creators showcase their art collections with a public gallery page."
               value={brief}
               onChange={(e) => updateDetectedCategory(e.target.value)}
             />
           </div>
 
-          <div style={{ marginTop: 18 }}>
-            <label className="field-label" htmlFor="categorySelect">
-              Category
-            </label>
+          <div>
+            <label className="field-label" htmlFor="categorySelect">Category</label>
             <select
               id="categorySelect"
               className="select"
@@ -199,132 +158,141 @@ export const CreatePage: React.FC = () => {
             </select>
             {detectCategoryFromBrief(brief) && !category && (
               <p className="small" style={{ marginTop: 6 }}>
-                Auto-detected: <strong>{detectCategoryFromBrief(brief)}</strong> from your brief.
+                Auto-detected: <strong>{detectCategoryFromBrief(brief)}</strong>
               </p>
             )}
           </div>
+
+          <div className="row-wrap" style={{ gap: 8, marginTop: 8 }}>
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ flex: 1 }}
+              disabled={drafting || !brief.trim()}
+              onClick={() => void handleAIDraft()}
+            >
+              <Sparkles size={14} />
+              {drafting ? 'Generating with AI…' : 'Draft with Free AI'}
+            </button>
+            <button
+              type="submit"
+              className="btn"
+              disabled={loading || !brief.trim()}
+              onClick={handleCreate}
+            >
+              {loading ? 'Saving…' : 'Save as Draft'}
+            </button>
+          </div>
         </section>
 
+        {/* ── Right: AI Draft Studio ───────────────────────────────── */}
         <section className="tool-panel stack-md">
           <div className="row-between">
             <div>
-              <div className="italic-label">Optional Enrichment</div>
-              <h2 style={{ marginBottom: 0 }}>Take any multimodal free model</h2>
+              <div className="italic-label">Free Open-Source AI · Mistral 7B + Pollinations</div>
+              <h2 style={{ marginBottom: 0 }}>AI Draft Studio</h2>
             </div>
-            <span className="tag tag-gold">Extra</span>
+            <span className="tag tag-success">Free · No key</span>
           </div>
 
-          <p className="small" style={{ marginTop: 6 }}>
-            Available free models on this server:{' '}
-            {enrichedModels
-              .filter((m) => m.id !== 'none')
-              .map((m) => (
-                <span key={m.id} className="mono">
-                  {m.label}
-                  {m.source ? ` — ${m.source}` : ''}
-                </span>
-              ))}
-            {enrichedModels.filter((m) => m.id !== 'none').length === 0 && (
-              <span className="small">none configured on this server.</span>
-            )}
-          </p>
-
-          <div className="stack-sm" style={{ marginTop: 16 }}>
-            {enrichedModels
-              .filter((m) => m.id !== 'none')
-              .map((option) => (
-                <label
-                  key={option.id}
-                  className="row-wrap"
-                  style={{ cursor: 'pointer', padding: '8px 12px', border: '1px solid var(--rule)', borderRadius: 'var(--radius)' }}
-                >
-                  <input
-                    type="radio"
-                    name="modelChoice"
-                    value={option.id}
-                    checked={modelChoice.id === option.id}
-                    onChange={() => chooseLabelledOption(option)}
-                    style={{ accentColor: 'var(--gold)', width: 14, height: 14, marginTop: 2 }}
-                  />
-                  <span style={{ flex: 1 }}>
-                    <strong>{option.label}</strong>
-                    {modelChoice.id === option.id && modelFreeText.trim() && (
-                      <span className="mono small" style={{ display: 'block', marginTop: 4 }}>
-                        Using: {modelFreeText.trim()}
-                      </span>
-                    )}
-                  </span>
-                  {option.id === 'vllm' && (
-                    <span className="tag tag-gold">
-                      multimodal free
-                    </span>
-                  )}
-                </label>
-              ))}
-          </div>
-
-          {modelChoice.id === 'vllm' && (
-            <div style={{ marginTop: 16 }}>
-              <label className="field-label" htmlFor="modelFreeInput">
-                Which free multimodal model?
-              </label>
-              <input
-                id="modelFreeInput"
-                className="input mono"
-                type="text"
-                placeholder="e.g. free-vlm-0.1, qwen-vl-max, gemini-2.0-flash-exp"
-                value={modelFreeText}
-                onChange={(e) => {
-                  setModelFreeText(e.target.value);
-                  chooseLabelledOption({ id: 'vllm', label: 'Multimodal-ready free model served by vLLM (extra)', source: e.target.value });
-                }}
-              />
-              <p className="small" style={{ marginTop: 6 }}>
-                Type the model identifier the server's free multimodal adapter should use. Any multimodal free model is supported here — this is the extra capability.
+          {!draftResult && !drafting && !draftError && (
+            <div className="small" style={{ color: 'var(--ink-soft)', marginTop: 8 }}>
+              <p style={{ margin: 0 }}>
+                Click <strong>Draft with Free AI</strong> to expand your brief using
+                Mistral 7B (HuggingFace free inference) and auto-generate a product concept image
+                via Pollinations.ai — both completely free, no API key required.
               </p>
+              <ul className="editorial-list" style={{ marginTop: 8 }}>
+                <li>Name, tagline &amp; description — written by Mistral 7B</li>
+                <li>4 key features — extracted from your brief</li>
+                <li>Product concept image — generated by Pollinations AI</li>
+              </ul>
             </div>
           )}
 
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={loading || !brief.trim()}
-            onClick={handleCreate}
-            style={{ marginTop: 16 }}
-          >
-            {loading ? 'Creating product...' : 'Create Product'}
-          </button>
+          {draftError && (
+            <div className="status-callout error">
+              {draftError.includes('503')
+                ? 'The AI model is loading on HuggingFace (cold start). Wait 20s and try again.'
+                : draftError}
+            </div>
+          )}
+
+          {drafting && (
+            <div className="loading-panel">
+              <span className="spinner" aria-hidden="true" />
+              <span className="small">Mistral 7B is drafting your concept…</span>
+            </div>
+          )}
+
+          {draftResult && (
+            <div className="stack-sm">
+              {/* Generated image */}
+              <div style={{ borderRadius: 'var(--radius)', overflow: 'hidden', background: 'var(--surface-muted)', minHeight: 160, position: 'relative' }}>
+                {!imageLoaded && !imageError && (
+                  <div className="loading-panel" style={{ position: 'absolute', inset: 0 }}>
+                    <span className="spinner" aria-hidden="true" />
+                    <span className="small">Generating image…</span>
+                  </div>
+                )}
+                {imageError && (
+                  <div style={{ padding: 24, textAlign: 'center' }}>
+                    <Image size={32} color="var(--ink-soft)" />
+                    <p className="small" style={{ margin: '8px 0 0', color: 'var(--ink-soft)' }}>Image unavailable</p>
+                  </div>
+                )}
+                <img
+                  src={draftResult.image_url}
+                  alt={draftResult.image_prompt}
+                  style={{ width: '100%', display: imageLoaded ? 'block' : 'none', borderRadius: 'var(--radius)' }}
+                  onLoad={() => setImageLoaded(true)}
+                  onError={() => setImageError(true)}
+                />
+              </div>
+
+              {/* Product concept */}
+              <div className="gold-callout stack-sm">
+                <div className="italic-label">AI-Generated Concept</div>
+                <h3 style={{ margin: 0 }}>{draftResult.name}</h3>
+                <p className="small" style={{ margin: '4px 0 0', fontStyle: 'italic' }}>{draftResult.tagline}</p>
+                <p className="small" style={{ margin: '8px 0 0' }}>{draftResult.description}</p>
+                {draftResult.features.length > 0 && (
+                  <ul className="editorial-list" style={{ marginTop: 8 }}>
+                    {draftResult.features.map((f, i) => (
+                      <li key={i}>{f}</li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mono small" style={{ fontSize: '0.72rem', marginTop: 4, opacity: 0.65 }}>
+                  Image prompt: {draftResult.image_prompt}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="btn-sm"
+                onClick={() => { setDraftResult(null); setImageLoaded(false); setImageError(false); }}
+              >
+                Clear &amp; try again
+              </button>
+            </div>
+          )}
         </section>
       </div>
 
+      {/* ── Saved draft result ──────────────────────────────────────── */}
       {result && (
-        <div className="stack-md" style={{ marginTop: 28 }}>
+        <div className="gold-callout stack-sm" style={{ marginTop: 20 }}>
           <div className="row-between">
-            <div className="stats-strip">
-              <div className="stat-chip">
-                <span className="stat-value tabular">{result.product.name}</span>
-                <span className="stat-label">Draft Product</span>
-              </div>
-              <div className="stat-chip">
-                <span className="stat-value stat-value-sm">{result.product.category}</span>
-                <span className="stat-label">Category</span>
-              </div>
-              {result.model_used && (
-                <div className="stat-chip">
-                  <span className="stat-value stat-value-sm">{result.model_used}</span>
-                  <span className="stat-label">Model used</span>
-                </div>
-              )}
-            </div>
+            <div className="italic-label">Draft Saved</div>
+            <span className="tag tag-success">Created</span>
           </div>
-
-          <div className="gold-callout stack-sm" style={{ marginTop: 10 }}>
-            <div className="italic-label">Created Draft</div>
-            <p className="small" style={{ margin: 0 }}>{result.product.description}</p>
-            <div className="row-wrap" style={{ marginTop: 8 }}>
-              <span className="tag tag-gold">{result.product.id}</span>
-              <span className="tag">{result.product.provenance_source}</span>
-            </div>
+          <h3 style={{ margin: 0 }}>{result.product.name}</h3>
+          <p className="small" style={{ margin: '4px 0 0' }}>{result.product.description}</p>
+          <div className="row-wrap" style={{ marginTop: 8, gap: 8 }}>
+            <span className="tag tag-gold">{result.product.id}</span>
+            <span className="tag">{result.product.category}</span>
+            <span className="tag">{result.product.provenance_source}</span>
           </div>
         </div>
       )}
@@ -332,19 +300,4 @@ export const CreatePage: React.FC = () => {
   );
 };
 
-async function createDraftProduct({
-  brief,
-  category,
-  modelInfo,
-}: {
-  brief: string;
-  category: string;
-  modelInfo: { id: string; label: string; source: string } | null;
-}): Promise<DigitalProduct> {
-  type CreateResponse = { product: DigitalProduct; model_used: string | null };
-  const data = await apiFetch<CreateResponse>('/api/products/create', {
-    method: 'POST',
-    body: JSON.stringify({ brief, category, model: modelInfo }),
-  });
-  return data.product as DigitalProduct;
-}
+export { CreatePage as default };
