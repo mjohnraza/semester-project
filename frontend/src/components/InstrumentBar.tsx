@@ -14,7 +14,6 @@ const LINKS: NavEntry[] = [
   { to: '/vault',     label: 'Vault' },
   { to: '/history',   label: 'History' },
   { to: '/radar',     label: 'Radar' },
-  { to: '/appstore',  label: 'App Store' },
   { to: '/create',    label: 'Create' },
   { to: '/evaluate',  label: 'Benchmark' },
   { to: '/audit',     label: 'Audit' },

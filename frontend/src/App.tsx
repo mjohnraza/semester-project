@@ -10,8 +10,6 @@ const LabPage        = lazy(() => import('./pages/LabPage').then((m)        => (
 const RadarPage      = lazy(() => import('./pages/RadarPage').then((m)      => ({ default: m.RadarPage })));
 const VaultPage      = lazy(() => import('./pages/VaultPage').then((m)      => ({ default: m.VaultPage })));
 const CreatePage     = lazy(() => import('./pages/CreatePage').then((m)     => ({ default: m.CreatePage })));
-const AppStorePage   = lazy(() => import('./pages/AppStorePage').then((m)   => ({ default: m.AppStorePage })));
-
 const RoutedContent: React.FC = () => {
   const location = useLocation();
 
@@ -23,7 +21,6 @@ const RoutedContent: React.FC = () => {
         <Route path="/history"   element={<HistoryPage />} />
         <Route path="/radar"     element={<RadarPage />} />
         <Route path="/create"    element={<CreatePage />} />
-        <Route path="/appstore"  element={<AppStorePage />} />
         <Route path="/lab"       element={<LabPage />} />
         <Route path="/evaluate"  element={<EvaluatePage />} />
         <Route path="/audit"     element={<AuditPage />} />
