@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Cpu } from 'lucide-react';
 import { apiFetch, ApiError } from '../api/client';
 import { DiamondRule } from '../components/DiamondRule';
@@ -7,17 +7,53 @@ import type { LoRAStatusResponse } from '../types/api';
 export const LabPage: React.FC = () => {
   const [loraStatus, setLoraStatus] = useState<LoRAStatusResponse | null>(null);
   const [training, setTraining] = useState(false);
+  const [alreadyRunning, setAlreadyRunning] = useState(false);
   const [trainResult, setTrainResult] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     apiFetch<LoRAStatusResponse>('/api/lora/status')
       .then(setLoraStatus)
       .catch(() => {});
+    return () => {
+      if (pollRef.current) clearTimeout(pollRef.current);
+    };
+  }, []);
+
+  // Poll /api/lora/status every 4 s while another run is in progress,
+  // and attempt to re-trigger once the lock is released.
+  const startPollingForCompletion = useCallback(() => {
+    const attempt = () => {
+      apiFetch<{ status: string; training_results: Record<string, unknown> }>(
+        '/api/lora/train',
+        { method: 'POST' },
+      )
+        .then((data) => {
+          setAlreadyRunning(false);
+          setTraining(false);
+          setTrainResult(data.training_results);
+          // Refresh status badge after a completed run
+          apiFetch<LoRAStatusResponse>('/api/lora/status').then(setLoraStatus).catch(() => {});
+        })
+        .catch((err) => {
+          if (err instanceof ApiError && err.status === 409) {
+            // Still locked — check again in 4 s
+            pollRef.current = setTimeout(attempt, 4000);
+          } else {
+            setAlreadyRunning(false);
+            setTraining(false);
+            setError(err instanceof ApiError ? `HTTP ${err.status}: ${err.message}` : 'LoRA training failed');
+          }
+        });
+    };
+    pollRef.current = setTimeout(attempt, 4000);
   }, []);
 
   const handleTrainLora = async () => {
+    if (pollRef.current) clearTimeout(pollRef.current);
     setTraining(true);
+    setAlreadyRunning(false);
     setError(null);
     setTrainResult(null);
     try {
@@ -26,10 +62,19 @@ export const LabPage: React.FC = () => {
         { method: 'POST' },
       );
       setTrainResult(data.training_results);
+      apiFetch<LoRAStatusResponse>('/api/lora/status').then(setLoraStatus).catch(() => {});
     } catch (err) {
-      setError(err instanceof ApiError ? `HTTP ${err.status}: ${err.message}` : 'LoRA training failed');
+      if (err instanceof ApiError && err.status === 409) {
+        // Another run is active — show waiting banner and poll
+        setAlreadyRunning(true);
+        setTraining(false);
+        startPollingForCompletion();
+      } else {
+        setError(err instanceof ApiError ? `HTTP ${err.status}: ${err.message}` : 'LoRA training failed');
+      }
     } finally {
-      setTraining(false);
+      // only clear training flag if we didn't start polling
+      if (!alreadyRunning) setTraining(false);
     }
   };
 
@@ -45,6 +90,16 @@ export const LabPage: React.FC = () => {
       </header>
 
       {error && <div className="status-callout error">{error}</div>}
+
+      {alreadyRunning && (
+        <div className="status-callout info" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span className="spinner" aria-hidden="true" />
+          <span>
+            A training run is already in progress on the server.
+            Waiting for it to finish — results will appear automatically.
+          </span>
+        </div>
+      )}
 
       <section className="tool-panel stack-md">
         <div className="row-between">
@@ -98,10 +153,14 @@ export const LabPage: React.FC = () => {
         <button
           type="button"
           className="btn-primary"
-          disabled={training}
+          disabled={training || alreadyRunning}
           onClick={() => void handleTrainLora()}
         >
-          {training ? 'Running Fine-Tuning...' : 'Trigger LoRA Adapter Training'}
+          {training
+            ? 'Running Fine-Tuning...'
+            : alreadyRunning
+              ? 'Waiting for current run…'
+              : 'Trigger LoRA Adapter Training'}
         </button>
 
         {trainResult && (
@@ -113,7 +172,6 @@ export const LabPage: React.FC = () => {
               </span>
             </div>
 
-            {/* Time taken */}
             <div className="row-wrap" style={{ gap: 12, marginTop: 4 }}>
               <div className="stat-chip">
                 <span className="stat-value tabular">
@@ -145,7 +203,6 @@ export const LabPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Detail row */}
             <div className="mono small" style={{ fontSize: '0.75rem', marginTop: 4 }}>
               Adapter: <strong>{String(trainResult.adapter_type ?? '—')}</strong>
               {' · '}Device: <strong>{String(trainResult.device ?? '—')}</strong>
@@ -153,7 +210,6 @@ export const LabPage: React.FC = () => {
               {' · '}Seed: <strong>{String(trainResult.random_seed != null ? trainResult.random_seed : '—')}</strong>
             </div>
 
-            {/* Adapter path */}
             {trainResult.adapter_path != null && (
               <div className="mono small" style={{ fontSize: '0.72rem', opacity: 0.75 }}>
                 Saved to: {String(trainResult.adapter_path)}
