@@ -96,29 +96,17 @@ export const RecommenderPage: React.FC = () => {
       const data = await apiFetch<RecommendationResponse>('/api/recommend', {
         method: 'POST',
         body: JSON.stringify({
-          prompt: pricedPrompt,
+          raw_query: pricedPrompt,
           category: activeCategory || null,
           max_monthly_budget: maxBudget,
           open_source_only: activeOss,
+          must_have_open_source: activeOss,
           include_web_search: includeWeb,
           top_k: 5,
         }),
       });
 
-      // Record history
-      void apiFetch('/api/history', {
-        method: 'POST',
-        body: JSON.stringify({
-          query: activePrompt,
-          result_count: data.items.length,
-          top_items: data.items.slice(0, 3).map((it) => ({
-            id: it.product.id,
-            name: it.product.name,
-            url: it.product.source_url,
-            source: it.product.provenance_source,
-          })),
-        }),
-      }).catch(() => {});
+      // History is recorded server-side automatically — no extra POST needed.
 
       setResult(data);
       setPipelineStatus('completed');
@@ -137,7 +125,7 @@ export const RecommenderPage: React.FC = () => {
       } else {
         await apiFetch('/api/vault', {
           method: 'POST',
-          body: JSON.stringify({ product_id: prod.id, product: prod }),
+          body: JSON.stringify({ product: prod, note: null }),
         });
         setSavedIds((prev) => new Set(prev).add(prod.id));
       }
