@@ -97,6 +97,10 @@ The detailed node/state/routing reference is in [`docs/workflow-architecture.md`
 - **Evidence-Grounded Explanations**: every recommendation includes pros, cons, pricing breakdown, confidence scores, and source URLs.
 - **OpenTelemetry / Sentry**: trace IDs, agent spans, and audit events remain wired through the workflow.
 - **Fixture-based regression benchmark**: nDCG@5, MRR, Precision@K, constraint satisfaction, and grounding; queries and gold labels are self-authored.
+- **Pareto decision studio**: `RecommendationResponse.pareto_frontier` carries four trade-off profiles — best overall, best value, most verified, and best open source — computed across price, evidence, openness, and feature coverage (`src/recommendation/engine.py`).
+- **App Store intelligence**: tracked apps, keyword boards per storefront, demand/difficulty scoring from Apple's public search endpoint, and a cross-market opportunity radar (`src/appstore/`, `POST /api/appstore/opportunities`).
+- **Webz cohort analytics**: user-scoped corpus, product and market scoring over on-demand scans (`src/webz/`, `POST /api/webz/scan`).
+- **Saved vault and history**: per-user saved products and past recommendation runs, both scoped to the signed-in account.
 
 ---
 
@@ -119,6 +123,28 @@ The app has exactly one identity path: its own **OAuth 2.0 Authorization Code + 
 - RBAC scopes (`viewer` → `analyst` → `admin`) are enforced by `require_scopes` in `src/auth/dependencies.py`; every `/api` response is `Cache-Control: no-store`.
 - The frontend keeps the session in `localStorage`, refreshes it against `/api/auth/oauth/token`, and registers a bearer-token accessor with the API client.
 - No Google/GitHub/Auth0 environment variables are read. `GOOGLE_OAUTH_*`, `GITHUB_OAUTH_*` and `AUTH0_*` may be deleted from `.env` if an older copy still has them.
+
+---
+
+## 🖥️ Web App Surfaces
+
+The FastAPI app serves the built React SPA (`frontend/dist`) at `/`, so one origin runs both the API and the UI.
+
+| Route | Purpose | Required scope |
+| --- | --- | --- |
+| `/` | Opportunity radar: scan app categories across storefronts and rank phrase-market pairs | signed in |
+| `/vault` | Saved products for the current account | `read:products` |
+| `/history` | Past recommendation runs | `read:products` |
+| `/catalog` | Verified product catalog with recommendation search | `read:products` |
+| `/create` | Draft a new catalog product from a brief | `read:products` |
+| `/appstore` | App Store intelligence: apps, keyword boards, checks, and market queries | `read:products` |
+| `/admin-lab` | LoRA adapter status and training controls | `admin:lora` |
+| `/evaluate` | Fixture benchmark and model comparison | `read:evaluate` |
+| `/audit` | Audit log with trace IDs | `read:audit` |
+| `/access` | Session and role details | signed in |
+| `/login`, `/oauth/authorize`, `/oauth/callback` | Email sign-in, consent screen, PKCE token exchange | public |
+
+API groups: `/api/recommend`, `/api/products`, `/api/evaluate`, `/api/audit`, `/api/runs`, `/api/appstore/*`, `/api/webz/*`, `/api/mcp`, and `/api/auth/*`. Interactive docs are at `/docs`.
 
 ---
 
@@ -279,6 +305,10 @@ AI_INTEGRATION_MODEL=semester-lora \
 python -m pytest tests/test_ai_provider_integration.py -q
 ```
 
+Type-check and build the frontend with `cd frontend && npm run build`.
+
+Current suite status: **190 passed, 1 skipped** (offline, no model server).
+
 Workflow metrics compared with the preserved pre-LangGraph baseline:
 
 ```bash
@@ -304,7 +334,11 @@ No model server was reachable during either run, so the language-model token cou
 - `tests/test_pydantic_agents.py` — typed outputs, gap-fill rules, invented-feature rejection, advisor failures, evidence-review constraints.
 - `tests/test_langgraph_workflow.py` — every node, deterministic research/retrieval skips, empty-candidate termination, verification retry budgets, strict evidence filtering, stage timeouts, state preservation, checkpoints, API and MCP integration.
 - `tests/test_ai_provider_integration.py` — real provider connectivity (opt-in only).
-- Existing retrieval, ranking, LoRA, MCP, auth, App Store, and API suites remain in place.
+- `tests/test_auth.py`, `tests/test_security.py`, `tests/test_rate_limit.py` — PKCE flow and replay protection, email verification, RBAC scopes, revocation, security headers, and throttles. Only the built-in provider is expected; no external SSO branch is advertised.
+- `tests/test_appstore_*.py` — demand/difficulty scoring, tracked boards, store persistence, and the opportunity radar routes.
+- `tests/test_retrieval*.py`, `tests/test_recommendation.py`, `tests/test_ranking_agent.py` — hybrid retrieval, constraint reranking, MMR, and Pareto profiles.
+- `tests/test_lora.py`, `tests/test_lora_shim.py`, `tests/test_vllm_client.py` — adapter training/inference, the CPU OpenAI shim, and reranker fallbacks.
+- `tests/test_api.py`, `tests/test_cli.py`, `tests/test_stores.py`, `tests/test_maintenance_and_export.py` — HTTP surfaces, CLI entry points, persistence, and run export.
 
 ---
 
