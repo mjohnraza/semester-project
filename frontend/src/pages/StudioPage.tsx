@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Search, TrendingUp, Target, Scale, TrendingDown, Info } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Search, TrendingUp, Target, Scale, TrendingDown, Info, Hammer } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { fetchAppStoreOpportunities } from '../api/client';
-import type { AppStoreOpportunityScan } from '../types/api';
+import type { AppStoreOpportunityScan, OpportunityTopItem } from '../types/api';
 
 const VERDICT_LABEL: Record<string, string> = {
   unchecked: 'not checked',
@@ -55,7 +56,30 @@ const OPPORTUNITY_CLASS: Record<string, string> = {
 
 const DEFAULT_CATEGORIES = ['health', 'fintech', 'education', 'productivity', 'travel', 'photography', 'music'];
 
+/** Turn one radar row into the brief that seeds the Create page. */
+function briefFromOpportunity(item: OpportunityTopItem): string {
+  const market = `${item.storefront.name} (${item.storefront.code.toUpperCase()}, ${item.storefront.language})`;
+  const evidence = [
+    `opportunity score ${item.score}`,
+    `demand ${item.demand_score == null ? 'not measured' : item.demand_score}`,
+    `difficulty ${item.difficulty_score == null ? 'not measured' : item.difficulty_score}`,
+    item.density == null ? null : `market density ${item.density}`,
+    `verdict "${VERDICT_LABEL[item.verdict] || item.verdict}"`,
+  ].filter(Boolean);
+  return [
+    `Build an app for the App Store search phrase "${item.phrase}" in the ${market} storefront, ` +
+      `scanned under the "${item.category}" category.`,
+    '',
+    `Radar evidence: ${evidence.join(', ')}.`,
+    item.reason ? `Why this market: ${item.reason}` : '',
+    'Differentiate from the apps already ranking for this phrase instead of cloning them.',
+  ]
+    .filter((line) => line !== '')
+    .join('\n');
+}
+
 export const StudioPage: React.FC = () => {
+  const navigate = useNavigate();
   const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
   const [query, setQuery] = useState('');
   const [storefronts, setStorefronts] = useState<string[]>(['us', 'de', 'jp']);
@@ -247,6 +271,16 @@ export const StudioPage: React.FC = () => {
                       <div className="small" style={{ marginTop: 2 }}>
                         {item.reason || 'No detail.'}
                       </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ marginTop: 6 }}
+                        onClick={() =>
+                          navigate(`/create?brief=${encodeURIComponent(briefFromOpportunity(item))}`)
+                        }
+                      >
+                        <Hammer size={12} /> Build this
+                      </button>
                     </td>
                   </tr>
                 ))}

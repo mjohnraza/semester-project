@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiFetch, ApiError, queryAppStore } from '../api/client';
 import { DiamondRule } from '../components/DiamondRule';
 import type { AppStoreQueryResult, DigitalProduct, LoRAStatusResponse } from '../types/api';
@@ -42,8 +43,11 @@ function detectCategoryFromBrief(brief: string): string {
 }
 
 export const CreatePage: React.FC = () => {
-  const [brief, setBrief] = useState('');
-  const [category, setCategory] = useState('');
+  // A radar row can hand its keyword, market and evidence over as ?brief=.
+  const [searchParams] = useSearchParams();
+  const incomingBrief = searchParams.get('brief') ?? '';
+  const [brief, setBrief] = useState(incomingBrief);
+  const [category, setCategory] = useState(() => detectCategoryFromBrief(incomingBrief));
   const [modelChoice, setModelChoice] = useState<ModelOption>({
     id: 'none',
     label: 'None (draft only)',
