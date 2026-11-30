@@ -7,6 +7,7 @@ from src.config import settings
 from src.models.product import DigitalProduct, ProductCategory
 from src.data.persistence import atomic_write_json
 from src.data.preprocessor import DataPreprocessor
+from src.appstore.store import data_store
 
 logger = logging.getLogger(__name__)
 

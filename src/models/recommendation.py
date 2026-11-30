@@ -19,6 +19,12 @@ class RecommendationItem(BaseModel):
     confidence_level: str = Field(default="High", description="High / Medium / Low")
     uncertain_claims: List[str] = Field(default_factory=list)
     novelty_note: str = Field(default="", description="Short freshness/staleness note for the studio card")
+    expected_monthly_cost_usd: Optional[float] = Field(
+        default=None, description="Projected monthly spend for the requesting team"
+    )
+    economic_rank: Optional[int] = Field(
+        default=None, description="Rank within the economically-suitable ordering"
+    )
     key_reasons_snippet: str = Field(default="", description="Short copy-ready sentence for the card footer")
 
 

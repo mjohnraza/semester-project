@@ -163,6 +163,7 @@ class Settings(BaseSettings):
 
     # App Store market intelligence (SQLite, user-scoped, on-demand checks).
     appstore_db_file: str = "data/appstore.sqlite3"
+    preferences_db_file: str = "data/preferences.sqlite3"
     appstore_max_check_pairs: int = 15
 
     # CORS: comma-separated exact origins (wildcard is invalid with credentials)

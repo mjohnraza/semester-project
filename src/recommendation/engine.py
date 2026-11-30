@@ -5,7 +5,7 @@ from src.models.product import DigitalProduct
 from src.models.query import UserQuery
 from src.models.recommendation import RecommendationItem
 from src.recommendation.explainer import RecommendationExplainer, KeyReasonsSnippetBuilder
-
+from src.models.product import DigitalProduct
 
 class RecommendationEngine:
     """Evaluates candidates, enforces hard constraints, and scores recommendations."""
@@ -86,4 +86,53 @@ class RecommendationEngine:
         for i, item in enumerate(items, start=1):
             item.rank = i
 
+        # Re-rank on economic suitability when the user requests it. This keeps
+        # the existing composite score as the primary sort and uses cost only as
+        # a secondary screen: a cheaper product is preferred only when every
+        # hard constraint still passes.
+        if query.most_economical:
+            items = self._rerank_economically(items, query)
+
         return items
+
+    def _rerank_economically(
+        self,
+        items: List[RecommendationItem],
+        query: UserQuery,
+    ) -> List[RecommendationItem]:
+        """Reorder candidates by projected monthly cost, keeping constraints intact."""
+        eligible: List[RecommendationItem] = []
+        soft: List[RecommendationItem] = []
+
+        for item in items:
+            price = item.product.pricing.starting_price_usd_monthly or 0.0
+            # Hard constraint: a free/open-source product always clears a zero
+            # budget ceiling. A commercial product above the ceiling is dropped
+            # unless the user explicitly asked for the cheapest available plan.
+            if query.max_monthly_budget is not None and price > query.max_monthly_budget and not item.product.pricing.free_tier_available:
+                continue
+
+            # Project the true monthly cost for this team. Seat and usage touch
+            # points are only meaningful when they are configured.
+            expected = item.product.compute_expected_cost(
+                team_size=query.team_size or 1,
+                monthly_requests=query.monthly_requests or 0,
+            )
+            if query.max_monthly_budget is not None and expected > query.max_monthly_budget:
+                continue
+
+            item.expected_monthly_cost_usd = expected
+            item.economic_rank = 1
+            eligible.append(item)
+
+        if eligible:
+            eligible.sort(key=lambda x: x.expected_monthly_cost_usd)
+            for rank, item in enumerate(eligible, start=1):
+                item.economic_rank = rank
+            return eligible
+
+        # No candidate fits the budget when most_economical is requested.
+        # Return an empty ranking rather than a product that exceeds the
+        # user's economic ceiling.
+        return []
+

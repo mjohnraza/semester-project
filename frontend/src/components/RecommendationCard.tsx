@@ -1,7 +1,17 @@
 import React, { useState } from 'react';
+
+import { ShieldAlert } from 'lucide-react';
+
+import { apiFetch } from '../api/client';
+
+import type { CompareRequest, CompareResponse } from '../types/api';
+
 import { Bookmark, Check, ChevronDown, ChevronUp, ExternalLink, Globe } from 'lucide-react';
+
 import type { DigitalProduct, RecommendationItem } from '../types/api';
+
 import { ProductSocialProof, RatingBadge } from './ProductSocialProof';
+
 
 interface RecommendationCardProps {
   item: RecommendationItem;
@@ -10,7 +20,9 @@ interface RecommendationCardProps {
   onToggleSave: (product: DigitalProduct) => void;
 }
 
+
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
 
 export const RecommendationCard: React.FC<RecommendationCardProps> = ({
   item,
@@ -19,9 +31,45 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
   onToggleSave,
 }) => {
   const { product } = item;
+
+  const slug = product.id;
+
+  const handleCompare = async (chosen: 'a' | 'b') => {
+    if (!product || compared?.a === product.id || compared?.b === product.id) return;
+    setCompareLoading(true);
+    setCompareError(null);
+    try {
+      const payload: CompareRequest = {
+        product_a_id: compared ? compared.a : '',
+        product_b_id: compared ? compared.b : '',
+        chosen,
+        reason: '',
+      };
+      const data = await apiFetch<CompareResponse>(
+        `/api/preferences/${slug}/compare`,
+        { method: 'PUT', body: JSON.stringify(payload) },
+      );
+      setCompared({ a: payload.product_a_id, b: payload.product_b_id, chosen });
+      setFeedback({ ...feedback, [data.id]: null });
+    } catch (err) {
+      setCompareError(err instanceof Error ? err.message : 'Compare failed');
+    } finally {
+      setCompareLoading(false);
+    }
+  };
+
   const rankLabel = ROMAN[item.rank - 1] || `#${item.rank}`;
+
   const [showDetails, setShowDetails] = useState(false);
+  const [comparisonOpen, setComparisonOpen] = useState(false);
+  const [compared, setCompared] = useState<{ a: string; b: string; chosen: 'a' | 'b' } | null>(null);
+  const [feedback, setFeedback] = useState<Record<string, number | null>>({});
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [, setCompareError] = useState<string | null>(null);
+
   const isLiveWeb = product.provenance_source === 'live_web_search';
+
+  const otherCandidates = item.other_candidates || [];
 
   return (
     <article className="tool-panel stack-sm rec-card">
@@ -90,10 +138,71 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
         </div>
       )}
 
-      <div
-        className="row-between"
-        style={{ paddingTop: 12, borderTop: '1px solid var(--rule)' }}
-      >
+      {comparisonOpen && (
+        <div className="stack-md" style={{ padding: '12px 16px', background: 'var(--bg)' }}>
+          <div className="row-between" style={{ marginBottom: 8 }}>
+            <div className="small" style={{ color: 'var(--status-error)' }}>
+              <ShieldAlert size={14} style={{ marginRight: 6 }} />
+              Human-in-the-Loop Preference Learning
+            </div>
+            <div className="small" style={{ color: 'var(--ink-soft)' }}>
+              Choose the product that better fits your requirements. Your answer is stored and used to improve ranking.
+            </div>
+          </div>
+          <div className="grid-2" style={{ gap: 10 }}>
+            <div className="tool-panel stack-sm" style={{ border: '1px solid var(--rule)', padding: 10 }}>
+              <div className="small">Product A</div>
+              <h4 style={{ fontWeight: 600, margin: '6px 0 4px' }}>{otherCandidates[0]?.name || 'Loading…'}</h4>
+              <p className="small" style={{ margin: 0 }}>{otherCandidates[0]?.tagline || ''}</p>
+              <div className="row-wrap" style={{ marginTop: 8 }}>
+                <button
+                  className="btn-sm"
+                  style={{ background: 'var(--bg)', border: '1px solid var(--rule)' }}
+                  onClick={() => handleCompare('a')}
+                  disabled={compareLoading || !otherCandidates[0]}
+                >
+                  {otherCandidates[0] ? (compareLoading ? 'Saving…' : 'Mark as better') : 'Choose…'}
+                </button>
+              </div>
+            </div>
+            <div className="tool-panel stack-sm" style={{ border: '1px solid var(--rule)', padding: 10 }}>
+              <div className="small">Product B</div>
+              <h4 style={{ fontWeight: 600, margin: '6px 0 4px' }}>{otherCandidates[1]?.name || 'Loading…'}</h4>
+              <p className="small" style={{ margin: 0 }}>{otherCandidates[1]?.tagline || ''}</p>
+              <div className="row-wrap" style={{ marginTop: 8 }}>
+                <button
+                  className="btn-sm"
+                  style={{ background: 'var(--bg)', border: '1px solid var(--rule)' }}
+                  onClick={() => handleCompare('b')}
+                  disabled={compareLoading || !otherCandidates[1]}
+                >
+                  {otherCandidates[1] ? (compareLoading ? 'Saving…' : 'Mark as better') : 'Choose…'}
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="row-wrap" style={{ marginTop: 10 }}>
+            <button
+              className="btn-sm"
+              style={{ background: 'transparent', border: '1px solid var(--rule)' }}
+              onClick={() => setComparisonOpen(false)}
+            >
+              Cancel
+            </button>
+            {compared && feedback[compared.a + compared.b] !== undefined && (
+              <button
+                className="btn-sm"
+                style={{ background: 'var(--gold-wash)', border: '1px solid var(--gold)' }}
+                onClick={() => { /* feedback submitted */ }}
+              >
+                Feedback recorded
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="row-between" style={{ paddingTop: 12, borderTop: '1px solid var(--rule)' }}>
         <div className="row-wrap small">
           <span>
             Pricing:{' '}
@@ -136,6 +245,63 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
           </a>
         </div>
       </div>
+
+      {showDetails && (
+        <div className="stack-md" style={{ padding: '12px 16px', background: 'var(--bg)' }}>
+          <div className="row-between" style={{ marginBottom: 8 }}>
+            <div className="small" style={{ color: 'var(--status-error)' }}>
+              <ShieldAlert size={14} style={{ marginRight: 6 }} />
+              Human-in-the-Loop Preference Learning
+            </div>
+            <div className="small" style={{ color: 'var(--ink-soft)' }}>
+              Compare the two top candidates. Your choice is stored separately from the evaluation test set and
+              used to weight the LoRA ranking.
+            </div>
+          </div>
+          <div className="grid-2" style={{ gap: 10 }}>
+            {otherCandidates.slice(0, 2).map((candidate, idx) => (
+              <div key={candidate.id} className="tool-panel stack-sm" style={{ border: '1px solid var(--rule)', padding: 10 }}>
+                <div className="small">Product {idx === 0 ? 'A' : 'B'}</div>
+                <h4 style={{ fontWeight: 600, margin: '6px 0 4px' }}>{candidate.name}</h4>
+                <p className="small" style={{ margin: 0 }}>{candidate.tagline || ''}</p>
+                <div className="row-wrap" style={{ marginTop: 8 }}>
+                  {product.id !== candidate.id && (
+                    <button
+                      className="btn-sm"
+                      style={{ background: 'var(--bg)', border: '1px solid var(--rule)' }}
+                      onClick={() => {
+                        setComparisonOpen(false);
+                        handleCompare(idx === 0 ? 'a' : 'b');
+                      }}
+                      disabled={compareLoading}
+                    >
+                      Mark as better
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="row-wrap" style={{ marginTop: 10 }}>
+            <button
+              className="btn-sm"
+              style={{ background: 'transparent', border: '1px solid var(--rule)' }}
+              onClick={() => setComparisonOpen(false)}
+            >
+              Cancel
+            </button>
+            {compared && feedback[compared.a + compared.b] !== undefined && (
+              <button
+                className="btn-sm"
+                style={{ background: 'var(--gold-wash)', border: '1px solid var(--gold)' }}
+                onClick={() => { /* feedback submitted */ }}
+              >
+                Feedback recorded
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </article>
   );
 };

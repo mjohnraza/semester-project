@@ -65,6 +65,13 @@ export interface PricingDetail {
   model: string;
   starting_price_usd_monthly: number | null;
   free_tier_available: boolean;
+  seat_price_usd_monthly?: number | null;
+  seats_included?: number | null;
+  usage_price_usd_per_1k?: number | null;
+  requests_included?: number | null;
+  overage_price_usd_per_1k?: number | null;
+  overage_enabled?: boolean;
+  expected_monthly_cost_usd?: number | null;
   details?: string | null;
 }
 
@@ -116,6 +123,27 @@ export interface DigitalProduct {
   testimonials?: ProductTestimonial[];
 }
 
+export interface CompareRequest {
+  product_a_id: string;
+  product_b_id: string;
+  chosen: 'a' | 'b';
+  reason?: string;
+  scores?: Record<string, number>;
+  context?: Record<string, unknown>;
+}
+
+export interface CompareResponse {
+  id: string;
+  slug: string;
+  status: string;
+}
+
+export interface FeedbackRequest {
+  pair_id: string;
+  score: number;
+  comment?: string;
+}
+
 export interface RecommendationItem {
   product: DigitalProduct;
   rank: number;
@@ -130,6 +158,9 @@ export interface RecommendationItem {
   evidence_links: string[];
   confidence_level: string;
   uncertain_claims: string[];
+  expected_monthly_cost_usd?: number | null;
+  economic_rank?: number | null;
+  other_candidates?: DigitalProduct[];
 }
 
 export interface RecommendationResponse {

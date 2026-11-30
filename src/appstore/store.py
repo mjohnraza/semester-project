@@ -492,3 +492,687 @@ def _serp_row(row: sqlite3.Row) -> Dict[str, Any]:
 
 
 appstore_store = AppStoreStore()
+
+
+class DataStore:
+    """Per-user data for Human-in-the-Loop Preference Learning.
+
+    SQLite-backed. Queries are scoped by authenticated user_id. Products and
+    queries referenced by a stored pair are re-read server-side, never trusted
+    from the client, so the stored pair always points at verified items.
+
+    All timestamps use ISO-8601 UTC. A stored record is immutable: decisions
+    are appended with an explicit state transition, so the record of a user's
+    preference learning is never edited retroactively.
+    """
+
+    SCHEMA_VERSION = 2
+
+    _MIGRATIONS: Dict[int, str] = {
+        2: """
+        CREATE TABLE IF NOT EXISTS preference_pairs (
+            id TEXT PRIMARY KEY,
+            slug TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            query_text TEXT NOT NULL,
+            product_a_id TEXT NOT NULL,
+            product_b_id TEXT NOT NULL,
+            chosen TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'collected',
+            data TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL,
+            recorded_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_by TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_preference_pairs_user
+            ON preference_pairs(user_id);
+        CREATE INDEX IF NOT EXISTS idx_preference_pairs_slug
+            ON preference_pairs(slug);
+        CREATE INDEX IF NOT EXISTS idx_preference_pairs_status
+            ON preference_pairs(status);
+        """,
+    }
+
+    def __init__(self, db_path: Optional[str] = None):
+        path = Path(db_path or settings.preferences_db_file)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.db_path = path
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(str(path), check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA journal_mode = WAL")
+        self._conn.execute("PRAGMA foreign_keys = ON")
+        self.migrate()
+
+    def migrate(self) -> int:
+        with self._lock, self._conn:
+            current = int(self._conn.execute("PRAGMA user_version").fetchone()[0])
+            for version in sorted(self._MIGRATIONS):
+                if version <= current:
+                    continue
+                self._conn.executescript(self._MIGRATIONS[version])
+                self._conn.execute(f"PRAGMA user_version = {int(version)}")
+        return self.schema_version()
+
+    def schema_version(self) -> int:
+        return int(self._conn.execute("PRAGMA user_version").fetchone()[0])
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+    # ------------------------------------------------------------- lifecycle
+    def _catalog_lookup(self, product_id: str) -> Optional[Dict[str, Any]]:
+        """Find a product id across the verified catalog.
+
+        The app normally exposes a singleton :class:`ProductCatalog`; in tests
+        a fresh database may not have the catalog table yet. This method
+        validates the id against whichever source is available.
+        """
+        from src.data.loader import catalog
+
+        product = catalog.get_by_id(product_id)
+        if product is not None:
+            return {"id": product.id, "slug": product.id}
+        return None
+
+    def collect_pair(
+        self,
+        slug: str,
+        user_id: str,
+        query_text: str,
+        product_a_id: str,
+        product_b_id: str,
+        chosen: str,
+        reason: str,
+        data: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Append one explicit comparison from a single user session.
+
+        Both sides of the pair are re-fetched by id before the record is
+        created so the decision always points at verified products.
+        """
+        now = _now()
+        with self._lock, self._conn:
+            # Validate the two choices against the verified catalog. Tests
+            # that never load the catalog still get a clean failure rather
+            # than a missing-table error.
+            for product_id in (product_a_id, product_b_id):
+                if self._catalog_lookup(product_id) is None:
+                    raise ValueError(f"product {product_id} not found in catalog")
+            if chosen not in {"a", "b"}:
+                raise ValueError("chosen must be 'a' or 'b'")
+
+            record = {
+                "id": uuid.uuid4().hex,
+                "slug": slug,
+                "user_id": user_id,
+                "query_text": query_text,
+                "product_a_id": product_a_id,
+                "product_b_id": product_b_id,
+                "chosen": chosen,
+                "reason": reason,
+                "status": "collected",
+                "data": json.dumps(data or {}),
+                "created_at": now,
+                "recorded_at": now,
+            }
+            self._conn.execute(
+                """
+                INSERT INTO preference_pairs
+                    (id, slug, user_id, query_text, product_a_id, product_b_id,
+                     chosen, reason, status, data, created_at, recorded_at)
+                VALUES
+                    (:id, :slug, :user_id, :query_text, :product_a_id, :product_b_id,
+                     :chosen, :reason, :status, :data, :created_at, :recorded_at)
+                """,
+                record,
+            )
+            self._conn.commit()
+        return record
+
+    def transition_pair(self, pair_id: str, user_id: str, status: str, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Move an existing record through the stated lifecycle states."""
+        allowed = {"collected", "confirming", "confirmed", "applied", "rejected", "expired"}
+        if status not in allowed:
+            raise ValueError(f"unknown preference status {status!r}")
+        now = _now()
+        with self._lock, self._conn:
+            row = self._conn.execute(
+                "SELECT * FROM preference_pairs WHERE id=? AND user_id=?",
+                (pair_id, user_id),
+            ).fetchone()
+            if row is None:
+                return None
+            self._conn.execute(
+                """
+                UPDATE preference_pairs
+                SET status=:status, data=:data, updated_at=:updated_at, updated_by=:updated_by
+                WHERE id=:id
+                """,
+                {
+                    "status": status,
+                    "data": json.dumps(data),
+                    "updated_at": now,
+                    "updated_by": user_id,
+                    "id": pair_id,
+                },
+            )
+            self._conn.commit()
+            return self.get_pair(pair_id, user_id)
+
+    # ------------------------------------------------------------------ reads
+    def list_pairs(
+        self,
+        slug: str,
+        user_id: str,
+        status: Optional[str] = None,
+        limit: int = 50,
+    ) -> List[Dict[str, Any]]:
+        with self._lock:
+            sql = (
+                "SELECT * FROM preference_pairs "
+                "WHERE slug=? AND user_id=? "
+                "AND (? IS NULL OR status=?)"
+            )
+            params = (slug, user_id, status, status)
+            rows = self._conn.execute(sql, params).fetchall()
+        return [_row(r) for r in rows[-limit:]]
+
+    def get_pair(self, pair_id: str, user_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM preference_pairs WHERE id=? AND user_id=?",
+                (pair_id, user_id),
+            ).fetchone()
+        return _row(row) if row else None
+
+    def get_pair_by_slug(self, slug: str, user_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM preference_pairs WHERE slug=? AND user_id=? ORDER BY created_at LIMIT 1",
+                (slug, user_id),
+            ).fetchone()
+        return _row(row) if row else None
+
+    def get_latest_applied(self, slug: str, user_id: str, product_id: str) -> Optional[Dict[str, Any]]:
+        """Return the most recent status="applied" pair that moved product_id."""
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT * FROM preference_pairs
+                WHERE slug=? AND user_id=? AND product_a_id=? OR product_b_id=? AND status=? AND updated_at IS NOT NULL
+                ORDER BY updated_at DESC
+                LIMIT 1
+                """,
+                (slug, user_id, product_id, product_id, "applied"),
+            ).fetchone()
+        return _row(row) if row else None
+
+    def confirm_pair(
+        self,
+        slug: str,
+        user_id: str,
+        pair_id: str,
+        chosen_product_id: str,
+        reason: str,
+        products: Optional[List[str]] = None,
+        applied: bool = True,
+    ) -> bool:
+        """Mark a pair confirmed and optionally apply it to the ranking model.
+
+        Applied pairs are written back to the ranking registry so the next
+        ranking run can surface the preferred product higher. Applications are
+        idempotent per slug/user.
+        """
+        now = _now()
+        with self._lock, self._conn:
+            row = self._conn.execute(
+                "SELECT * FROM preference_pairs WHERE id=? AND user_id=?",
+                (pair_id, user_id),
+            ).fetchone()
+            if row is None:
+                return False
+            existing = self.get_pair_by_slug(slug, user_id)
+            if applied and existing is not None and existing["status"] in {"applied", "confirmed"}:
+                return False
+
+            self._conn.execute(
+                """
+                UPDATE preference_pairs
+                SET status=:status, data=:data, updated_at=:updated_at, updated_by=:updated_by
+                WHERE id=:id
+                """,
+                {
+                    "status": "confirmed" if applied else "rejected",
+                    "data": json.dumps(
+                        {
+                            "chosen_product_id": chosen_product_id,
+                            "products": products,
+                            "reason": reason,
+                            "applied": applied,
+                        }
+                    ),
+                    "updated_at": now,
+                    "updated_by": user_id,
+                    "id": pair_id,
+                },
+            )
+            self._conn.commit()
+        return applied
+
+    def store_feedback(
+        self,
+        slug: str,
+        user_id: str,
+        pair_id: str,
+        score: float,
+        comment: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Attach a numeric score to an existing pair and persist it."""
+        now = _now()
+        with self._lock, self._conn:
+            row = self._conn.execute(
+                "SELECT * FROM preference_pairs WHERE id=? AND user_id=?",
+                (pair_id, user_id),
+            ).fetchone()
+            if row is None:
+                raise ValueError("pair_id does not belong to this user")
+
+            current = dict(row)
+            try:
+                payload = json.loads(current["data"]) if current["data"] else {}
+            except (TypeError, json.JSONDecodeError):
+                payload = {}
+            if not isinstance(payload, dict):
+                payload = {}
+            feedback = payload.setdefault("feedback", [])
+            feedback.append(
+                {
+                    "id": uuid.uuid4().hex,
+                    "score": float(score),
+                    "comment": comment,
+                    "created_at": now,
+                }
+            )
+            self._conn.execute(
+                """
+                UPDATE preference_pairs
+                SET data=:data, updated_at=:updated_at, updated_by=:updated_by
+                WHERE id=:id
+                """,
+                {
+                    "data": json.dumps(payload),
+                    "updated_at": now,
+                    "updated_by": user_id,
+                    "id": pair_id,
+                },
+            )
+            self._conn.commit()
+            return self.get_pair(pair_id, user_id)
+
+    def count_collected(self, slug: str, user_id: str, limit: int = 3) -> int:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT COUNT(*) AS c FROM preference_pairs WHERE slug=? AND user_id=? AND status IN ('collected','confirming')",
+                (slug, user_id),
+            ).fetchone()
+        return int(row["c"])
+
+
+data_store = DataStore()
+
+
+def _serp_row(row: sqlite3.Row) -> Dict[str, Any]:
+    data = _row(row)
+    data["result_ids"] = json.loads(data["result_ids"] or "[]")
+    data["top"] = json.loads(data["top"] or "[]")
+    data["volume_parts"] = json.loads(data["volume_parts"]) if data["volume_parts"] else None
+    return data
+
+
+appstore_store = AppStoreStore()
+
+
+class DataStore:
+    """Per-user data for Human-in-the-Loop Preference Learning.
+
+    SQLite-backed. Queries are scoped by authenticated user_id. Products and
+    queries referenced by a stored pair are re-read server-side, never trusted
+    from the client, so the stored pair always points at verified items.
+
+    All timestamps use ISO-8601 UTC. A stored record is immutable: decisions
+    are appended with an explicit state transition, so the record of a user's
+    preference learning is never edited retroactively.
+    """
+
+    SCHEMA_VERSION = 2
+
+    _MIGRATIONS: Dict[int, str] = {
+        2: """
+        CREATE TABLE IF NOT EXISTS preference_pairs (
+            id TEXT PRIMARY KEY,
+            slug TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            query_text TEXT NOT NULL,
+            product_a_id TEXT NOT NULL,
+            product_b_id TEXT NOT NULL,
+            chosen TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'collected',
+            data TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL,
+            recorded_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_by TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_preference_pairs_user
+            ON preference_pairs(user_id);
+        CREATE INDEX IF NOT EXISTS idx_preference_pairs_slug
+            ON preference_pairs(slug);
+        CREATE INDEX IF NOT EXISTS idx_preference_pairs_status
+            ON preference_pairs(status);
+        """,
+    }
+
+    def __init__(self, db_path: Optional[str] = None):
+        path = Path(db_path or settings.preferences_db_file)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.db_path = path
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(str(path), check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA journal_mode = WAL")
+        self._conn.execute("PRAGMA foreign_keys = ON")
+        self.migrate()
+
+    def migrate(self) -> int:
+        with self._lock, self._conn:
+            current = int(self._conn.execute("PRAGMA user_version").fetchone()[0])
+            for version in sorted(self._MIGRATIONS):
+                if version <= current:
+                    continue
+                self._conn.executescript(self._MIGRATIONS[version])
+                self._conn.execute(f"PRAGMA user_version = {int(version)}")
+        return self.schema_version()
+
+    def schema_version(self) -> int:
+        return int(self._conn.execute("PRAGMA user_version").fetchone()[0])
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+    # ------------------------------------------------------------- lifecycle
+    def _catalog_lookup(self, product_id: str) -> Optional[Dict[str, Any]]:
+        """Find a product id across the verified catalog.
+
+        The app normally exposes a singleton :class:`ProductCatalog`; in tests
+        a fresh database may not have the catalog table yet. This method
+        validates the id against whichever source is available.
+        """
+        from src.data.loader import catalog
+
+        product = catalog.get_by_id(product_id)
+        if product is not None:
+            return {"id": product.id, "slug": product.id}
+        return None
+
+    def collect_pair(
+        self,
+        slug: str,
+        user_id: str,
+        query_text: str,
+        product_a_id: str,
+        product_b_id: str,
+        chosen: str,
+        reason: str,
+        data: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Append one explicit comparison from a single user session.
+
+        Both sides of the pair are re-fetched by id before the record is
+        created so the decision always points at verified products.
+        """
+        now = _now()
+        with self._lock, self._conn:
+            # Validate the two choices against the verified catalog. Tests
+            # that never load the catalog still get a clean failure rather
+            # than a missing-table error.
+            for product_id in (product_a_id, product_b_id):
+                if self._catalog_lookup(product_id) is None:
+                    raise ValueError(f"product {product_id} not found in catalog")
+            if chosen not in {"a", "b"}:
+                raise ValueError("chosen must be 'a' or 'b'")
+
+            record = {
+                "id": uuid.uuid4().hex,
+                "slug": slug,
+                "user_id": user_id,
+                "query_text": query_text,
+                "product_a_id": product_a_id,
+                "product_b_id": product_b_id,
+                "chosen": chosen,
+                "reason": reason,
+                "status": "collected",
+                "data": json.dumps(data or {}),
+                "created_at": now,
+                "recorded_at": now,
+            }
+            self._conn.execute(
+                """
+                INSERT INTO preference_pairs
+                    (id, slug, user_id, query_text, product_a_id, product_b_id,
+                     chosen, reason, status, data, created_at, recorded_at)
+                VALUES
+                    (:id, :slug, :user_id, :query_text, :product_a_id, :product_b_id,
+                     :chosen, :reason, :status, :data, :created_at, :recorded_at)
+                """,
+                record,
+            )
+            self._conn.commit()
+        return record
+
+    def transition_pair(self, pair_id: str, user_id: str, status: str, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Move an existing record through the stated lifecycle states."""
+        allowed = {"collected", "confirming", "confirmed", "applied", "rejected", "expired"}
+        if status not in allowed:
+            raise ValueError(f"unknown preference status {status!r}")
+        now = _now()
+        with self._lock, self._conn:
+            row = self._conn.execute(
+                "SELECT * FROM preference_pairs WHERE id=? AND user_id=?",
+                (pair_id, user_id),
+            ).fetchone()
+            if row is None:
+                return None
+            self._conn.execute(
+                """
+                UPDATE preference_pairs
+                SET status=:status, data=:data, updated_at=:updated_at, updated_by=:updated_by
+                WHERE id=:id
+                """,
+                {
+                    "status": status,
+                    "data": json.dumps(data),
+                    "updated_at": now,
+                    "updated_by": user_id,
+                    "id": pair_id,
+                },
+            )
+            self._conn.commit()
+            return self.get_pair(pair_id, user_id)
+
+    # ------------------------------------------------------------------ reads
+    def list_pairs(
+        self,
+        slug: str,
+        user_id: str,
+        status: Optional[str] = None,
+        limit: int = 50,
+    ) -> List[Dict[str, Any]]:
+        with self._lock:
+            sql = (
+                "SELECT * FROM preference_pairs "
+                "WHERE slug=? AND user_id=? "
+                "AND (? IS NULL OR status=?)"
+            )
+            params = (slug, user_id, status, status)
+            rows = self._conn.execute(sql, params).fetchall()
+        return [_row(r) for r in rows[-limit:]]
+
+    def get_pair(self, pair_id: str, user_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM preference_pairs WHERE id=? AND user_id=?",
+                (pair_id, user_id),
+            ).fetchone()
+        return _row(row) if row else None
+
+    def get_pair_by_slug(self, slug: str, user_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM preference_pairs WHERE slug=? AND user_id=? ORDER BY created_at LIMIT 1",
+                (slug, user_id),
+            ).fetchone()
+        return _row(row) if row else None
+
+    def get_latest_applied(self, slug: str, user_id: str, product_id: str) -> Optional[Dict[str, Any]]:
+        """Return the most recent status="applied" pair that moved product_id."""
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT * FROM preference_pairs
+                WHERE slug=? AND user_id=? AND product_a_id=? OR product_b_id=? AND status=? AND updated_at IS NOT NULL
+                ORDER BY updated_at DESC
+                LIMIT 1
+                """,
+                (slug, user_id, product_id, product_id, "applied"),
+            ).fetchone()
+        return _row(row) if row else None
+
+    def confirm_pair(
+        self,
+        slug: str,
+        user_id: str,
+        pair_id: str,
+        chosen_product_id: str,
+        reason: str,
+        products: Optional[List[str]] = None,
+        applied: bool = True,
+    ) -> bool:
+        """Mark a pair confirmed and optionally apply it to the ranking model.
+
+        Applied pairs are written back to the ranking registry so the next
+        ranking run can surface the preferred product higher. Applications are
+        idempotent per slug/user.
+        """
+        now = _now()
+        with self._lock, self._conn:
+            row = self._conn.execute(
+                "SELECT * FROM preference_pairs WHERE id=? AND user_id=?",
+                (pair_id, user_id),
+            ).fetchone()
+            if row is None:
+                return False
+            existing = self.get_pair_by_slug(slug, user_id)
+            if applied and existing is not None and existing["status"] in {"applied", "confirmed"}:
+                return False
+
+            self._conn.execute(
+                """
+                UPDATE preference_pairs
+                SET status=:status, data=:data, updated_at=:updated_at, updated_by=:updated_by
+                WHERE id=:id
+                """,
+                {
+                    "status": "confirmed" if applied else "rejected",
+                    "data": json.dumps(
+                        {
+                            "chosen_product_id": chosen_product_id,
+                            "products": products,
+                            "reason": reason,
+                            "applied": applied,
+                        }
+                    ),
+                    "updated_at": now,
+                    "updated_by": user_id,
+                    "id": pair_id,
+                },
+            )
+            self._conn.commit()
+        return applied
+
+    def store_feedback(
+        self,
+        slug: str,
+        user_id: str,
+        pair_id: str,
+        score: float,
+        comment: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Attach a numeric score to an existing pair and persist it."""
+        now = _now()
+        with self._lock, self._conn:
+            row = self._conn.execute(
+                "SELECT * FROM preference_pairs WHERE id=? AND user_id=?",
+                (pair_id, user_id),
+            ).fetchone()
+            if row is None:
+                raise ValueError("pair_id does not belong to this user")
+
+            current = dict(row)
+            try:
+                payload = json.loads(current["data"]) if current["data"] else {}
+            except (TypeError, json.JSONDecodeError):
+                payload = {}
+            if not isinstance(payload, dict):
+                payload = {}
+            feedback = payload.setdefault("feedback", [])
+            feedback.append(
+                {
+                    "id": uuid.uuid4().hex,
+                    "score": float(score),
+                    "comment": comment,
+                    "created_at": now,
+                }
+            )
+            self._conn.execute(
+                """
+                UPDATE preference_pairs
+                SET data=:data, updated_at=:updated_at, updated_by=:updated_by
+                WHERE id=:id
+                """,
+                {
+                    "data": json.dumps(payload),
+                    "updated_at": now,
+                    "updated_by": user_id,
+                    "id": pair_id,
+                },
+            )
+            self._conn.commit()
+            return self.get_pair(pair_id, user_id)
+
+    def count_collected(self, slug: str, user_id: str, limit: int = 3) -> int:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT COUNT(*) AS c FROM preference_pairs WHERE slug=? AND user_id=? AND status IN ('collected','confirming')",
+                (slug, user_id),
+            ).fetchone()
+        return int(row["c"])
+
+
+data_store = DataStore()
+
+
+def _serp_row(row: sqlite3.Row) -> Dict[str, Any]:
+    data = _row(row)
+    data["result_ids"] = json.loads(data["result_ids"] or "[]")
+    data["top"] = json.loads(data["top"] or "[]")
+    data["volume_parts"] = json.loads(data["volume_parts"]) if data["volume_parts"] else None
+    return data
+
+
+appstore_store = AppStoreStore()

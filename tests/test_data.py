@@ -1,8 +1,31 @@
 """Tests for data preprocessing and catalog management."""
+import json
 import pytest
 from src.data.preprocessor import DataPreprocessor
 from src.data.loader import ProductCatalog
 from src.models.product import DigitalProduct, ProductCategory, PricingDetail, PricingModel
+from src.models.preference import (
+    CollectPairRequest,
+    CompareRequest,
+    CompareResponse,
+    ConfirmRequest,
+    FeedbackRequest,
+    FeedbackResponse,
+    ListPairsResponse,
+    PreferenceRead,
+    PreferenceStatusResponse,
+)
+from src.models.preference import (
+    CollectPairRequest,
+    CompareRequest,
+    CompareResponse,
+    ConfirmRequest,
+    FeedbackRequest,
+    FeedbackResponse,
+    ListPairsResponse,
+    PreferenceRead,
+    PreferenceStatusResponse,
+)
 
 
 def test_clean_text():
@@ -65,3 +88,61 @@ def test_catalog_query(tmp_path):
     qdrant = catalog.get_by_id("qdrant-vector-db")
     assert qdrant is not None
     assert qdrant.category == ProductCategory.VECTOR_DATABASES
+
+
+def test_preference_data_store(tmp_path):
+    """Preference pairs are stored per user and are never shared."""
+    from src.appstore.store import DataStore
+
+    store_a = DataStore(str(tmp_path / "a.sqlite3"))
+    store_b = DataStore(str(tmp_path / "b.sqlite3"))
+
+    record = store_a.collect_pair(
+        slug="demo",
+        user_id="usr_a",
+        query_text="open source vector db",
+        product_a_id="qdrant-vector-db",
+        product_b_id="pinecone-vector-db",
+        chosen="a",
+        reason="better fits budget",
+    )
+    assert record["status"] == "collected"
+    assert record["chosen"] == "a"
+
+    # The other user cannot see our pair.
+    others = store_b.list_pairs(slug="demo", user_id="usr_b")
+    assert others == []
+
+    # The pair belongs to the collector only.
+    assert store_a.get_pair(record["id"], user_id="usr_a") is not None
+    assert store_a.get_pair(record["id"], user_id="usr_b") is None
+
+    # Feedback attaches to the pair.
+    updated = store_a.store_feedback(
+        slug="demo",
+        user_id="usr_a",
+        pair_id=record["id"],
+        score=1.0,
+        comment="exactly what I wanted",
+    )
+    assert updated["status"] == "collected"
+    data = json.loads(updated["data"])
+    assert data["feedback"][0]["score"] == 1.0
+    assert data["feedback"][0]["comment"] == "exactly what I wanted"
+
+    # Confirmation marks the pair applied.
+    confirmed = store_a.confirm_pair(
+        slug="demo",
+        user_id="usr_a",
+        pair_id=record["id"],
+        chosen_product_id="qdrant-vector-db",
+        reason="confirmed the choice",
+        products=["qdrant-vector-db", "pinecone-vector-db"],
+        applied=True,
+    )
+    assert confirmed is True
+    refreshed = store_a.get_pair(record["id"], user_id="usr_a")
+    assert refreshed["status"] == "confirmed"
+
+    store_a.close()
+    store_b.close()

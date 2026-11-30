@@ -14,3 +14,11 @@ class UserQuery(BaseModel):
     must_have_open_source: bool = False
     include_web_search: bool = True
     top_k: int = Field(default=5, ge=1, le=20)
+    # Projected team size for seat-based products (default 1 = solo engineer).
+    team_size: int = Field(default=1, ge=1)
+    # Projected monthly usage (e.g. vector queries, API calls). Default 0.
+    monthly_requests: int = Field(default=0, ge=0)
+
+    # When True, the economic re-ranker prefers the cheapest projected cost
+    # subject to every hard constraint passing.
+    most_economical: bool = Field(default=False, description="Prefer lowest projected monthly cost, not the cheapest advertised plan")
