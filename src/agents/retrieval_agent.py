@@ -1,10 +1,30 @@
 """Retrieval Agent integrating Hybrid BM25 and Semantic Vector search."""
-from typing import List
+import logging
+from typing import Any, Dict, List, Optional
+
 from src.agents.base import BaseAgent
 from src.agents.state import AgentState
 from src.models.product import DigitalProduct
 from src.retrieval.hybrid_retriever import HybridRetriever
 from src.telemetry.otel_audit import trace_agent_execution
+
+logger = logging.getLogger(__name__)
+
+
+def _coerce_product(value: Any) -> Optional[DigitalProduct]:
+    """Rehydrate a product that crossed a serialized graph boundary.
+
+    LangGraph validation turns the evidence payloads into dictionaries, so an
+    ``isinstance`` check alone silently discards every live web candidate.
+    """
+    if isinstance(value, DigitalProduct):
+        return value
+    if isinstance(value, dict):
+        try:
+            return DigitalProduct.model_validate(value)
+        except Exception:  # noqa: BLE001 - malformed evidence must not fail retrieval
+            return None
+    return None
 
 
 class RetrievalAgent(BaseAgent):
@@ -16,11 +36,13 @@ class RetrievalAgent(BaseAgent):
 
     @trace_agent_execution(agent_name="RetrievalAgent", event_type="execute_retrieval")
     async def process(self, state: AgentState) -> AgentState:
-        live_products: List[DigitalProduct] = [
-            ev["product"]
-            for ev in state.crawled_evidence
-            if isinstance(ev, dict) and isinstance(ev.get("product"), DigitalProduct)
-        ]
+        live_products: List[DigitalProduct] = []
+        for evidence in state.crawled_evidence:
+            if not isinstance(evidence, dict):
+                continue
+            product = _coerce_product(evidence.get("product"))
+            if product is not None:
+                live_products.append(product)
 
         if live_products:
             # Score live web discoveries alongside verified catalog products

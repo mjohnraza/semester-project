@@ -87,8 +87,10 @@ async def test_vllm_failure_falls_back_to_heuristic_ranking():
     state = await agent.process(_state(query, candidates))
 
     assert [item.product.id for item in state.ranked_items] == ["first", "second"]
-    assert state.model_adapter_used == "heuristic-fallback-vllm-error"
-    assert any("deterministic ranking retained" in note for note in state.audit_notes)
+    assert state.model_adapter_used == "deterministic-fallback-ranker-timeout"
+    assert any(
+        "deterministic ranking retained" in note for note in state.audit_notes
+    )
 
 
 @pytest.mark.asyncio

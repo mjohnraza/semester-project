@@ -1,0 +1,1 @@
+{"detail": [{"type": "missing", "loc": ["body", "email"], "msg": "Field required", "input": {"username": "admin@recommender.local", "password": "AdminPass!2026", "grant_type": "password", "client_id": "agentic-recommender-spa"}}]}

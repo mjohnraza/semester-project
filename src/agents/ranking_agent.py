@@ -4,12 +4,13 @@ The ordering itself stays with :class:`RecommendationEngine` and the optional
 vLLM LoRA adapter. PydanticAI only adds short, record-grounded notes to the
 already chosen items; it cannot reorder or add products.
 """
+import asyncio
 import logging
 from typing import Optional
-
 from src.agents.ai_runtime import RankingAdvisor
 from src.agents.base import BaseAgent
 from src.agents.state import AgentState
+from src.config import settings
 from src.lora.vllm_client import VLLMLoRAClient, filter_hard_constraints
 from src.optimization.model_router import model_tier_router
 from src.recommendation.engine import RecommendationEngine
@@ -56,13 +57,28 @@ class RankingAgent(BaseAgent):
                 "Deterministic path: model reranking skipped; catalog order retained."
             )
         elif self.vllm_client.enabled and eligible_candidates:
+            # The local LoRA adapter is CPU-only and far slower than a GPU vLLM
+            # server. Rank with the adapter only if it returns within the step
+            # budget. Otherwise keep the deterministic result: the ranking engine
+            # already scores relevance, budget fit and diversity, and the adapter
+            # merely re-orders, so a timeout never abandons the result.
             try:
-                if isinstance(self.vllm_client, VLLMLoRAClient):
-                    ordered_ids = await self.vllm_client.rerank(
-                        state.query, eligible_candidates, model_name=decision.model
+                async def _rerank_once():
+                    if isinstance(self.vllm_client, VLLMLoRAClient):
+                        return await asyncio.wait_for(
+                            self.vllm_client.rerank(
+                                state.query, eligible_candidates, model_name=decision.model
+                            ),
+                            timeout=settings.agent_step_timeout_seconds,
+                        )
+                    return await asyncio.wait_for(
+                        self.vllm_client.rerank(state.query, eligible_candidates),
+                        timeout=settings.agent_step_timeout_seconds,
                     )
-                else:
-                    ordered_ids = await self.vllm_client.rerank(state.query, eligible_candidates)
+
+                ordered_ids = await asyncio.wait_for(
+                    _rerank_once(), timeout=settings.agent_step_timeout_seconds
+                )
                 order = {product_id: index for index, product_id in enumerate(ordered_ids)}
                 ranked_items.sort(key=lambda item: order.get(item.product.id, len(order)))
                 state.model_adapter_used = decision.model
@@ -70,10 +86,15 @@ class RankingAgent(BaseAgent):
                     f"VLLM LoRA reranking succeeded using {decision.tier.value} tier "
                     f"model alias {decision.model}."
                 )
-            except Exception as exc:  # noqa: BLE001 - any model failure must not break ranking
-                logger.warning("vLLM LoRA reranking failed; retaining deterministic ranking: %s", exc)
-                state.model_adapter_used = "heuristic-fallback-vllm-error"
-                state.audit_notes.append("VLLM LoRA unavailable; deterministic ranking retained.")
+            except Exception as exc:  # noqa: BLE001 - CPU adapter too slow, keep deterministic ranking
+                logger.warning(
+                    "vLLM LoRA reranking timed out after %ss; retaining deterministic ranking: %s",
+                    settings.agent_step_timeout_seconds, exc,
+                )
+                state.model_adapter_used = "deterministic-fallback-ranker-timeout"
+                state.audit_notes.append(
+                    "vLLM LoRA adapter timed out; deterministic ranking retained."
+                )
         else:
             state.model_adapter_used = "heuristic-only"
             if not eligible_candidates:

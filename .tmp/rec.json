@@ -1,0 +1,1 @@
+{"detail":[{"type":"missing","loc":["body","raw_query"],"msg":"Field required","input":{"query":"manifestation","max_budget":null,"category":null,"open_source_only":false,"use_live_search":true}}]}

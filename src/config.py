@@ -109,8 +109,15 @@ class Settings(BaseSettings):
     tool_loop_max_repeats: int = 2
 
     agent_max_steps: int = 8
-    agent_step_timeout_seconds: float = 12.0
-    agent_total_timeout_seconds: float = 45.0
+    # CPU-only render machine: the local LoRA reranker needs far more time than a
+    # GPU-backed vLLM server. The recommendation still returns ranked items on the
+    # deterministic fallback; this only widens the per-stage window so the adapter
+    # can finish when it is actually fast.
+    agent_step_timeout_seconds: float = 60.0
+    # Total request deadline (requirements + web_research + retrieval + ranking +
+    # verification + finalize). Keep a hard ceiling so a stuck CPU LLM never blocks
+    # the response indefinitely.
+    agent_total_timeout_seconds: float = 120.0
 
     # PydanticAI typed agents. The provider is the existing vLLM OpenAI-compatible
     # endpoint; failures degrade to deterministic behaviour after one attempt.
