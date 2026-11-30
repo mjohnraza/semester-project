@@ -1,39 +1,70 @@
-"""Agentic workflow orchestrator executing the guarded multi-agent graph."""
+"""LangGraph-backed orchestrator for the recommendation workflow.
+
+``AgenticWorkflowOrchestrator`` keeps its public API (constructor, ``run_workflow``,
+``refresh_retriever``) but no longer sequences agents by hand. It compiles a
+LangGraph state graph once and invokes it per request; response caching, guard
+summaries, audit events, and the ``RecommendationResponse`` contract are
+preserved. The synchronous cache lookup still happens before the graph starts,
+so identical requests never pay for orchestration.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
 import time
 import uuid
-from typing import Optional
+from typing import Any, Dict, Optional
 
-from src.agents.requirement_analyzer import RequirementAnalysisAgent
-from src.agents.web_researcher import WebResearchAgent
-from src.agents.retrieval_agent import RetrievalAgent
+from langgraph.checkpoint.memory import MemorySaver
+
+from src.agents.graph import WorkflowServices, WorkflowState, build_workflow_graph
 from src.agents.ranking_agent import RankingAgent
-from src.agents.verifier_agent import EvidenceVerificationAgent
+from src.agents.requirement_analyzer import RequirementAnalysisAgent
+from src.agents.retrieval_agent import RetrievalAgent
 from src.agents.state import AgentState
-from src.data.loader import catalog
-from src.optimization.cache import clear_pipeline_caches, make_cache_key, response_cache
-from src.optimization.context import context_engineer
-from src.optimization.deterministic import deterministic_router
-from src.optimization.guardrails import WorkflowGuard, WorkflowLimitExceeded, WorkflowTimeout
-from src.retrieval.hybrid_retriever import HybridRetriever
+from src.agents.verifier_agent import EvidenceVerificationAgent
+from src.agents.web_researcher import WebResearchAgent
+from src.config import settings
 from src.models.query import UserQuery
 from src.models.recommendation import RecommendationResponse
+from src.optimization.cache import clear_pipeline_caches, make_cache_key, response_cache
+from src.retrieval.hybrid_retriever import HybridRetriever
 from src.telemetry.otel_audit import audit_logger, trace_agent_execution
+
+logger = logging.getLogger(__name__)
 
 
 class AgenticWorkflowOrchestrator:
-    """Coordinates requirement analysis, research, retrieval, ranking, and verification."""
+    """Runs the LangGraph workflow over the existing agents and retrieval stack."""
 
-    def __init__(self, hybrid_retriever: Optional[HybridRetriever] = None):
-        self.retriever = hybrid_retriever or HybridRetriever()
-        self.requirement_analyzer = RequirementAnalysisAgent()
-        self.web_researcher = WebResearchAgent()
-        self.retrieval_agent = RetrievalAgent(self.retriever)
-        self.ranking_agent = RankingAgent()
-        self.verifier_agent = EvidenceVerificationAgent()
+    def __init__(
+        self,
+        hybrid_retriever: Optional[HybridRetriever] = None,
+        *,
+        services: Optional[WorkflowServices] = None,
+        checkpointer: Any = None,
+    ):
+        self.retriever = hybrid_retriever
+        if services is None:
+            self.retriever = hybrid_retriever or HybridRetriever()
+            services = WorkflowServices(
+                requirement_analyzer=RequirementAnalysisAgent(),
+                web_researcher=WebResearchAgent(),
+                retrieval_agent=RetrievalAgent(self.retriever),
+                ranking_agent=RankingAgent(),
+                verifier_agent=EvidenceVerificationAgent(),
+            )
+        self.services = services
+
+        if checkpointer is None and settings.langgraph_checkpointing:
+            checkpointer = MemorySaver()
+        self.checkpointer = checkpointer
+        self.graph = build_workflow_graph(self.services, checkpointer=checkpointer)
 
     def refresh_retriever(self) -> None:
         """Re-index the catalog after ingestion so new products are searchable."""
-        self.retriever.reload()
+        if self.retriever is not None:
+            self.retriever.reload()
         # Layer 6: catalog changes invalidate response/retrieval/tool caches.
         clear_pipeline_caches()
 
@@ -44,27 +75,11 @@ class AgenticWorkflowOrchestrator:
             allow_url_fetch,
         )
 
-    async def _run_stage(
-        self,
-        guard: WorkflowGuard,
-        state: AgentState,
-        stage: str,
-        agent,
-    ) -> AgentState:
-        """Run one agent under the workflow guard, degrading to current state."""
-        try:
-            return await guard.run(stage, lambda: agent.process(state))
-        except (WorkflowTimeout, WorkflowLimitExceeded) as exc:
-            message = f"Guardrail: {stage} skipped: {exc}"
-            state.guardrail_notes.append(message)
-            state.audit_notes.append(message)
-            return state
-
     @trace_agent_execution(agent_name="Orchestrator", event_type="execute_workflow")
     async def run_workflow(
         self, query: UserQuery, *, allow_url_fetch: bool = False
     ) -> RecommendationResponse:
-        """Run the complete asynchronous multi-agent pipeline."""
+        """Run the compiled LangGraph workflow for one request."""
         start_time = time.perf_counter()
         trace_id = uuid.uuid4().hex
 
@@ -90,61 +105,68 @@ class AgenticWorkflowOrchestrator:
             )
             return response
 
-        guard = WorkflowGuard()
-        state = AgentState(
-            trace_id=trace_id, query=query_snapshot, url_fetch_allowed=allow_url_fetch
-        )
+        initial_state: WorkflowState = {
+            "agent_state": AgentState(
+                trace_id=trace_id,
+                query=query_snapshot,
+                url_fetch_allowed=allow_url_fetch,
+            ),
+            "verification_attempts": 0,
+            # The configured value is a retry budget; the first pass is always allowed.
+            "max_verification_attempts": max(0, settings.agent_max_verification_retries) + 1,
+            "steps": 0,
+            "started_monotonic": time.monotonic(),
+        }
+        config = {
+            "configurable": {"thread_id": trace_id},
+            "recursion_limit": max(10, settings.agent_max_steps * 3),
+        }
 
-        # Stage 1: Requirement Analysis
-        state = await self._run_stage(guard, state, "requirements", self.requirement_analyzer)
+        final: Optional[WorkflowState] = None
+        failure_note = ""
+        try:
+            final = await asyncio.wait_for(
+                self.graph.ainvoke(initial_state, config),
+                timeout=settings.agent_total_timeout_seconds
+                + settings.agent_step_timeout_seconds,
+            )
+        except asyncio.TimeoutError:
+            failure_note = (
+                "Guardrail: workflow graph exceeded the total deadline; "
+                "returning the safest available result."
+            )
+            logger.warning(failure_note)
+        except Exception as exc:  # noqa: BLE001 - API must still answer safely
+            failure_note = f"Guardrail: workflow graph failed: {type(exc).__name__}: {exc}"
+            logger.exception("LangGraph workflow failed")
 
-        # Layer 1: answer structured lookups/filters without research or a model.
-        plan = deterministic_router.plan(state.query, catalog.get_all())
-        if plan.handled:
-            state.deterministic_path = True
-            state.deterministic_reason = plan.reason
-            state.retrieved_candidates = plan.candidates
-            state.audit_notes.append(f"DeterministicFirst: {plan.reason}")
+        if final is not None:
+            state = final["agent_state"]
+            stage_trace: list[Dict[str, Any]] = list(final.get("stage_trace", []))
+            steps = int(final.get("steps", 0))
+            verification_attempts = int(final.get("verification_attempts", 0))
         else:
-            # Stage 2: Web Research
-            state = await self._run_stage(guard, state, "web_research", self.web_researcher)
-
-            # Stage 3: Retrieval Agent (BM25 + Semantic Vector)
-            state = await self._run_stage(guard, state, "retrieval", self.retrieval_agent)
-
-        # Layer 3: carry only the previous stage's useful context forward.
-        state = context_engineer.compact(state)
-
-        if not state.retrieved_candidates:
-            # Layer 7: confidence-based early exit; nothing to rank or verify.
-            message = "Early exit: no candidates survived retrieval."
-            state.guardrail_notes.append(message)
-            state.audit_notes.append(message)
-        else:
-            # Stage 4: Ranking & Recommendation Agent
-            state = await self._run_stage(guard, state, "ranking", self.ranking_agent)
-
-            # Stage 5: Evidence Verification Agent
-            if state.ranked_items:
-                state = await self._run_stage(guard, state, "verification", self.verifier_agent)
-            else:
-                state.guardrail_notes.append(
-                    "Early exit: ranking produced no items; verification skipped."
-                )
-                state.audit_notes.append(
-                    "Early exit: ranking produced no items; verification skipped."
-                )
+            state = AgentState(
+                trace_id=trace_id,
+                query=query_snapshot,
+                url_fetch_allowed=allow_url_fetch,
+            )
+            state.guardrail_notes.append(failure_note)
+            state.audit_notes.append(failure_note)
+            stage_trace = []
+            steps = 0
+            verification_attempts = 0
 
         elapsed_ms = (time.perf_counter() - start_time) * 1000.0
         state.execution_time_ms = round(elapsed_ms, 2)
 
-        # Audit final completion
         audit_logger.record_event(
             event_type="workflow_completed",
             agent_name="Orchestrator",
             payload={
                 "trace_id": trace_id,
                 "query": query.raw_query,
+                "engine": "langgraph",
                 "retrieved_count": len(state.retrieved_candidates),
                 "ranked_count": len(state.ranked_items),
                 "verification_passed": state.verification_passed,
@@ -155,6 +177,19 @@ class AgenticWorkflowOrchestrator:
             trace_id=trace_id,
             latency_ms=state.execution_time_ms,
         )
+
+        guardrails: Dict[str, Any] = {
+            "engine": "langgraph",
+            "checkpointer": type(self.checkpointer).__name__ if self.checkpointer else "none",
+            "steps": steps,
+            "max_steps": settings.agent_max_steps,
+            "verification_attempts": verification_attempts,
+            "completed_stages": [
+                str(trace.get("stage")) for trace in stage_trace if trace.get("status") == "ok"
+            ],
+            "stage_trace": stage_trace,
+            "notes": list(state.guardrail_notes),
+        }
 
         response = RecommendationResponse(
             query_id=f"qry_{uuid.uuid4().hex[:8]}",
@@ -169,7 +204,7 @@ class AgenticWorkflowOrchestrator:
             cache_hit=False,
             model_tier=state.model_tier,
             model_routing_reason=state.model_routing_reason,
-            guardrails={**guard.summary(), "notes": state.guardrail_notes},
+            guardrails=guardrails,
         )
         response_cache.set(cache_key, response.model_dump(mode="json"))
         return response

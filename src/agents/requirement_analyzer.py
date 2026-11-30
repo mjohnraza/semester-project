@@ -1,10 +1,19 @@
-"""Requirement Analysis Agent."""
+"""Requirement Analysis Agent.
+
+The deterministic lexicon/pattern parser is authoritative. When a PydanticAI
+model is configured, :class:`RequirementAdvisor` may *fill gaps* the parser
+missed (never override explicit user constraints), and only feature labels from
+the curated lexicon are accepted so the advisor cannot invent a hard filter.
+"""
 import re
 from typing import Dict, List, Optional
 
+from src.agents.ai_runtime import RequirementAdvisor
 from src.agents.base import BaseAgent
 from src.agents.state import AgentState
+from src.data.loader import catalog
 from src.models.product import ProductCategory
+from src.optimization.deterministic import deterministic_router
 from src.telemetry.otel_audit import trace_agent_execution
 
 
@@ -65,8 +74,10 @@ _FREE_PATTERN = re.compile(
 class RequirementAnalysisAgent(BaseAgent):
     """Extracts category, budget, licence, stack, and mandatory features from free text."""
 
-    def __init__(self):
+    def __init__(self, advisor: Optional[RequirementAdvisor] = None):
         super().__init__(name="RequirementAnalyzer", role="Analyze intent and constraints")
+        # Dependency injection: tests pass an advisor backed by a test model.
+        self.advisor = advisor if advisor is not None else RequirementAdvisor()
 
     @staticmethod
     def _detect_category(text: str) -> Optional[ProductCategory]:
@@ -162,6 +173,64 @@ class RequirementAnalysisAgent(BaseAgent):
         state.query.preferred_tech_stack = tech_stack
         state.query.required_features = required_features
         state.parsed_intent = parsed_intent
+
+        # Preserve Layer 1: a request the deterministic router can answer never
+        # reaches the model, including the requirement advisor.
+        deterministic_preplan = deterministic_router.plan(state.query, catalog.get_all())
+        refinement = (
+            None
+            if deterministic_preplan.handled
+            else await self.advisor.advise(
+                state.query.raw_query, parsed_intent, state.trace_id
+            )
+        )
+        if refinement is not None:
+            applied: List[str] = []
+            if detected_category is None and refinement.category is not None:
+                state.query.category = refinement.category
+                parsed_intent["detected_category"] = refinement.category.value
+                applied.append(f"category={refinement.category.value}")
+            if detected_budget is None and refinement.max_monthly_budget is not None:
+                state.query.max_monthly_budget = refinement.max_monthly_budget
+                parsed_intent["max_budget_usd"] = refinement.max_monthly_budget
+                applied.append(f"budget={refinement.max_monthly_budget}")
+            if (
+                not state.query.must_have_open_source
+                and not open_source_req
+                and refinement.must_have_open_source is True
+            ):
+                state.query.must_have_open_source = True
+                parsed_intent["must_be_open_source"] = True
+                applied.append("open_source=True")
+            for tech in refinement.preferred_tech_stack:
+                normalized = tech.strip().lower()
+                if normalized and normalized not in state.query.preferred_tech_stack:
+                    state.query.preferred_tech_stack.append(normalized)
+                    applied.append(f"tech={normalized}")
+            for feature in refinement.required_features:
+                canonical = next(
+                    (
+                        name
+                        for name in _FEATURE_LEXICON
+                        if name.casefold() == feature.strip().casefold()
+                    ),
+                    None,
+                )
+                if canonical and canonical not in state.query.required_features:
+                    state.query.required_features.append(canonical)
+                    applied.append(f"feature={canonical}")
+
+            parsed_intent["preferred_tech_stack"] = list(state.query.preferred_tech_stack)
+            parsed_intent["required_features"] = list(state.query.required_features)
+            if applied:
+                state.audit_notes.append(
+                    "PydanticAI requirement refinement applied: " + ", ".join(applied)
+                )
+            elif refinement.notes:
+                state.audit_notes.append(
+                    f"PydanticAI requirement review: {refinement.notes[:200]}"
+                )
+
         state.audit_notes.append(
             f"Parsed intent: category={parsed_intent['detected_category']}, "
             f"budget={detected_budget}, features={required_features}"

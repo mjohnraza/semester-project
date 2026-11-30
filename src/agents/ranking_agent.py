@@ -1,6 +1,13 @@
-"""Ranking agent with deterministic constraints and optional vLLM LoRA reranking."""
-import logging
+"""Ranking agent with deterministic constraints and optional vLLM LoRA reranking.
 
+The ordering itself stays with :class:`RecommendationEngine` and the optional
+vLLM LoRA adapter. PydanticAI only adds short, record-grounded notes to the
+already chosen items; it cannot reorder or add products.
+"""
+import logging
+from typing import Optional
+
+from src.agents.ai_runtime import RankingAdvisor
 from src.agents.base import BaseAgent
 from src.agents.state import AgentState
 from src.lora.vllm_client import VLLMLoRAClient, filter_hard_constraints
@@ -14,10 +21,13 @@ logger = logging.getLogger(__name__)
 class RankingAgent(BaseAgent):
     """Applies hard filters, heuristic scoring, and optional trained-LoRA reranking."""
 
-    def __init__(self):
+    def __init__(self, narrative_advisor: Optional[RankingAdvisor] = None):
         super().__init__(name="RankingAgent", role="Multi-factor ranking and grounded explanations")
         self.engine = RecommendationEngine()
         self.vllm_client = VLLMLoRAClient()
+        self.narrative_advisor = (
+            narrative_advisor if narrative_advisor is not None else RankingAdvisor()
+        )
 
     @trace_agent_execution(agent_name="RankingAgent", event_type="rank_products")
     async def process(self, state: AgentState) -> AgentState:
@@ -73,6 +83,51 @@ class RankingAgent(BaseAgent):
             item.rank = index
 
         state.ranked_items = ranked_items
+
+        # PydanticAI narrative: grounded key reasons for the top items only.
+        narrative = (
+            None
+            if state.deterministic_path
+            else await self.narrative_advisor.advise(
+                state.query.raw_query,
+            [
+                {
+                    "id": item.product.id,
+                    "name": item.product.name,
+                    "features": item.product.features[:6],
+                    "tagline": item.product.tagline[:160],
+                    "uncertain_claims": item.uncertain_claims[:4],
+                }
+                    for item in ranked_items[:3]
+                ],
+                state.trace_id,
+            )
+        )
+        if narrative is not None:
+            by_id = {item.product.id: item for item in ranked_items}
+            notes_added = 0
+            for note in narrative.notes:
+                item = by_id.get(note.product_id)
+                if item is None:
+                    continue
+                reason = " ".join(note.key_reason.split())[:240]
+                if reason and reason not in item.key_reasons:
+                    item.key_reasons = [*item.key_reasons, reason][:6]
+                    notes_added += 1
+                caution = " ".join((note.caution or "").split())[:240]
+                if caution:
+                    claim = f"Review note: {caution}"
+                    if claim not in item.uncertain_claims:
+                        item.uncertain_claims.append(claim)
+                if item.uncertain_claims:
+                    item.confidence_level = (
+                        "Medium" if len(item.uncertain_claims) == 1 else "Low"
+                    )
+            if notes_added:
+                state.audit_notes.append(
+                    f"PydanticAI ranking advisor added {notes_added} grounded notes."
+                )
+
         state.audit_notes.append(
             f"RankingAgent produced {len(ranked_items)} recommendations from "
             f"{len(eligible_candidates)} constraint-eligible candidates."

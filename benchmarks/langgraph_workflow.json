@@ -1,0 +1,85 @@
+{
+  "label": "langgraph_workflow",
+  "captured_at": "2026-11-30",
+  "queries": [
+    {
+      "query_id": "eval-1",
+      "ids": [
+        "chroma-vector-db"
+      ],
+      "ndcg_at_5": 1.0,
+      "mrr": 1.0,
+      "precision_at_1": 1.0,
+      "precision_at_3": 1.0,
+      "precision_at_5": 1.0,
+      "constraint_satisfaction": 1.0,
+      "latency_ms": 2718.88,
+      "verification_attempts": 1,
+      "stage_failures": 0,
+      "engine": "langgraph",
+      "model_adapter_used": "heuristic-fallback-vllm-error"
+    },
+    {
+      "query_id": "eval-2",
+      "ids": [
+        "firecrawl-crawler"
+      ],
+      "ndcg_at_5": 1.0,
+      "mrr": 1.0,
+      "precision_at_1": 1.0,
+      "precision_at_3": 1.0,
+      "precision_at_5": 1.0,
+      "constraint_satisfaction": 1.0,
+      "latency_ms": 2284.35,
+      "verification_attempts": 1,
+      "stage_failures": 0,
+      "engine": "langgraph",
+      "model_adapter_used": "heuristic-fallback-vllm-error"
+    },
+    {
+      "query_id": "eval-3",
+      "ids": [
+        "langgraph-agent-framework"
+      ],
+      "ndcg_at_5": 1.0,
+      "mrr": 1.0,
+      "precision_at_1": 1.0,
+      "precision_at_3": 1.0,
+      "precision_at_5": 1.0,
+      "constraint_satisfaction": 1.0,
+      "latency_ms": 2302.36,
+      "verification_attempts": 1,
+      "stage_failures": 0,
+      "engine": "langgraph",
+      "model_adapter_used": "heuristic-fallback-vllm-error"
+    },
+    {
+      "query_id": "eval-4",
+      "ids": [
+        "opentelemetry-standard"
+      ],
+      "ndcg_at_5": 1.0,
+      "mrr": 1.0,
+      "precision_at_1": 1.0,
+      "precision_at_3": 1.0,
+      "precision_at_5": 1.0,
+      "constraint_satisfaction": 1.0,
+      "latency_ms": 2279.2,
+      "verification_attempts": 1,
+      "stage_failures": 0,
+      "engine": "langgraph",
+      "model_adapter_used": "heuristic-fallback-vllm-error"
+    }
+  ],
+  "aggregate": {
+    "ndcg_at_5": 1.0,
+    "mrr": 1.0,
+    "precision_at_1": 1.0,
+    "precision_at_3": 1.0,
+    "precision_at_5": 1.0,
+    "constraint_satisfaction": 1.0,
+    "avg_latency_ms": 2396.2,
+    "verification_attempts_total": 4,
+    "agent_execution_failures": 0
+  }
+}

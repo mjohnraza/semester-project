@@ -9,8 +9,9 @@ only have a search-result snippet are labelled as such rather than "verified".
 import asyncio
 import logging
 import re
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
+from src.agents.ai_runtime import EvidenceAdvisor
 from src.agents.base import BaseAgent
 from src.agents.state import AgentState
 from src.config import settings
@@ -25,6 +26,14 @@ from src.telemetry.otel_audit import trace_agent_execution
 logger = logging.getLogger(__name__)
 
 _PRICE_RE = re.compile(r"\$\s*(\d+(?:\.\d{1,2})?)")
+
+# Claims that mean the cited source does not support the record at all. In the
+# strict retry pass these items are removed rather than returned as unsupported.
+HARD_EVIDENCE_MARKERS = (
+    "Missing or invalid official URL provenance.",
+    "Product name is not present in the captured source page.",
+    "Extracted price is not present in the captured source page.",
+)
 
 
 def _normalize(text: str) -> str:
@@ -43,8 +52,11 @@ def _evidence_text(entry: Dict[str, Any]) -> str:
 class EvidenceVerificationAgent(BaseAgent):
     """Cross-checks each recommendation against captured source evidence."""
 
-    def __init__(self):
+    def __init__(self, review_advisor: Optional[EvidenceAdvisor] = None):
         super().__init__(name="EvidenceVerifier", role="Cross-check claims, licences, and links")
+        self.review_advisor = (
+            review_advisor if review_advisor is not None else EvidenceAdvisor()
+        )
 
     async def _verify_live_cached(self, product) -> Optional[str]:
         """Re-fetch through the tool guard so repeated verification is bounded."""
@@ -90,7 +102,12 @@ class EvidenceVerificationAgent(BaseAgent):
         return None
 
     @trace_agent_execution(agent_name="EvidenceVerifier", event_type="verify_evidence")
-    async def process(self, state: AgentState) -> AgentState:
+    async def process(self, state: AgentState, *, strict: bool = False) -> AgentState:
+        """Verify ranked items.
+
+        ``strict`` is used by the bounded retry pass: items whose cited source
+        contradicts the record are removed instead of being returned with a warning.
+        """
         evidence_by_url: Dict[str, Dict[str, Any]] = {
             entry.get("url"): entry
             for entry in state.crawled_evidence
@@ -195,6 +212,65 @@ class EvidenceVerificationAgent(BaseAgent):
             product.metadata["verification_methods"] = sorted(item_methods)
             methods.update(item_methods)
 
+            if item.uncertain_claims:
+                item.confidence_level = "Medium" if len(item.uncertain_claims) == 1 else "Low"
+            else:
+                item.confidence_level = "High"
+
+        if strict:
+            def _unsupported(item) -> bool:
+                return any(
+                    marker in claim
+                    for claim in item.uncertain_claims
+                    for marker in HARD_EVIDENCE_MARKERS
+                )
+
+            kept = [item for item in state.ranked_items if not _unsupported(item)]
+            removed = len(state.ranked_items) - len(kept)
+            if removed:
+                state.audit_notes.append(
+                    f"EvidenceVerifier strict retry removed {removed} unsupported item(s)."
+                )
+            state.ranked_items = kept
+            for index, item in enumerate(state.ranked_items, start=1):
+                item.rank = index
+
+        # PydanticAI review may add concerns to the deterministically extracted
+        # ones; it can never remove a concern or mark an unsupported claim safe.
+        review_items: List[Dict[str, Any]] = [
+            {
+                "id": item.product.id,
+                "name": item.product.name,
+                "source_url": item.product.source_url,
+                "verification_methods": item.product.metadata.get("verification_methods", []),
+                "uncertain_claims": item.uncertain_claims[:6],
+            }
+            for item in state.ranked_items[:5]
+        ]
+        review = (
+            None
+            if state.deterministic_path
+            else await self.review_advisor.advise(
+                state.query.raw_query, review_items, state.trace_id
+            )
+        )
+        if review is not None:
+            by_id = {item.product.id: item for item in state.ranked_items}
+            added = 0
+            for finding in review.findings:
+                item = by_id.get(finding.product_id)
+                if item is None or finding.supported or not finding.concern:
+                    continue
+                concern = f"Model review: {' '.join(finding.concern.split())[:240]}"
+                if finding.concern and concern not in item.uncertain_claims:
+                    item.uncertain_claims.append(concern)
+                    added += 1
+            if added:
+                state.audit_notes.append(
+                    f"PydanticAI evidence review added {added} concern(s)."
+                )
+
+        for item in state.ranked_items:
             if item.uncertain_claims:
                 item.confidence_level = "Medium" if len(item.uncertain_claims) == 1 else "Low"
             else:

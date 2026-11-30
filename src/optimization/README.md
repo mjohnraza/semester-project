@@ -15,8 +15,9 @@ debugging/audit fields; the public ranker contract lives in
 - **Layer 5 — async/parallel**: already in `src/retrieval/hybrid_retriever.py`,
   `src/agents/web_researcher.py`, `src/agents/verifier_agent.py`
 - **Layer 6 — caching**: `src/optimization/cache.py`
-- **Layer 7 — guardrails/early exit**: `src/optimization/guardrails.py` and
-  `src/agents/orchestrator.py`
+- **Layer 7 — guardrails/early exit**: `src/optimization/guardrails.py` (budgets)
+  and the LangGraph nodes in `src/agents/graph.py` (stage/deadline enforcement,
+  early exit, bounded verification retries)
 
 ## Current shape of each layer
 

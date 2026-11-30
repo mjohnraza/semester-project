@@ -15,7 +15,7 @@ class AgentState(BaseModel):
     crawled_evidence: List[Dict[str, Any]] = Field(default_factory=list)
     # Server-side URL fetches are only allowed for authenticated callers.
     url_fetch_allowed: bool = False
-    retrieved_candidates: List[Tuple[Any, float]] = Field(default_factory=list)
+    retrieved_candidates: List[Tuple[DigitalProduct, float]] = Field(default_factory=list)
     ranked_items: List[RecommendationItem] = Field(default_factory=list)
     verification_passed: bool = True
     audit_notes: List[str] = Field(default_factory=list)

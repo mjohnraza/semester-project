@@ -32,6 +32,8 @@ dependencies = [
     "python-multipart>=0.0.9",
     "rich>=13.7.0",
     "PyJWT[crypto]>=2.8.0",
+    "pydantic-ai-slim[openai]>=1.0,<2",
+    "langgraph>=1.0,<2",
 ]
 
 [project.optional-dependencies]

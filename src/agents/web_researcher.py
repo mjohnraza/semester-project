@@ -4,15 +4,17 @@ import html
 import logging
 import re
 from html.parser import HTMLParser
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qs, unquote, urlparse
 
 import httpx
 
+from src.agents.ai_runtime import ResearchAdvisor
 from src.agents.base import BaseAgent
 from src.agents.state import AgentState
 from src.config import settings
 from src.data.crawler import crawler
+from src.data.loader import catalog
 from src.optimization.tool_guard import (
     RepeatedToolCallError,
     ToolOutputInvalidError,
@@ -160,8 +162,11 @@ def _extract_rating_signals(snippet: str, domain: str) -> tuple[RatingSummary | 
 class WebResearchAgent(BaseAgent):
     """Conducts live web search to discover real digital products and extract evidence."""
 
-    def __init__(self):
+    def __init__(self, research_advisor: Optional[ResearchAdvisor] = None):
         super().__init__(name="WebResearcher", role="Discover digital products via live web search")
+        self.research_advisor = (
+            research_advisor if research_advisor is not None else ResearchAdvisor()
+        )
 
     async def _search_web_products(self, query_text: str, limit: int = 8) -> List[Dict[str, str]]:
         """Search through the tool guard so repeat calls are cached and bounded."""
@@ -345,9 +350,42 @@ class WebResearchAgent(BaseAgent):
             if state.query.must_have_open_source and "open source" not in lower_q:
                 search_query += " open source"
 
-            raw_results = await self._search_web_products(search_query, limit=10)
+            # PydanticAI decides whether live research can add information and may
+            # propose up to two focused queries. The deterministic query always runs
+            # unless the advisor explicitly says the catalog is sufficient.
+            plan = await self.research_advisor.advise(
+                query_text,
+                len(catalog.get_all()),
+                bool(state.query.include_web_search),
+                state.trace_id,
+            )
+            queries = [search_query]
+            if plan is not None:
+                if not plan.should_research:
+                    state.audit_notes.append(
+                        "WebResearcher skipped live search: "
+                        f"{plan.reason or 'advisor judged the indexed catalog sufficient'}."
+                    )
+                    return state
+                for candidate_query in plan.queries[:2]:
+                    cleaned_query = " ".join(candidate_query.split())[:180]
+                    if len(cleaned_query) >= 3 and cleaned_query.casefold() not in {
+                        query.casefold() for query in queries
+                    }:
+                        queries.append(cleaned_query)
+
+            collected: List[Dict[str, str]] = []
+            seen_urls: set[str] = set()
+            for search_phrase in queries:
+                for result in await self._search_web_products(search_phrase, limit=10):
+                    url = result.get("url", "")
+                    if not url or url in seen_urls:
+                        continue
+                    seen_urls.add(url)
+                    collected.append(result)
+
             filtered_results = [
-                res for res in raw_results
+                res for res in collected
                 if not _is_non_product_result(res.get("title", ""), res.get("url", ""))
             ][:8]
             for res in filtered_results:
