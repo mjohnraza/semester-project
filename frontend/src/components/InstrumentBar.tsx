@@ -10,14 +10,15 @@ interface NavEntry {
 }
 
 const LINKS: NavEntry[] = [
-  { to: '/', label: 'Studio', end: true },
-  { to: '/vault', label: 'Vault' },
-  { to: '/history', label: 'History' },
-  { to: '/appstore', label: 'App Store' },
-  { to: '/create', label: 'Create' },
-  { to: '/evaluate', label: 'Benchmark' },
-  { to: '/audit', label: 'Audit' },
-  { to: '/lab', label: 'Lab' },
+  { to: '/',          label: 'Studio',     end: true },
+  { to: '/vault',     label: 'Vault' },
+  { to: '/history',   label: 'History' },
+  { to: '/radar',     label: 'Radar' },
+  { to: '/appstore',  label: 'App Store' },
+  { to: '/create',    label: 'Create' },
+  { to: '/evaluate',  label: 'Benchmark' },
+  { to: '/audit',     label: 'Audit' },
+  { to: '/lab',       label: 'Lab' },
 ];
 
 export const InstrumentBar: React.FC = () => (
