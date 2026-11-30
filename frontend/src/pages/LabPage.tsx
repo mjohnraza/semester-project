@@ -105,10 +105,60 @@ export const LabPage: React.FC = () => {
         </button>
 
         {trainResult && (
-          <div className="status-callout success mono" style={{ fontSize: '0.78rem' }}>
-            Status: {String(trainResult.status)} · Adapter: {String(trainResult.adapter_type)} · Train Loss:{' '}
-            {String(trainResult.train_loss)} · Eval Loss: {String(trainResult.eval_loss)} · Device:{' '}
-            {String(trainResult.device)}
+          <div className="gold-callout stack-sm" style={{ marginTop: 8 }}>
+            <div className="row-between">
+              <span className="italic-label">Training Complete</span>
+              <span className="tag tag-success">
+                {String(trainResult.status)}
+              </span>
+            </div>
+
+            {/* Time taken */}
+            <div className="row-wrap" style={{ gap: 12, marginTop: 4 }}>
+              <div className="stat-chip">
+                <span className="stat-value tabular">
+                  {trainResult.duration_seconds != null
+                    ? `${Number(trainResult.duration_seconds).toFixed(1)}s`
+                    : '—'}
+                </span>
+                <span className="stat-label">Time taken</span>
+              </div>
+              <div className="stat-chip">
+                <span className="stat-value tabular">
+                  {trainResult.train_loss != null ? Number(trainResult.train_loss).toFixed(4) : '—'}
+                </span>
+                <span className="stat-label">Train loss</span>
+              </div>
+              <div className="stat-chip">
+                <span className="stat-value tabular">
+                  {trainResult.eval_loss != null ? Number(trainResult.eval_loss).toFixed(4) : '—'}
+                </span>
+                <span className="stat-label">Eval loss</span>
+              </div>
+              <div className="stat-chip">
+                <span className="stat-value tabular">{String(trainResult.num_samples ?? '—')}</span>
+                <span className="stat-label">Samples</span>
+              </div>
+              <div className="stat-chip">
+                <span className="stat-value tabular">{String(trainResult.epochs ?? '—')}</span>
+                <span className="stat-label">Epochs</span>
+              </div>
+            </div>
+
+            {/* Detail row */}
+            <div className="mono small" style={{ fontSize: '0.75rem', marginTop: 4 }}>
+              Adapter: <strong>{String(trainResult.adapter_type ?? '—')}</strong>
+              {' · '}Device: <strong>{String(trainResult.device ?? '—')}</strong>
+              {' · '}Quantization: <strong>{String(trainResult.quantization != null ? trainResult.quantization : 'none')}</strong>
+              {' · '}Seed: <strong>{String(trainResult.random_seed != null ? trainResult.random_seed : '—')}</strong>
+            </div>
+
+            {/* Adapter path */}
+            {trainResult.adapter_path != null && (
+              <div className="mono small" style={{ fontSize: '0.72rem', opacity: 0.75 }}>
+                Saved to: {String(trainResult.adapter_path)}
+              </div>
+            )}
           </div>
         )}
       </section>
