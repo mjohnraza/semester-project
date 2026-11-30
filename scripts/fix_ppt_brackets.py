@@ -17,7 +17,7 @@ count = 0
 def repl(m):
     global count
     count += 1
-    return m.group(1) + '{"runs":[{' + m.group(2)[len('[[{'):  # noqa: E231
+    return m.group(1) + '[' + m.group(2)
 
 
 s2 = pattern.sub(repl, s)
