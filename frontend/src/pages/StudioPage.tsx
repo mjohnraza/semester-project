@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Globe, Search } from 'lucide-react';
+import { DollarSign, MessageCircle, Search, Sparkles } from 'lucide-react';
 import { apiFetch, ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { AgentPipeline } from '../components/AgentPipeline';
@@ -9,6 +9,16 @@ import { RecommendationCard } from '../components/RecommendationCard';
 import { ScopeNotice } from '../components/ScopeNotice';
 import type { DigitalProduct, RecommendationResponse, VaultItemRecord } from '../types/api';
 
+// ── Quick prompt chips ────────────────────────────────────────────────────────
+const PROMPT_CHIPS = [
+  { label: '💸 Best possible price', prompt: 'best possible price digital tool', budget: 0, oss: false },
+  { label: '🆓 Cheapest free tier', prompt: 'best tool with a free tier forever', budget: 0, oss: false },
+  { label: '🪙 Under $20/mo', prompt: 'affordable developer tool under $20', budget: 20, oss: false },
+  { label: '📦 Open-source & free', prompt: 'open-source free alternative', budget: 0, oss: true },
+  { label: '🎯 Lowest paid plan', prompt: 'cheapest paid plan professional SaaS', budget: 50, oss: false },
+];
+
+// ── Example searches ──────────────────────────────────────────────────────────
 const EXAMPLES = [
   {
     label: 'Open-source Vector DB',
@@ -39,10 +49,12 @@ export const StudioPage: React.FC = () => {
   const canRecommend = hasScope('run:recommend');
   const canSave = hasScope('write:saved');
   const firstName = user?.name?.split(' ')[0] || 'there';
+  const promptRef = useRef<HTMLInputElement>(null);
 
   const [prompt, setPrompt] = useState(searchParams.get('q') || '');
   const [category, setCategory] = useState<string>('');
   const [budget, setBudget] = useState<number>(0);
+  const [priceInput, setPriceInput] = useState<string>('');   // the typed $ value
   const [mustOss, setMustOss] = useState<boolean>(false);
   const [includeWebSearch, setIncludeWebSearch] = useState<boolean>(true);
   const [showTrace, setShowTrace] = useState<boolean>(false);
@@ -51,6 +63,18 @@ export const StudioPage: React.FC = () => {
   const [result, setResult] = useState<RecommendationResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+
+  // ── sync slider ↔ text input ──────────────────────────────────────────────
+  const handleSliderChange = (val: number) => {
+    setBudget(val);
+    setPriceInput(val === 0 ? '' : String(val));
+  };
+  const handlePriceInput = (raw: string) => {
+    setPriceInput(raw);
+    const parsed = parseFloat(raw);
+    if (!isNaN(parsed) && parsed >= 0) setBudget(Math.min(parsed, 500));
+    else if (raw === '') setBudget(0);
+  };
 
   useEffect(() => {
     apiFetch<{ items: VaultItemRecord[] }>('/api/vault')
@@ -83,6 +107,14 @@ export const StudioPage: React.FC = () => {
     const activeOss = override?.oss ?? mustOss;
     const maxBudget = activeBudgetVal > 0 ? activeBudgetVal : activeOss ? 0.0 : null;
 
+    // Auto-inject price intent when user is hunting for cheapest options
+    const pricedPrompt =
+      (maxBudget !== null && maxBudget === 0 && !activeOss)
+        ? `${activePrompt} free cheapest best price`
+        : (maxBudget !== null && maxBudget > 0 && maxBudget < 30)
+          ? `${activePrompt} affordable under $${maxBudget}`
+          : activePrompt;
+
     setPipelineStatus('running');
     setErrorMsg(null);
 
@@ -90,7 +122,7 @@ export const StudioPage: React.FC = () => {
       const data = await apiFetch<RecommendationResponse>('/api/recommend', {
         method: 'POST',
         body: JSON.stringify({
-          raw_query: activePrompt,
+          raw_query: pricedPrompt,
           category: activeCategory,
           max_monthly_budget: maxBudget,
           must_have_open_source: activeOss,
@@ -141,7 +173,7 @@ export const StudioPage: React.FC = () => {
         <h1>Find Digital Products</h1>
         <DiamondRule />
         <p className="intro">
-          Search across live web results and verified catalog entries to get ranked digital product recommendations.
+          Search across live web results and verified catalog entries — ranked by price, relevance, and fit.
         </p>
       </header>
 
@@ -153,6 +185,35 @@ export const StudioPage: React.FC = () => {
         />
       ) : (
         <section className="tool-panel stack-md">
+
+          {/* ── Chat-style prompt chips ──────────────────────────────── */}
+          <div>
+            <div className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+              <MessageCircle size={13} color="var(--gold)" />
+              Quick prompts
+            </div>
+            <div className="row-wrap" style={{ gap: 8 }}>
+              {PROMPT_CHIPS.map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  className="btn-sm"
+                  style={{ borderRadius: 999, fontWeight: 500 }}
+                  onClick={() => {
+                    setPrompt(chip.prompt);
+                    setBudget(chip.budget);
+                    setPriceInput(chip.budget === 0 ? '' : String(chip.budget));
+                    setMustOss(chip.oss);
+                    void runSearch({ prompt: chip.prompt, category, budget: chip.budget, oss: chip.oss });
+                  }}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* ── Main search bar ──────────────────────────────────────── */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -168,11 +229,12 @@ export const StudioPage: React.FC = () => {
                 style={{ position: 'absolute', left: 13, top: 13 }}
               />
               <input
+                ref={promptRef}
                 id="studioPrompt"
                 className="input"
                 style={{ paddingLeft: 38 }}
                 type="text"
-                placeholder="e.g. best open-source vector database, AI video editor, cloud CRM..."
+                placeholder="e.g. best open-source vector database, AI video editor, cheapest CRM..."
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
               />
@@ -182,11 +244,12 @@ export const StudioPage: React.FC = () => {
               className="btn-primary"
               disabled={pipelineStatus === 'running' || !prompt.trim()}
             >
-              <Globe size={15} />
-              {pipelineStatus === 'running' ? 'Searching Web...' : 'Search Products'}
+              <Sparkles size={15} />
+              {pipelineStatus === 'running' ? 'Searching...' : 'Find Products'}
             </button>
           </form>
 
+          {/* ── Filters ─────────────────────────────────────────────── */}
           <div className="grid-3">
             <div>
               <label className="field-label" htmlFor="studioCategory">
@@ -208,27 +271,50 @@ export const StudioPage: React.FC = () => {
               </select>
             </div>
 
+            {/* Price / budget column */}
             <div>
-              <label className="field-label" htmlFor="studioBudget">
-                Max Budget:{' '}
+              <label className="field-label" htmlFor="studioPrice">
+                Max Price{' '}
                 <strong style={{ color: 'var(--gold)' }}>
                   {budget === 0
-                    ? mustOss
-                      ? 'Free ($0, OSS only)'
-                      : 'No limit'
+                    ? mustOss ? 'Free (OSS only)' : 'Any price'
                     : `$${budget}/mo`}
                 </strong>
               </label>
-              <input
-                id="studioBudget"
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                value={budget}
-                onChange={(e) => setBudget(Number(e.target.value))}
-                style={{ width: '100%', marginTop: 8 }}
-              />
+              {/* numeric $ input + slider together */}
+              <div className="row-wrap" style={{ gap: 8, marginTop: 6, alignItems: 'center' }}>
+                <div style={{ position: 'relative', width: 110, flexShrink: 0 }}>
+                  <DollarSign
+                    size={13}
+                    color="var(--ink-soft)"
+                    style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)' }}
+                  />
+                  <input
+                    id="studioPrice"
+                    className="input"
+                    style={{ paddingLeft: 26, fontSize: '0.88rem', height: 38 }}
+                    type="number"
+                    min={0}
+                    max={500}
+                    step={5}
+                    placeholder="e.g. 20"
+                    value={priceInput}
+                    onChange={(e) => handlePriceInput(e.target.value)}
+                  />
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={200}
+                  step={5}
+                  value={budget}
+                  onChange={(e) => handleSliderChange(Number(e.target.value))}
+                  style={{ flex: 1, minWidth: 60 }}
+                />
+              </div>
+              <div className="small" style={{ marginTop: 4, opacity: 0.65 }}>
+                {budget === 0 ? 'No price limit — show all' : `Rank products ≤ $${budget}/mo highest`}
+              </div>
             </div>
 
             <div className="row-wrap" style={{ alignItems: 'flex-end', paddingBottom: 6, gap: 16 }}>
@@ -251,8 +337,9 @@ export const StudioPage: React.FC = () => {
             </div>
           </div>
 
+          {/* ── Example searches ─────────────────────────────────────── */}
           <div className="example-row">
-            <span className="small">Try:</span>
+            <span className="small">More examples:</span>
             {EXAMPLES.map((ex) => (
               <button
                 key={ex.label}
@@ -262,6 +349,7 @@ export const StudioPage: React.FC = () => {
                   setPrompt(ex.prompt);
                   setCategory(ex.category);
                   setBudget(ex.budget);
+                  setPriceInput(ex.budget === 0 ? '' : String(ex.budget));
                   setMustOss(ex.oss);
                   void runSearch(ex);
                 }}

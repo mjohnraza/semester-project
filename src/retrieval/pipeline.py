@@ -59,6 +59,13 @@ QUERY_SYNONYMS: Dict[str, Tuple[str, ...]] = {
     "database": ("db", "storage", "store"),
     "auth": ("authentication", "identity", "login"),
     "analytics": ("metrics", "tracking", "insights"),
+    "cheap": ("free", "open source", "freemium"),
+    "cheapest": ("free", "open source", "lowest price"),
+    "affordable": ("free", "freemium", "budget"),
+    "free": ("open source", "free tier", "no cost"),
+    "price": ("pricing", "cost", "budget"),
+    "pricing": ("price", "cost", "tier"),
+    "budget": ("affordable", "cheap", "free"),
 }
 
 _WHITESPACE_RE = re.compile(r"\s+")
