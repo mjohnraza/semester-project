@@ -77,7 +77,7 @@
 - `background: var(--surface-alt); border: 1px solid var(--rule); backdrop-filter: blur(6px);`
 - `padding: 12px 20px;`
 - Houses:
-  - Brand mark + workspace navigation tabs (`I. Studio`, `II. Vault`, `III. History`, `IV. Catalog`, `V. App Store`, `VI. Create`, `VII. Benchmark`, `VIII. Audit`, `IX. Lab`)
+  - Brand mark + workspace navigation tabs (`I. Studio`, `II. Vault`, `III. History`, `IV. App Store`, `V. Create`, `VI. Benchmark`, `VII. Audit`, `VIII. Lab`)
   - Roman numeral index per tab in `Fraunces` tabular numerals.
 
 ### 4.3 Diamond Rule Ornament (`.rule-orn`)
@@ -142,7 +142,6 @@
 | Route / View | Primary Motif Used | Purpose |
 | :--- | :--- | :--- |
 | `/` (Studio) | `.timer` + `.tool-panel` + `.need` (I–V) + `.flashcard-answer` | Multi-agent recommendation studio with constraint filters, 5-stage pipeline indicator, grounded rationale callouts, and user shortlist saving |
-| `/catalog` | `.tool-panel` + hairline data grid | Verified digital product catalog explorer + Saved Shortlist |
 | `/evaluate` | `blockquote` + hairline comparison matrix | Comparative Benchmark (Baseline Zero-shot vs Hybrid RAG vs Fine-Tuned LoRA + RAG) |
 | `/audit` | `.tool-panel` + monospace trace feed | OpenTelemetry Audit Trail inspector with trace filtering & latency readouts |
 | `/lab` | `.tool-panel` + `.flashcard-answer` | Guarded-HTTP web crawler & LoRA adapter training controls |

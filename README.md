@@ -127,7 +127,6 @@ The FastAPI app serves the built React SPA (`frontend/dist`) at `/`, so one orig
 | `/` | Opportunity radar: scan app categories across storefronts and rank phrase-market pairs |
 | `/vault` | Saved products |
 | `/history` | Past recommendation runs |
-| `/catalog` | Verified product catalog with recommendation search |
 | `/create` | Draft a new catalog product from a brief |
 | `/appstore` | App Store intelligence: apps, keyword boards, checks, and market queries |
 | `/lab` | LoRA adapter status and training controls |

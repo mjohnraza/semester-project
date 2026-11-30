@@ -3,7 +3,6 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { InstrumentBar } from './components/InstrumentBar';
 
 const AuditPage = lazy(() => import('./pages/AuditPage').then((m) => ({ default: m.AuditPage })));
-const CatalogPage = lazy(() => import('./pages/CatalogPage').then((m) => ({ default: m.CatalogPage })));
 const EvaluatePage = lazy(() => import('./pages/EvaluatePage').then((m) => ({ default: m.EvaluatePage })));
 const HistoryPage = lazy(() => import('./pages/HistoryPage').then((m) => ({ default: m.HistoryPage })));
 const LabPage = lazy(() => import('./pages/LabPage').then((m) => ({ default: m.LabPage })));
@@ -23,7 +22,6 @@ const RoutedContent: React.FC = () => {
         <Route path="/" element={<StudioPage />} />
         <Route path="/vault" element={<VaultPage />} />
         <Route path="/history" element={<HistoryPage />} />
-        <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/create" element={<CreatePage />} />
         <Route path="/appstore" element={<AppStorePage />} />
         <Route path="/lab" element={<LabPage />} />
