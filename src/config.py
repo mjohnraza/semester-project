@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     otel_enable_audit_log: bool = True
     otel_audit_log_file: str = "audit_telemetry.log"
 
+    # Google Gemini API key for AI draft generation. When set, the /api/draft/generate
+    # endpoint uses Gemini to expand product briefs. When unset, a deterministic
+    # rule-based draft is produced locally so the feature still works offline.
+    gemini_api_key: Optional[str] = None
+
     # Firecrawl & web fetching (no Playwright/MCP browser dependency is shipped)
     firecrawl_api_key: Optional[str] = None
     # Live DuckDuckGo/Firecrawl discovery. Off in tests and offline deployments.

@@ -62,19 +62,67 @@ _CRAWL_LIMITER = SlidingWindowRateLimiter(settings.crawl_rate_limit_per_minute, 
 
 
 # ---------------------------------------------------------------------------
-# Free open-source AI draft generation (HuggingFace Inference API, no key)
+# AI draft generation (Google Gemini when a key is configured, otherwise a
+# deterministic rule-based draft so the feature still works offline).
 # ---------------------------------------------------------------------------
 
 class DraftRequest(BaseModel):
     brief: str
 
 
+def _build_rule_based_draft(brief: str) -> Dict[str, Any]:
+    """Produce a draft concept from the brief using only local heuristics.
+
+    Used when no Gemini API key is configured (or the model is unreachable) so
+    the AI Draft Studio still works offline without any external dependency.
+    """
+    text = brief.strip()
+    first_line = text.splitlines()[0].strip() if text else ""
+    words = first_line.split()
+    name = (" ".join(words[:3]) + " (Draft)") if len(words) >= 2 else "Untitled Draft Product"
+    tagline = first_line if first_line else "A digital product to create"
+    if len(tagline) > 70:
+        tagline = tagline[:67] + "..."
+    description = (
+        f"{name} is a {first_line.lower() if first_line else 'digital product'}. "
+        "It helps users accomplish their goal with a simple, focused experience."
+    )
+    features = [
+        "Core experience built around your brief",
+        "Simple, focused user interface",
+        "Freemium pricing with a free tier",
+        "Works on desktop and mobile",
+    ]
+    return {
+        "name": name,
+        "tagline": tagline,
+        "description": description,
+        "features": features,
+        "image_prompt": f"A clean product screenshot of {name}, modern UI, soft lighting",
+        "image_url": None,
+        "source": "local",
+    }
+
+
+def _parse_json_from_text(text: str) -> Dict[str, Any]:
+    import json as _json
+    import re
+
+    match = re.search(r"\\{[\s\\S]*\\}", text)
+    if not match:
+        raise ValueError("Model returned non-JSON output")
+    return _json.loads(match.group(0))
+
+
 @router.post("/draft/generate")
 async def generate_draft(req: DraftRequest):
     """
-    Call HuggingFace free Inference API to expand a brief into a full product concept.
-    Uses mistralai/Mistral-7B-Instruct-v0.3 — no API key needed for free tier.
-    Returns: { name, tagline, description, features, image_url }
+    Expand a product brief into a full product concept.
+
+    Uses Google Gemini (gemini-2.0-flash) when ``GEMINI_API_KEY`` is configured.
+    Otherwise falls back to a deterministic rule-based draft generated locally,
+    so the AI Draft Studio works offline without any API key or network access.
+    Returns: { name, tagline, description, features, image_prompt, image_url, source }
     """
     import httpx
 
@@ -82,65 +130,76 @@ async def generate_draft(req: DraftRequest):
     if not brief:
         raise HTTPException(status_code=422, detail="brief is required")
 
-    prompt = (
-        f"[INST] You are a product designer. Given this idea:\n\"{brief}\"\n\n"
-        "Return ONLY valid JSON with these fields:\n"
-        "- name: short catchy product name (3-5 words)\n"
-        "- tagline: one sentence pitch (max 15 words)\n"
-        "- description: 2-3 sentence product description\n"
-        "- features: list of 4 key features (strings)\n"
-        "- image_prompt: a vivid 10-word prompt for an image of this product\n\n"
-        "Output only the JSON object, no markdown, no explanation. [/INST]"
-    )
-
-    hf_url = "https://api-inference.huggingface.co/models/mistralai/Mistral-7B-Instruct-v0.3"
-    payload = {
-        "inputs": prompt,
-        "parameters": {
-            "max_new_tokens": 400,
-            "temperature": 0.7,
-            "return_full_text": False,
-        },
-    }
-
-    try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.post(hf_url, json=payload)
-        if resp.status_code == 503:
-            raise HTTPException(status_code=503, detail="HuggingFace model is loading, try again in 20s")
-        if resp.status_code != 200:
-            raise HTTPException(status_code=502, detail=f"HuggingFace returned {resp.status_code}")
-
-        raw = resp.json()
-        text = raw[0]["generated_text"] if isinstance(raw, list) else str(raw)
-
-        # Extract JSON from response
-        import json as _json
-        import re
-        match = re.search(r"\{[\s\S]*\}", text)
-        if not match:
-            raise HTTPException(status_code=502, detail="Model returned non-JSON output")
-        data = _json.loads(match.group(0))
-
-        # Build Pollinations image URL from image_prompt
-        image_prompt = data.get("image_prompt", brief[:80])
-        from urllib.parse import quote
-        image_url = f"https://image.pollinations.ai/prompt/{quote(image_prompt)}?width=800&height=400&nologo=true"
-
-        return {
-            "name": data.get("name", "Draft Product"),
-            "tagline": data.get("tagline", ""),
-            "description": data.get("description", brief),
-            "features": data.get("features", []),
-            "image_prompt": image_prompt,
-            "image_url": image_url,
+    gemini_key = settings.gemini_api_key
+    if gemini_key:
+        prompt = (
+            "You are a product designer. Given this idea:\n"
+            + brief + "\n\n"
+            "Return ONLY valid JSON with these fields:\n"
+            "- name: short catchy product name (3-5 words)\n"
+            "- tagline: one sentence pitch (max 15 words)\n"
+            "- description: 2-3 sentence product description\n"
+            "- features: list of 4 key features (strings)\n"
+            "- image_prompt: a vivid 10-word prompt for an image of this product\n\n"
+            "Output only the JSON object, no markdown, no explanation."
+        )
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.7,
+                "maxOutputTokens": 600,
+            },
         }
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                resp = await client.post(url, params={"key": gemini_key}, json=payload)
+            if resp.status_code != 200:
+                logger.warning("Gemini returned %s: %s", resp.status_code, resp.text[:200])
+                data = _build_rule_based_draft(brief)
+                data["source"] = "local"
+                return _finalize_draft(data, brief)
+            raw = resp.json()
+            text = (
+                raw["candidates"][0]["content"]["parts"][0]["text"]
+                if raw.get("candidates")
+                else ""
+            )
+            data = _parse_json_from_text(text)
+            data["source"] = "gemini"
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.warning("Gemini draft generation failed: %s", exc)
+            data = _build_rule_based_draft(brief)
+            data["source"] = "local"
 
-    except HTTPException:
-        raise
-    except Exception as exc:
-        logger.warning("Draft generation failed: %s", exc)
-        raise HTTPException(status_code=502, detail=f"Draft generation failed: {exc}") from exc
+        return _finalize_draft(data, brief)
+
+    # No Gemini key configured — deterministic local draft.
+    data = _build_rule_based_draft(brief)
+    return _finalize_draft(data, brief)
+
+
+def _finalize_draft(data: Dict[str, Any], brief: str) -> Dict[str, Any]:
+    """Attach the image URL and normalize the response shape."""
+    from urllib.parse import quote
+
+    image_prompt = data.get("image_prompt", brief[:80])
+    image_url = data.get("image_url")
+    if not image_url:
+        image_url = (
+            f"https://image.pollinations.ai/prompt/{quote(image_prompt)}"
+            + "?width=800&height=400&nologo=true"
+        )
+    return {
+        "name": data.get("name", "Draft Product"),
+        "tagline": data.get("tagline", ""),
+        "description": data.get("description", brief),
+        "features": data.get("features", []),
+        "image_prompt": image_prompt,
+        "image_url": image_url,
+        "source": data.get("source", "local"),
+    }
 
 
 def _internal_error(context: str, exc: Exception) -> HTTPException:
