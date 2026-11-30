@@ -35,7 +35,7 @@ export const EvaluatePage: React.FC = () => {
   return (
     <div className="stack-lg">
       <header>
-        <h1>Comparative Evaluation</h1>
+        <h1>Benchmark</h1>
         <DiamondRule />
         <p className="intro">
           Metrics measured on this run over the fixed four-query benchmark. Latency is timed per arm;

@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, Users } from 'lucide-react';
+import { RefreshCw, Shield, Users } from 'lucide-react';
 import { apiFetch, ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { DiamondRule } from '../components/DiamondRule';
 import type { UserPublic, UserRole } from '../types/api';
 
 export const AccessPage: React.FC = () => {
-  const { hasScope, refreshSession, logout } = useAuth();
+  const { user, hasScope, refreshSession, logout } = useAuth();
   const isAdmin = hasScope('admin:users');
 
   const [users, setUsers] = useState<UserPublic[]>([]);
@@ -115,11 +115,75 @@ export const AccessPage: React.FC = () => {
           </div>
         </section>
       ) : (
-        <div className="tool-panel">
-          <p className="small" style={{ margin: 0 }}>
-            Role permissions for this workspace are managed by an administrator.
-          </p>
-        </div>
+        /* ── Non-admin: Your Profile ───────────────────────────────────── */
+        <section className="stack-md">
+          <div className="row-wrap">
+            <Shield size={18} color="var(--gold)" />
+            <h2 style={{ margin: 0 }}>Your Profile</h2>
+          </div>
+
+          {user ? (
+            <div className="tool-panel stack-md" style={{ maxWidth: 560 }}>
+              {/* Avatar + name */}
+              <div className="row-wrap" style={{ gap: 14, alignItems: 'center' }}>
+                <div
+                  style={{
+                    width: 52,
+                    height: 52,
+                    borderRadius: '50%',
+                    background: 'var(--gold)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 700,
+                    fontSize: '1.4rem',
+                    color: '#fff',
+                    flexShrink: 0,
+                  }}
+                >
+                  {(user.name || user.email || '?')[0].toUpperCase()}
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>{user.name || '—'}</div>
+                  <div className="mono small" style={{ opacity: 0.7 }}>{user.email}</div>
+                </div>
+              </div>
+
+              <DiamondRule />
+
+              {/* Detail rows */}
+              <dl style={{ display: 'grid', gridTemplateColumns: '140px 1fr', rowGap: 10, margin: 0 }}>
+                <dt className="small" style={{ opacity: 0.6, alignSelf: 'center' }}>Role</dt>
+                <dd style={{ margin: 0 }}>
+                  <span className="tag tag-gold" style={{ textTransform: 'capitalize' }}>{user.role}</span>
+                </dd>
+
+                <dt className="small" style={{ opacity: 0.6, alignSelf: 'center' }}>Provider</dt>
+                <dd className="mono small" style={{ margin: 0 }}>
+                  {user.provider === 'google' ? '🔵 Google' : user.provider === 'github' ? '⚫ GitHub' : '📧 Email'}
+                </dd>
+
+                <dt className="small" style={{ opacity: 0.6, alignSelf: 'flex-start', paddingTop: 2 }}>Scopes</dt>
+                <dd style={{ margin: 0, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                  {(user.scopes ?? []).map((s) => (
+                    <span key={s} className="tag" style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)' }}>{s}</span>
+                  ))}
+                </dd>
+              </dl>
+
+              <DiamondRule />
+
+              <p className="small" style={{ opacity: 0.65, margin: 0 }}>
+                Role permissions for this workspace are managed by an administrator.
+                Contact your admin to request elevated access.
+              </p>
+            </div>
+          ) : (
+            <div className="tool-panel">
+              <p className="small" style={{ margin: 0 }}>Not signed in.</p>
+            </div>
+          )}
+        </section>
       )}
     </div>
   );
