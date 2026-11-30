@@ -12,7 +12,8 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from src.appstore.service import AppStoreService, appstore_service
+from src.appstore.scoring import STOPWORDS, _SIBLING_WORDS
+from src.appstore.service import AppStoreService, appstore_service, market_scan
 from src.auth.dependencies import require_scopes
 from src.auth.rate_limit import SlidingWindowRateLimiter, client_key
 from src.config import settings
@@ -219,3 +220,51 @@ async def query_market(
         )
     except Exception as exc:  # noqa: BLE001
         raise _error(exc) from exc
+
+
+class OpportunityQuery(BaseModel):
+    categories: List[str] = Field(..., description="Candidate themes to scan for underserved opportunities")
+    storefronts: Optional[List[str]] = None
+    max_phrases_per_market: int = Field(default=30, ge=1, le=100)
+    force: bool = False
+
+
+@router.post("/opportunities")
+async def scan_opportunities(
+    payload: OpportunityQuery,
+    request: Request,
+    user: AuthenticatedUser = Depends(require_scopes("read:products")),
+):
+    """Cross-market radar: find underserved app categories and keywords.
+
+    Runs one search per category in each requested storefront (us, de, jp by
+    default), aggregates demand/difficulty/density measurements, scores every
+    phrase-per-market combination with :func:`market_opportunity`, and returns
+    a ranked list of opportunities with a verdict and rationale. The UI uses the
+    score, verdict and reason to decide where to build, not which product to buy.
+    """
+    _throttle(request, user)
+    try:
+        categories = [c for c in payload.categories if c.strip()]
+        storefronts = payload.storefronts or ["us", "de", "jp"]
+        result = await _service().scan_opportunities(
+            user.user_id,
+            categories,
+            storefronts=storefronts,
+            max_phrases_per_market=payload.max_phrases_per_market,
+            force=payload.force,
+        )
+        return {
+            "categories": payload.categories,
+            "storefronts": storefronts,
+            "top": result["top"],
+            "by_decision": result["by_decision"],
+            "errors": result["errors"],
+            "latency": result["latency"],
+            "note": result["note"],
+        }
+    except Exception as exc:  # noqa: BLE001
+        raise _error(exc) from exc
+
+
+    # ---------------------------------------------------------------- helpers

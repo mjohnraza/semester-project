@@ -384,6 +384,35 @@ export interface AppStoreQueryMarket {
   result_count: number;
 }
 
+export interface OpportunityTopItem {
+  category: string;
+  phrase: string;
+  storefront: { code: string; name: string; language: string; flag: string };
+  score: number;
+  opportunity: string;
+  verdict: AppStoreVerdict;
+  demand_score: number | null;
+  difficulty_score: number | null;
+  density: number | null;
+  rank: number | null;
+  reason: string;
+  checked_at?: string;
+}
+
+export interface OpportunityByDecision {
+  [key: string]: OpportunityTopItem[];
+}
+
+export interface AppStoreOpportunityScan {
+  categories: string[];
+  storefronts: string[];
+  top: OpportunityTopItem[];
+  by_decision: OpportunityByDecision;
+  errors: Record<string, { storefront: string; error: string }[]>;
+  latency: string | null;
+  note: string;
+}
+
 export interface AppStoreQueryResult {
   query: string;
   normalized: string;

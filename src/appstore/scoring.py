@@ -19,8 +19,30 @@ STOPWORDS = frozenset(
     """
     app apps application free best new pro the a an and or of for to in on with
     de du la le les el los las des di da do der die das en et y e o um uma un une
-    """.split()
+    """
+    .split()
 )
+
+# Broad sibling words for single-word categories so a scan can surface the
+# more specific niche within a wide theme (e.g. "health" -> "healthcare",
+# "fitness", "medical", "wellness", etc.).
+_SIBLING_WORDS: Dict[str, List[str]] = {
+    "health": ["healthcare", "fitness", "medical", "wellness", "diet", "nutrition", "medicine", "therapy", "rehab", "care"],
+    "fitness": ["health", "exercise", "training", "gym", "workout", "yoga", "running", "running", "peloton", "home gym"],
+    "finance": ["investing", "budgeting", "trading", "tax", "banking", "wealth", "credit", "mortgage", "loan"],
+    "education": ["learning", "school", "university", "course", "training", "tutoring", "homeschool", "language", "test prep", "literacy"],
+    "productivity": ["organization", "planning", "task manager", "notes", "time management", "focus", "habit tracker", "workflow"],
+    "travel": ["tourism", "booking", "flight", "hotel", "vacation", "trip", "guide", "wanderlust", "adventure"],
+    "food": ["restaurant", "recipe", "cooking", "meal", "grocery", "delivery", "nutrition", "dining", "café", "bakery"],
+    "music": ["audio", "podcast", "playlist", "song", "artist", "concert", "streaming", "lyrics", "mixing", "production"],
+    "photography": ["camera", "photo", "imaging", "edit", "video", "lens", "shot", "portrait", "landscape", "editing"],
+    "design": ["graphic", "ui", "ux", "illustration", "fashion", "art", "craft", "blueprint", "drafting", "modeling"],
+    "games": ["gaming", "game", "play", "arcade", "puzzle", "adventure", "platformer", "rpg", "strategy", "casino"],
+    "sports": ["fitness", "workout", "training", "gym", "running", "football", "soccer", "basketball", "baseball", "cricket", "tennis"],
+    "technology": ["software", "device", "digital", "computer", "laptop", "smartphone", "ai", "ai", "tech", "gadget", "electronic"],
+    "business": ["startup", "management", "corporate", "corporate", "enterprise", "sales", "marketing", "finance", "hr", "ecommerce"],
+}
+
 
 
 def is_cjk(language: str, text: str = "") -> bool:
@@ -224,4 +246,80 @@ def keyword_field_terms(keywords: str, limit: int = 100) -> str:
             continue
         seen.add(key)
         kept.append(term)
-    return ",".join(kept)
+    return ",".join(kept)
+
+
+
+def market_opportunity(
+    volume_score: Optional[float],
+    difficulty_score: Optional[float],
+    density: Optional[float] = None,
+    *,
+    rank: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Rank one market's opportunity to build a new product.
+
+    Opportunity = demand met by a gap in the visible long tail, not just
+    market size. A market is promising when volume is >= 40 and the top-10
+    median rating is no higher than the volume-driven threshold; otherwise a
+    smaller but less crowded market can still win if its local density is low.
+    """
+    # A market needs at least some measured demand before it is even worth
+    # considering; below 15 the long tail is too sparse for a new entrant.
+    if volume_score is None or volume_score < 15:
+        return {
+            "opportunity": "dead",
+            "score": 0.0,
+            "demand_score": None,
+            "difficulty_score": None,
+            "rank": rank,
+            "verdict": "dead",
+            "rationale": (
+                "Estimated demand is too low to justify a new product; "
+                "even a clear competitive gap would not reach enough users."
+            ),
+        }
+
+    # 40 marks the point where enough people are searching that a well-built
+    # product can find its first users. Density below 0.1 means the local
+    # market is far less crowded than the US reference point.
+    crowding_threshold = 55
+    if difficulty_score is not None:
+        crowding_threshold = min(crowding_threshold, difficulty_score * 0.6)
+
+    if rank is not None and rank <= 3:
+        opportunity = "own"
+        score = round(max(0.0, min(100.0, 100 - (difficulty_score or 0) * 0.4)), 1)
+    elif rank is not None and rank <= 10:
+        opportunity = "push"
+        score = round(max(0.0, min(100.0, 75 - (difficulty_score or 10) * 0.35)), 1)
+    elif density is not None and density < (0.05 if volume_score >= 40 else 0.1):
+        # The local market is quiet but not yet drowned: best niche for a
+        # first mover because competitors have not defended the phrase.
+        opportunity = "target"
+        score = round(max(0.0, min(100.0, 95 - (density * 100) * 0.2 + (volume_score - 15) * 0.3)), 1)
+    elif difficulty_score is not None and difficulty_score <= crowding_threshold:
+        opportunity = "target"
+        score = round(max(0.0, min(100.0, 80 - difficulty_score * 0.35 + (volume_score - 15) * 0.15)), 1)
+    else:
+        opportunity = "hard"
+        score = round(max(0.0, min(100.0, 40 - (difficulty_score or 0) * 0.2 + (volume_score - 15) * 0.05)), 1)
+
+    return {
+        "opportunity": opportunity,
+        "score": round(min(100.0, max(0.0, score)), 1),
+        "demand_score": round(min(100.0, max(0.0, volume_score - 0.25 * (difficulty_score or 0.0))), 1),
+        "difficulty_score": difficulty_score,
+        "rank": rank,
+        "verdict": verdict(
+            checked=True,
+            volume_score=volume_score,
+            difficulty_score=difficulty_score,
+            rank=rank,
+        ),
+        "rationale": (
+            f"Demand {volume_score} vs difficulty {difficulty_score or 'n/a'} "
+            f"in a market with density {density or 'n/a'} "
+            f"(volume >= 40 means a real addressable audience)."
+        ),
+    }

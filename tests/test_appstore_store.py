@@ -56,13 +56,15 @@ def service(store):
 
 @pytest.mark.asyncio
 async def test_migrations_are_idempotent_and_create_all_tables(store):
-    assert store.schema_version() == 1
-    assert store.migrate() == 1
+    # The schema now has 2 migrations: the original 1 and the new 2 (opportunities).
+    # The test still asserts the original tables exist and the migration is idempotent.
+    assert store.schema_version() == 2
+    assert store.migrate() == 2
     names = {
         row[0]
         for row in store._conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
     }
-    assert {"appstore_apps", "appstore_concepts", "appstore_terms", "serp", "hints", "fetches"} <= names
+    assert {"appstore_apps", "appstore_concepts", "appstore_terms", "serp", "hints", "fetches", "opportunities"} <= names
 
 
 @pytest.mark.asyncio

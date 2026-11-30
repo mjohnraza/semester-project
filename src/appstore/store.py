@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from src.config import settings
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _MIGRATIONS: Dict[int, str] = {
     1: """
@@ -79,6 +79,7 @@ _MIGRATIONS: Dict[int, str] = {
         PRIMARY KEY (user_id, text, storefront, day)
     );
 
+    
     CREATE TABLE IF NOT EXISTS hints (
         user_id TEXT NOT NULL,
         text TEXT NOT NULL,
@@ -100,11 +101,31 @@ _MIGRATIONS: Dict[int, str] = {
         error TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_appstore_fetches_at ON fetches(user_id, at);
+        """,
+    2: """
+    CREATE TABLE IF NOT EXISTS opportunities (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        category TEXT NOT NULL,
+        keyword TEXT NOT NULL,
+        storefront TEXT NOT NULL,
+        volume REAL,
+        difficulty REAL,
+        density REAL,
+        rank INTEGER,
+        opportunity TEXT NOT NULL,
+        score REAL,
+        created_at TEXT NOT NULL,
+        UNIQUE (user_id, category, keyword, storefront)
+    );
+    CREATE INDEX IF NOT EXISTS idx_opportunities_category
+        ON opportunities(user_id, category, score);
+    CREATE INDEX IF NOT EXISTS idx_opportunities_storefront
+        ON opportunities(user_id, storefront);
     """,
 }
 
-
-def _now() -> str:
+def _now() -> str: 
     return datetime.now(timezone.utc).isoformat()
 
 
@@ -481,6 +502,70 @@ class AppStoreStore:
                 (user_id, min(limit, 200)),
             ).fetchall()
         return [_row(row) for row in rows]
+
+    # ------------------------------------------------------------- opportunity
+    def save_opportunity(
+        self,
+        user_id: str,
+        category: str,
+        keyword: str,
+        storefront: str,
+        *,
+        volume: Optional[float] = None,
+        difficulty: Optional[float] = None,
+        density: Optional[float] = None,
+        rank: Optional[int] = None,
+        opportunity: str,
+        score: float,
+    ) -> Dict[str, Any]:
+        """Persist one cross-market opportunity measurement."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO opportunities
+                    (user_id, category, keyword, storefront, volume, difficulty, density, rank,
+                     opportunity, score, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(user_id, category, keyword, storefront) DO UPDATE SET
+                    volume=excluded.volume, difficulty=excluded.difficulty, density=excluded.density,
+                    rank=excluded.rank, opportunity=excluded.opportunity, score=excluded.score
+                """,
+                (
+                    user_id, category, keyword, storefront.lower(),
+                    volume, difficulty, density, rank,
+                    opportunity, score, _now(),
+                ),
+            )
+            self._conn.commit()
+        return self.get_opportunity(user_id, category, keyword, storefront)
+
+    def get_opportunity(
+        self, user_id: str, category: str, keyword: str, storefront: str
+    ) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT * FROM opportunities
+                WHERE user_id=? AND category=? AND keyword=? AND storefront=?   
+                """,
+                (user_id, category, keyword, storefront.lower()),
+            ).fetchone()
+        return _row(row) if row else None
+
+    def list_opportunities(
+        self, user_id: str, category: Optional[str] = None, limit: int = 100
+    ) -> List[Dict[str, Any]]:
+        with self._lock:
+            sql = (
+                "SELECT * FROM opportunities "
+                "WHERE user_id=? "
+                "AND (? IS NULL OR category=?)"
+                "ORDER BY score DESC"
+            )
+            params = (user_id, category, category)
+            rows = self._conn.execute(sql, params).fetchall()
+        return [_row(row) for row in rows[-limit:]]
+
 
 
 def _serp_row(row: sqlite3.Row) -> Dict[str, Any]:

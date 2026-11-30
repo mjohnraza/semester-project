@@ -167,3 +167,13 @@ export async function queryAppStore(
     body: JSON.stringify({ query, storefronts }),
   });
 }
+
+export async function fetchAppStoreOpportunities(
+  categories: string[],
+  storefronts: string[],
+): Promise<AppStoreOpportunityScan> {
+  return apiFetch<AppStoreOpportunityScan>('/api/appstore/opportunities', {
+    method: 'POST',
+    body: JSON.stringify({ categories, storefronts }),
+  });
+}

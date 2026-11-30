@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from src.appstore.demand import creation_decision
-from src.appstore.scoring import difficulty, market_density, relevance, verdict, volume
+from src.appstore.scoring import STOPWORDS, difficulty, market_density, relevance, verdict, volume, market_opportunity
 from src.appstore.store import AppStoreStore, appstore_store
 from src.data.appstore import (
     AppStoreClient,
@@ -371,6 +371,226 @@ class AppStoreService:
             ),
         }
 
+    # --------------------------------------------------- cross-market scan
+    async def scan_opportunities(
+        self,
+        user_id: str,
+        categories: Sequence[str],
+        *,
+        storefronts: Sequence[str] = ("us", "de", "jp"),
+        max_phrases_per_market: int = 30,
+        force: bool = False,
+    ) -> Dict[str, Any]:
+        """Find underserved app categories and keywords across markets.
+
+        This is the radar: it runs one search per category in each storefront,
+        aggregates the demand/difficulty/density measurements, scores every
+        phrase-per-market combination with :func:`market_opportunity`, and
+        persists the top results as cross-market opportunities. The caller
+        (StudioPage) uses the score, verdict and rationale to decide where to
+        build, not which product to buy.
+
+        ``categories`` is a free-text list of candidate themes. Each is split
+        into single words and broad phrases so a category like "health" can
+        match "health app", "healthcare", "medicine", "fitness", etc. The
+        same invoke path also returns the category's own decision so the UI
+        can show whether the category is worth prioritizing.
+        """
+        from src.appstore.scoring import normalize_text, relevance
+
+        normalize = lambda text: normalize_text(text)
+        phraser = lambda text: " ".join((text or "").split())
+
+        if not categories:
+            raise ValueError("At least one category is required.")
+        if not storefronts:
+            raise ValueError("At least one storefront is required.")
+
+        # Canonical market order: us first (the reference point for density),
+        # then the rest in a stable order so the ranking is deterministic.
+        market_order = [c.lower() for c in ("us",) + tuple(storefronts) if c.lower() in STOREFRONTS_BY_CODE]
+        if not market_order:
+            raise ValueError("Choose at least one supported App Store market.")
+
+        category_results: Dict[str, List[Dict[str, Any]]] = {}
+        scan_errors: Dict[str, List[Dict[str, str]]] = {}
+        phrase_count = 0
+        today = _today()
+
+        for category in categories:
+            normalized = normalize(category)
+            words = [w for w in normalized.split() if w not in STOPWORDS and len(w) > 2]
+            if not words:
+                continue
+
+            # Build the search phrases: the full category plus each broad
+            # n-gram up to three words, so one category can hit many phrases
+            # (e.g. "health" -> "health", "health app", "healthcare", "health care", "healthy", etc.).
+            phrases: List[str] = []
+            if len(words) == 1:
+                phrases.append(words[0])
+                # Broad single-word categories also get sibling words (fitness,
+                # healthcare, medical, wellness, diet, nutrition, ...).
+                for sibling in _SIBLING_WORDS.get(words[0]):
+                    phrases.append(sibling)
+            else:
+                # Full phrase, then sliding windows of 2 and 3 words.
+                phrases.append(normalized)
+                for i in range(len(words) - 1):
+                    phrases.append(" ".join(words[i:i + 2]))
+                for i in range(len(words) - 2):
+                    phrases.append(" ".join(words[i:i + 3]))
+
+            # Deduplicate and keep the most relevant phrases first.
+            seen: set[str] = set()
+            ordered_phrases: List[str] = []
+            for phrase in phrases:
+                key = normalize(phrase)
+                if key not in seen:
+                    seen.add(key)
+                    ordered_phrases.append(phrase)
+            phrases = ordered_phrases[:max_phrases_per_market]
+
+            # Search every storefront for every phrase.
+            market_rows: List[Dict[str, Any]] = []
+            errors: List[Dict[str, str]] = []
+            for code in market_order:
+                for phrase in phrases:
+                    if phrase_count >= max_phrases_per_market * len(market_order):
+                        break
+                    if force:
+                        break
+                    try:
+                        outcome = await self.client.search(phrase, code)
+                    except BlockedError as exc:
+                        errors.append({"storefront": code, "error": str(exc)})
+                        self.store.log_fetch(user_id, phrase, code, ok=False, error=str(exc))
+                        break
+                    except AppStoreError as exc:
+                        errors.append({"storefront": code, "error": str(exc)})
+                        self.store.log_fetch(user_id, phrase, code, ok=False, error=str(exc))
+                        continue
+
+                    language = require_storefront(code).language
+                    scores = [relevance(phrase, app.name, app.subtitle, language) for app in outcome.top]
+                    demand = volume(scores, self.store.hint_depth(user_id, phrase, code))
+                    diff = difficulty([app.rating_count for app in outcome.top[:10]], 1.0)
+                    density = self._density(user_id, code, today)
+
+                    market_rows.append(
+                        {
+                            "storefront": self._market(code),
+                            "text": phrase,
+                            "volume": demand["score"],
+                            "difficulty": diff,
+                            "density": density,
+                            "rank": outcome.rank_of(None) if False else None,
+                            "checked_at": _now(),
+                        }
+                    )
+                    phrase_count += 1
+                    self.store.log_fetch(
+                        user_id, phrase, code, ok=True,
+                        results=len(outcome.result_ids), details=len(outcome.top),
+                    )
+
+            if market_rows:
+                category_results[normalized] = market_rows
+                category_results[normalized + "_decision"] = creation_decision(market_rows)
+            else:
+                category_results[normalized] = []
+                category_results[normalized + "_decision"] = creation_decision([])
+                scan_errors[normalized] = errors
+
+        # Flatten into one ranked opportunity list across all categories and
+        # markets, then persist the top results so the UI can show them without
+        # re-running the network calls.
+        all_items: List[Dict[str, Any]] = []
+        for category, rows in category_results.items():
+            if not rows:
+                continue
+            if category.endswith("_decision"):
+                continue
+            decision = category_results.get(category + "_decision", {})
+            items = market_scan(market_order, rows)
+            for item in items:
+                item["category"] = category
+                item["decision"] = decision.get("decision")
+                item["demand_score"] = decision.get("demand_score")
+                item["reason"] = decision.get("reason")
+                all_items.append(item)
+                self.store.save_opportunity(
+                    user_id,
+                    category=category,
+                    keyword=item.get("phrase", ""),
+                    storefront=item["storefront"]["code"],
+                    volume=item.get("demand_score"),
+                    difficulty=item.get("difficulty_score"),
+                    density=item.get("density"),
+                    opportunity=item.get("opportunity"),
+                    score=item.get("score", 0.0),
+                )
+
+        all_items.sort(key=lambda x: x.get("score", 0.0), reverse=True)
+
+        # The best category by decision: priority categories (promising) ranked
+        # by their aggregate demand score, then novices by measured demand.
+        by_decision: Dict[str, List[Dict[str, Any]]] = {}
+        for item in all_items:
+            decision = item.get("decision") or "uncertain"
+            by_decision.setdefault(decision, []).append(item)
+
+        # Merge decisions into the top-N items for the UI.
+        top: List[Dict[str, Any]] = []
+        for item in all_items[:20]:
+            top.append({
+                **item,
+                "decision": item.get("decision"),
+                "demand_score": item.get("demand_score"),
+                "reason": item.get("reason"),
+            })
+
+        return {
+            "categories": categories,
+            "storefronts": market_order,
+            "top": top,
+            "by_decision": by_decision,
+            "errors": scan_errors,
+            "latency": _opportunity_latency("", market_rows),
+            "note": (
+                "Scores measure demand and competitive pressure, not a specific product. "
+                "A 'promising' category with low difficulty means there is room to build "
+                "something the local App Store does not already own. "
+                "Volume is an estimate from how many top apps target the phrase and how "
+                "early Apple suggests it; Apple does not publish search volume."
+            ),
+        }
+
+    def _density(self, user_id: str, storefront: str, day: str) -> float:
+        """Median local/US rating ratio across apps measured in both markets."""
+        if storefront == "us":
+            return 1.0
+        local_rows = self.store.serp_rows_for_day(user_id, storefront, day)
+        us_rows = self.store.serp_rows_for_day(user_id, "us", day)
+        if not local_rows or not us_rows:
+            return 1.0
+        us_ratings: Dict[str, int] = {}
+        for row in us_rows:
+            for app in row["top"]:
+                ratings = app.get("rating_count")
+                if ratings is not None:
+                    us_ratings[str(app.get("id"))] = int(ratings)
+        ratios: List[float] = []
+        for row in local_rows:
+            for app in row["top"]:
+                app_id = str(app.get("id"))
+                us_count = us_ratings.get(app_id)
+                local_count = app.get("rating_count")
+                if us_count is None or us_count < 100 or local_count is None:
+                    continue
+                ratios.append((int(local_count) + 1) / (us_count + 1))
+        return market_density(ratios)
+
     # ---------------------------------------------------------------- helpers
     def _require_app(self, user_id: str, app_id: str) -> Dict[str, Any]:
         app = self.store.get_app(user_id, app_id)
@@ -441,4 +661,59 @@ class AppStoreService:
         return market_density(ratios)
 
 
+
+MAX_CHECK_PAIRS = 40
+
+
+def _today() -> str:
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+def _opportunity_latency(normalized: str, markets: Sequence[Dict[str, Any]]) -> Optional[str]:
+    """Return the oldest freshness marker for a category scan."""
+    if not markets:
+        return None
+    days = []
+    for row in markets:
+        if row.get("checked_at"):
+            try:
+                days.append((datetime.now(timezone.utc) - datetime.fromisoformat(row["checked_at"])).total_seconds() / 86400.0)
+            except Exception:
+                continue
+    if not days:
+        return None
+    return f"{round(min(days), 1)} days ago"
+
+
+def market_scan(sequence: Sequence[Dict[str, Any]], rows: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Turn raw measurement rows into one ranking of market opportunities.
+
+    ``sequence`` is the canonical order of market codes; ``rows`` is each
+    market's per-phrase measurement. The result is a list of ranked items,
+    one per phrase, so the same invoke path can be reused for a category scan.
+    """
+    ordered: Dict[str, Dict[str, Any]] = {row["storefront"]["code"]: row for row in rows}
+    results: List[Dict[str, Any]] = []
+    for code in sequence:
+        row = ordered.get(code)
+        if row is None:
+            continue
+        market = row["storefront"]
+        opp = market_opportunity(
+            volume_score=row.get("volume"),
+            difficulty_score=row.get("difficulty"),
+            density=row.get("density"),
+            rank=row.get("rank"),
+        )
+        opp["phrase"] = row.get("text")
+        opp["storefront"] = market
+        results.append(opp)
+    results.sort(key=lambda x: x["score"], reverse=True)
+    return results
+
+
 appstore_service = AppStoreService()
+
+
+
+
