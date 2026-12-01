@@ -1,8 +1,7 @@
 # Agentic Web-Based Digital Product Recommendation System Using RAG and LoRA Fine-Tuning
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-green.svg)](https://fastapi.tiangolo.com)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.143+-green.svg)](https://fastapi.tiangolo.com)
 [![LangGraph](https://img.shields.io/badge/LangGraph-workflow%20engine-1c3d5a.svg)](https://langchain-ai.github.io/langgraph/)
 [![PydanticAI](https://img.shields.io/badge/PydanticAI-typed%20agents-e92063.svg)](https://ai.pydantic.dev/)
 [![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-Audit%20Enabled-orange.svg)](https://opentelemetry.io/)
@@ -36,6 +35,7 @@
 ---
 
 ## 👥 Team Information
+
 * **Muhammad John Raza** (23k0069) – Team Lead
 * **Urooj Baloch** (23k0071) – Team Member
 * **Zoha Ahmed** (23k23i2555) – Team Member
@@ -82,13 +82,14 @@ flowchart TD
 | --- | --- |
 | **LangGraph** (`src/agents/graph.py`) | Execution engine: nodes, conditional routing, skip decisions, verification retry loop, bounded steps/deadlines, checkpointing, safe termination. |
 | **PydanticAI** (`src/agents/ai_runtime.py`, `src/agents/contracts.py`) | Typed LLM agents: structured outputs, dependency injection, retries, output validation, centralized vLLM/OpenAI-compatible provider configuration. |
-| **Existing intelligence** (`src/retrieval`, `src/recommendation`, `src/lora`, `src/optimization`) | BM25/vector retrieval, RRF, MMR, constraint filtering, composite scoring/explanations, LoRA/vLLM, deterministic-first routing, caching, tool guard, guardrails, MCP. |
+| **Existing intelligence** (`src/retrieval`, `src/recommendation`, `src/lora`, `src/optimization`) | BM25/vector retrieval, RRF, MMR, constraint filtering, composite scoring/explanations, LoRA training/inference, deterministic-first routing, caching, tool guard, guardrails, MCP. |
 
 The detailed node/state/routing reference is in [`docs/workflow-architecture.md`](docs/workflow-architecture.md).
 
 ---
 
 ## 🚀 Key Features
+
 - **LangGraph is the execution engine**: `AgenticWorkflowOrchestrator.run_workflow` compiles and invokes a `StateGraph`; the old hand-written stage sequence is gone.
 - **PydanticAI typed agents**: requirement refinement, research planning, ranking notes, and evidence review return validated Pydantic models. Failures degrade to deterministic behaviour with an audit note.
 - **Deterministic intelligence preserved**: BM25 + dense retrieval, RRF, relevance gate, constraint reranking, MMR, recommendations engine, LoRA training/inference, and vLLM reranking are unchanged.
@@ -101,6 +102,7 @@ The detailed node/state/routing reference is in [`docs/workflow-architecture.md`
 - **App Store intelligence**: tracked apps, keyword boards per storefront, demand/difficulty scoring from Apple's public search endpoint, and a cross-market opportunity radar (`src/appstore/`, `POST /api/appstore/opportunities`).
 - **Webz cohort analytics**: corpus, product and market scoring over on-demand scans (`src/webz/`, `POST /api/webz/scan`).
 - **Saved vault and history**: saved products and past recommendation runs, stored for the single local user.
+- **AI Draft Studio**: generate product concepts from a brief using Google Gemini (`/api/draft/generate`) with a deterministic local fallback so it works offline.
 
 ---
 
@@ -127,7 +129,7 @@ The FastAPI app serves the built React SPA (`frontend/dist`) at `/`, so one orig
 | `/` | Opportunity radar: scan app categories across storefronts and rank phrase-market pairs |
 | `/vault` | Saved products |
 | `/history` | Past recommendation runs |
-| `/create` | Draft a new catalog product from a brief |
+| `/create` | Draft a new catalog product from a brief (AI Draft Studio) |
 | `/appstore` | App Store intelligence: apps, keyword boards, checks, and market queries |
 | `/lab` | LoRA adapter status and training controls |
 | `/evaluate` | Fixture benchmark and model comparison |
@@ -190,21 +192,23 @@ PydanticAI adds two more safeguards: a short **connectivity probe** (`AI_AGENT_P
 
 ---
 
-## 🛠️ Quick Start with `uv`
+## 🛠️ Quick Start
 
 ### 1. Installation
 
 ```bash
-git clone <this-repository>
-cd "ai eng project"
+git clone https://github.com/mjohnraza/semester-project
+cd semester-project
 
-uv venv
-uv pip install -e ".[dev]"
+# Python dependencies
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
 # optional real dense embeddings:
-# uv pip install -e ".[embeddings]"
+# pip install -e ".[embeddings]"
 ```
 
-`pydantic-ai-slim[openai]>=1.0,<2` and `langgraph>=1.0,<2` are declared in `pyproject.toml`; the commands above install them. No lockfile is committed, so `uv` resolves current compatible versions.
+`pydantic-ai-slim[openai]>=1.0,<2` and `langgraph>=1.0,<2` are declared in `pyproject.toml`; the commands above install them. No lockfile is committed, so pip resolves current compatible versions.
 
 Copy the environment template and adjust it:
 
@@ -221,7 +225,7 @@ The PydanticAI agents use the **existing vLLM OpenAI-compatible endpoint**, so t
 | `VLLM_BASE_URL` | `http://127.0.0.1:8001/v1` | OpenAI-compatible base URL (vLLM on its own port; not the FastAPI port). |
 | `VLLM_MODEL` | `semester-lora` | Served model alias used by the LoRA reranker and by default by PydanticAI. |
 | `VLLM_API_KEY` | empty | Optional bearer token for the vLLM server. |
-| `AI_AGENT_ENABLED` | `true` | Master switch for the PydanticAI advisors. |
+| `AI_AGENT_ENABLED` | `false` | Master switch for the PydanticAI advisors. |
 | `AI_AGENT_MODEL` | empty | Overrides `VLLM_MODEL` for PydanticAI only. |
 | `AI_AGENT_OUTPUT_MODE` | `prompted` | Structured-output mode. `prompted` works with any vLLM LoRA (no tool parser); `tool` requires `--enable-auto-tool-choice`; `native` requires `response_format` support. |
 | `AI_AGENT_TOKEN_BUDGET` | `0` | Per-request token cap; `0` disables it. |
@@ -240,8 +244,10 @@ With no vLLM server at `VLLM_BASE_URL`, the workflow still runs: advisors are sk
 Start the API and frontend:
 
 ```bash
-uv run uvicorn src.api.app:app --host 127.0.0.1 --port 8000 --reload
-# in another terminal
+# Terminal 1: API server (serves the built React SPA at /)
+python -m uvicorn src.api.app:app --host 127.0.0.1 --port 8000 --reload
+
+# Terminal 2: Frontend dev server (optional, for hot reload during development)
 cd frontend && npm install && npm run dev
 ```
 
@@ -282,8 +288,40 @@ AGENT_STEP_TIMEOUT_SECONDS=120 AGENT_TOTAL_TIMEOUT_SECONDS=300 AI_AGENT_TIMEOUT_
 
 Expect roughly 60–90 seconds per recommendation. This shim is for local development, not production; it has no batching, streaming, tool parsing, or GPU acceleration. If `torchvision` was built for a different torch version, uninstall it before importing Transformers.
 
+### 3. CLI Usage
 
-### 3. Testing
+The project provides a rich CLI (`src/cli.py`) with multiple commands:
+
+```bash
+# Search / recommendation
+python -m src.cli search "open source vector database under $50" --budget 50 --open-source --top-k 5
+
+# Start web server
+python -m src.cli serve --host 127.0.0.1 --port 8000 --reload
+
+# Run benchmark evaluation
+python -m src.cli evaluate --output benchmark_report.json
+
+# Check LoRA training/inference readiness
+python -m src.cli doctor
+
+# Download base model (SmolLM2-135M-Instruct)
+python -m src.cli download-base-model --target models/base/SmolLM2-135M-Instruct
+
+# Train LoRA adapter
+python -m src.cli train-lora
+
+# List archived adapter versions
+python -m src.cli list-adapter-versions
+
+# Rollback to a previous adapter version
+python -m src.cli rollback-adapter <version_name>
+
+# Inspect audit telemetry
+python -m src.cli audit --limit 20
+```
+
+### 4. Testing
 
 ```bash
 # Full deterministic suite (PydanticAI is disabled; no network or model server needed)
@@ -298,7 +336,7 @@ python -m pytest tests/test_ai_provider_integration.py -q
 
 Type-check and build the frontend with `cd frontend && npm run build`.
 
-Current suite status: **190 passed, 1 skipped** (offline, no model server).
+Current suite status: **184 passed, 1 skipped** (offline, no model server).
 
 Workflow metrics compared with the preserved pre-LangGraph baseline:
 
@@ -333,12 +371,252 @@ No model server was reachable during either run, so the language-model token cou
 
 ---
 
+## ⚙️ Configuration Reference
+
+Key environment variables (from `.env.example`):
+
+```bash
+# Application
+APP_ENV=development
+DEBUG=true
+PORT=8000
+HOST=0.0.0.0
+
+# Sentry (optional)
+SENTRY_DSN=
+SENTRY_ENVIRONMENT=development
+SENTRY_TRACES_SAMPLE_RATE=1.0
+
+# OpenTelemetry (optional)
+OTEL_EXPORTER_OTLP_ENDPOINT=
+OTEL_ENABLE_AUDIT_LOG=true
+OTEL_AUDIT_LOG_FILE=audit_telemetry.log
+
+# Web fetching
+FIRECRAWL_API_KEY=
+WEB_SEARCH_ENABLED=true
+ALLOW_PRIVATE_URL_FETCH=false
+EVIDENCE_LIVE_VERIFICATION=false
+
+# Retrieval
+EMBEDDING_BACKEND=auto
+EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
+
+# LoRA
+BASE_LLM_MODEL=models/base/SmolLM2-135M-Instruct
+LORA_ADAPTER_PATH=models/adapters/lora_recommender
+LORA_TRAINING_ENABLED=false
+LORA_ALLOW_MODEL_DOWNLOAD=false
+LORA_DATASET_FILE=data/lora_train_dataset.jsonl
+
+# vLLM
+VLLM_BASE_URL=http://127.0.0.1:8001/v1
+VLLM_MODEL=semester-lora
+VLLM_API_KEY=
+VLLM_TIMEOUT_SECONDS=45.0
+
+# Cost controls
+DETERMINISTIC_FIRST_ENABLED=true
+MODEL_ROUTING_ENABLED=true
+CACHE_ENABLED=true
+AGENT_MAX_STEPS=8
+AGENT_STEP_TIMEOUT_SECONDS=60.0
+AGENT_TOTAL_TIMEOUT_SECONDS=120.0
+
+# PydanticAI
+AI_AGENT_ENABLED=false
+AI_AGENT_MODEL=
+AI_AGENT_OUTPUT_MODE=prompted
+AI_AGENT_TIMEOUT_SECONDS=8.0
+AI_AGENT_TOKEN_BUDGET=0
+AI_AGENT_CACHE_ENABLED=true
+AI_AGENT_CONNECT_TIMEOUT_SECONDS=1.0
+AI_AGENT_PROBE_TIMEOUT_SECONDS=0.4
+AI_AGENT_MAX_RETRIES=1
+AI_AGENT_FAILURE_COOLDOWN_SECONDS=60.0
+
+# LangGraph
+LANGGRAPH_CHECKPOINTING=true
+LANGGRAPH_CHECKPOINT_DB=data/workflow_runs.sqlite3
+EVIDENCE_LEDGER_DB=data/evidence_ledger.sqlite3
+AGENT_MAX_VERIFICATION_RETRIES=2
+
+# Rate limits
+RECOMMEND_RATE_LIMIT_PER_MINUTE=40
+CRAWL_RATE_LIMIT_PER_MINUTE=10
+
+# CORS
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000
+```
+
+---
+
+## 📡 API Reference
+
+### Recommendation
+- `POST /api/recommend` — Run the multi-agent recommendation workflow
+- `GET /api/products` — List verified products (with optional `category` and `max_price` filters)
+- `GET /api/products/{product_id}` — Get product details
+
+### Saved / Vault / History
+- `GET /api/saved` — List saved shortlist
+- `POST /api/saved` — Bookmark a catalog product
+- `DELETE /api/saved/{product_id}` — Remove from shortlist
+- `GET /api/vault` — List Vault items
+- `POST /api/vault` — Save product snapshot to Vault
+- `DELETE /api/vault/{product_id}` — Remove from Vault
+- `GET /api/history` — List search history
+- `DELETE /api/history` — Clear history
+
+### Crawl & Create
+- `POST /api/crawl` — Crawl a public page, extract product, and index it
+- `POST /api/products/create` — Create draft product from brief (AI Draft Studio)
+- `POST /api/draft/generate` — Generate product concept from brief (uses Gemini or local fallback)
+
+### Evaluation & Audit
+- `GET /api/evaluate` — Run benchmark evaluation (Zero-shot vs RAG vs LoRA+RAG)
+- `GET /api/audit` — Retrieve audit events (optional `trace_id` filter)
+- `GET /api/runs/{trace_id}/export` — Download run as Markdown decision memo
+- `GET /api/runs/compare?a=...&b=...` — Compare two runs
+
+### LoRA
+- `GET /api/lora/status` — Adapter artifacts and training readiness
+- `POST /api/lora/train` — Trigger PEFT/QLoRA training
+
+### MCP
+- `POST /api/mcp` — JSON-RPC 2.0 endpoint (`initialize`, `tools/list`, `tools/call`)
+
+### App Store
+- `GET /api/appstore/apps` — Tracked apps
+- `POST /api/appstore/apps` — Track a new app
+- `GET /api/appstore/keywords` — Keyword boards
+- `POST /api/appstore/keywords` — Add keyword to board
+- `POST /api/appstore/check` — Run demand/difficulty check
+- `GET /api/appstore/opportunities` — Cross-market opportunity radar
+
+### Webz
+- `POST /api/webz/scan` — On-demand cohort scan
+
+### Health
+- `GET /api/health` — Service health, capabilities, and telemetry status
+
+---
+
+## 📁 Project Structure
+
+```
+semester-project/
+├── src/
+│   ├── api/                    # FastAPI routes and app factory
+│   │   ├── app.py              # Application with SPA serving, OTEL, Sentry
+│   │   ├── routes.py           # All /api/* endpoints
+│   │   ├── appstore_routes.py  # App Store intelligence endpoints
+│   │   ├── rate_limit.py       # Per-IP sliding window throttle
+│   │   └── identity.py         # LOCAL_USER_ID constant
+│   ├── agents/                 # LangGraph workflow + PydanticAI agents
+│   │   ├── graph.py            # StateGraph compilation & routing
+│   │   ├── orchestrator.py     # AgenticWorkflowOrchestrator
+│   │   ├── state.py            # Typed WorkflowState & AgentState
+│   │   ├── ai_runtime.py       # PydanticAI advisors (requirement, research, ranking, evidence)
+│   │   ├── contracts.py        # Typed agent output models
+│   │   ├── requirement_analyzer.py
+│   │   ├── web_researcher.py
+│   │   ├── retrieval_agent.py
+│   │   ├── ranking_agent.py
+│   │   ├── verifier_agent.py
+│   │   ├── persistence.py      # SQLite checkpoints + run storage
+│   │   └── base.py             # Base agent class
+│   ├── appstore/               # App Store market intelligence
+│   │   ├── service.py          # Orchestration layer
+│   │   ├── store.py            # SQLite persistence
+│   │   ├── scoring.py          # Demand/difficulty algorithms
+│   │   └── demand.py           # Apple search endpoint integration
+│   ├── webz/                   # Webz cohort analytics
+│   │   ├── corpus.py           # Review corpus management
+│   │   ├── product.py          # Product-level scoring
+│   │   ├── market.py           # Market-level scoring
+│   │   ├── scoring.py          # Composite scoring
+│   │   ├── store.py            # SQLite persistence
+│   │   └── routes.py           # /api/webz/* endpoints
+│   ├── retrieval/              # Hybrid RAG retrieval stack
+│   │   ├── pipeline.py         # Orchestration: BM25 + dense → RRF → MMR
+│   │   ├── hybrid_retriever.py # Main retriever class
+│   │   ├── bm25_search.py      # Sparse BM25 index
+│   │   ├── vector_store.py     # Dense embeddings (sentence-transformers or TF-IDF)
+│   │   └── reranker.py         # Cross-encoder reranking
+│   ├── recommendation/         # Scoring, explanations, Pareto studio
+│   │   ├── engine.py           # Composite scoring + Pareto profiles
+│   │   ├── explainer.py        # Pros/cons/evidence narratives
+│   │   └── export.py           # Markdown export & run comparison
+│   ├── optimization/           # Cost-control layers
+│   │   ├── cache.py            # Response/retrieval/embedding/tool caches
+│   │   ├── context.py          # Context window engineering
+│   │   ├── deterministic.py    # DeterministicFirst router
+│   │   ├── guardrails.py       # Step/total budgets, token caps
+│   │   ├── model_router.py     # Model tier selection
+│   │   └── tool_guard.py       # Loop/timeout guards for outbound calls
+│   ├── lora/                   # LoRA fine-tuning & inference
+│   │   ├── trainer.py          # PEFT/QLoRA training
+│   │   ├── inference.py        # Local CPU/GPU inference
+│   │   ├── vllm_client.py      # vLLM OpenAI-compatible client
+│   │   ├── dataset.py          # Training data preparation
+│   │   ├── evaluation.py       # Fixture benchmark (nDCG, MRR, Precision)
+│   │   ├── versions.py         # Adapter versioning/rollback
+│   │   └── bootstrap.py        # Base model download
+│   ├── data/                   # Ingestion & catalog
+│   │   ├── loader.py           # Seed catalog + persistence
+│   │   ├── crawler.py          # Guarded HTTP + schema extraction
+│   │   ├── preprocessor.py     # Text cleaning/normalization
+│   │   ├── saved_store.py      # Saved/Vault/History persistence
+│   │   └── persistence.py      # JSONL file stores
+│   ├── evidence/               # Evidence ledger
+│   │   └── ledger.py           # Claim verification tracking
+│   ├── models/                 # Pydantic models
+│   │   ├── product.py          # DigitalProduct, Pricing, Category
+│   │   ├── query.py            # UserQuery (input schema)
+│   │   ├── recommendation.py   # RecommendationResponse, RecommendationItem
+│   │   ├── user_data.py        # Saved/Vault/History records
+│   │   ├── preference.py       # Preference pairs & feedback
+│   │   ├── evaluation.py       # Benchmark report models
+│   │   └── telemetry.py        # Audit event models
+│   ├── telemetry/              # OpenTelemetry & Sentry
+│   │   ├── otel_audit.py       # Audit logger with trace IDs
+│   │   └── sentry_setup.py     # Sentry initialization
+│   ├── security/               # SSRF guard & URL validation
+│   │   └── url_guard.py        # Private range blocking
+│   ├── mcp/                    # Model Context Protocol server
+│   │   ├── server.py           # JSON-RPC 2.0 over stdio/HTTP
+│   │   └── client.py           # MCP client for testing
+│   ├── evaluation/             # Benchmark harness
+│   │   └── harness.py          # Comparative evaluation runner
+│   ├── config.py               # Pydantic Settings (all env vars)
+│   └── cli.py                  # Rich CLI entry point
+├── frontend/                   # React 19 + TypeScript + Vite SPA
+│   ├── src/
+│   │   ├── pages/              # OpportunityRadar, Vault, History, Create, AppStore, Lab, Evaluate, Audit
+│   │   ├── components/         # Reusable UI components
+│   │   ├── services/           # API client
+│   │   └── types/              # TypeScript interfaces
+│   └── dist/                   # Built output (served by FastAPI)
+├── data/                       # SQLite databases + JSONL stores
+├── tests/                      # Pytest suite (184 tests)
+├── scripts/                    # Utility scripts (audit_example, benchmark, serve_lora_openai)
+├── benchmarks/                 # Baseline vs LangGraph metrics
+├── docs/                       # Architecture documentation
+├── pyproject.toml              # Project metadata & dependencies
+├── .env.example                # Environment template
+└── README.md
+```
+
+---
+
 ## ⚠️ Remaining limitations
 
 - Checkpoints use LangGraph's in-process `MemorySaver`; they make a run inspectable and resumable while the process lives, but they are **not durable** across restarts. A durable saver is a configuration change, not implemented here.
 - Verification retries only re-run when a **hard** evidence conflict exists (missing/invalid URL, name or price absent from the captured page); soft claims (freshness notes, model review concerns) are reported, not retried.
 - The fixture benchmark is small and self-authored; it detects regressions, not real-world quality.
 - If no model server is configured, PydanticAI agents are skipped by design; the deterministic path is fully functional and reports the fallback.
+- On Windows without vLLM, the CPU shim (`scripts/serve_lora_openai.py`) is significantly slower and lacks batching/streaming/tool parsing.
 
 ---
 
@@ -355,4 +633,4 @@ MIT
 | Re-fetch queued evidence claims | `python scripts/verify_evidence.py --limit 10` |
 | Check stale catalog sources | `python scripts/refresh_catalog.py --limit 10` |
 
-Recommendation runs are persisted to `LANGGRAPH_CHECKPOINT_DB`; completed runs can be downloaded as a Markdown memo at `GET /api/runs/{trace_id}/export` and compared at `GET /api/runs/compare?a=...&b=...` (both require `read:products`). The evaluation dataset in `data/evaluation/queries.jsonl` is derived from catalog attributes (`catalog_derived_v1`), not human relevance labels; the harness reports that provenance with every result.
+Recommendation runs are persisted to `LANGGRAPH_CHECKPOINT_DB`; completed runs can be downloaded as a Markdown memo at `GET /api/runs/{trace_id}/export` and compared at `GET /api/runs/compare?a=...&b=...`. The evaluation dataset in `data/evaluation/queries.jsonl` is derived from catalog attributes (`catalog_derived_v1`), not human relevance labels; the harness reports that provenance with every result.
