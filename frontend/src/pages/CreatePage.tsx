@@ -193,14 +193,14 @@ export const CreatePage: React.FC = () => {
               <div className="italic-label">AI Draft Studio</div>
               <h2 style={{ marginBottom: 0 }}>AI Draft Studio</h2>
             </div>
-            <span className="tag tag-success">Gemini · optional key</span>
+            <span className="tag tag-success">Free AI · optional key</span>
           </div>
 
           {!draftResult && !drafting && !draftError && (
                         <div className="small" style={{ color: 'var(--ink-soft)', marginTop: 8 }}>
               <p style={{ margin: 0 }}>
                 Click <strong>Draft with AI</strong> to expand your brief into a product concept.
-                With a GEMINI_API_KEY set, the server uses Google Gemini. Without one, a local
+                With a free API key set, the server uses a local AI model. Without one, a local
                 rule-based draft is generated so it works offline.
               </p>
               <ul className="editorial-list" style={{ marginTop: 8 }}>
