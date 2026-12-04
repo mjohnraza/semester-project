@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, Coins, Database, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Activity, Coins, Database, Play, RefreshCw, ShieldCheck } from 'lucide-react';
 import { apiFetch, ApiError } from '../api/client';
-import type { ObservabilitySummary } from '../types/api';
+import type { DeepEvalReport, ObservabilitySummary } from '../types/api';
 
 export const OverviewPage: React.FC = () => {
   const [summary, setSummary] = useState<ObservabilitySummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deepeval, setDeepeval] = useState<DeepEvalReport | null>(null);
+  const [evalLoading, setEvalLoading] = useState(false);
+  const [evalError, setEvalError] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -25,6 +28,23 @@ export const OverviewPage: React.FC = () => {
   useEffect(() => {
     void load();
   }, []);
+
+  const runQualityGate = async () => {
+    setEvalLoading(true);
+    setEvalError(null);
+    try {
+      const mode = summary?.deepeval.judge_mode || 'deterministic';
+      const threshold = summary?.deepeval.threshold ?? 0.7;
+      const data = await apiFetch<DeepEvalReport>(
+        `/api/evaluate/deepeval?judge_mode=${encodeURIComponent(mode)}&threshold=${threshold}`,
+      );
+      setDeepeval(data);
+    } catch (err) {
+      setEvalError(err instanceof ApiError ? err.message : 'DeepEval quality gate failed');
+    } finally {
+      setEvalLoading(false);
+    }
+  };
 
   return (
     <div className="stack-lg">
@@ -73,6 +93,106 @@ export const OverviewPage: React.FC = () => {
               <span className="kpi-label">DeepEval ({summary.deepeval.judge_mode})</span>
             </div>
           </div>
+
+          {/* DeepEval quality gate */}
+          <section className="panel stack-sm">
+            <div className="row-between">
+              <div>
+                <div className="label-caps">DeepEval quality gate</div>
+                <h2 style={{ marginBottom: 0 }}>RAG evaluation in this snapshot</h2>
+              </div>
+              <div className="row-wrap">
+                <span className="tag">{summary.deepeval.judge_mode}</span>
+                <span className="tag">threshold {summary.deepeval.threshold}</span>
+                <button
+                  type="button"
+                  className="btn-primary btn-sm"
+                  disabled={evalLoading}
+                  onClick={() => void runQualityGate()}
+                >
+                  <Play size={13} />
+                  {evalLoading ? 'Evaluating…' : deepeval ? 'Re-run gate' : 'Run quality gate'}
+                </button>
+              </div>
+            </div>
+
+            {evalError && <div className="callout error small">{evalError}</div>}
+
+            {!deepeval && !evalLoading && (
+              <p className="small" style={{ margin: 0 }}>
+                Gate this snapshot against DeepEval {summary.deepeval.version}. Per-case LLMTestCases and a
+                custom scoring sandbox live under <Link to="/deepeval">DeepEval Evals</Link>.
+              </p>
+            )}
+
+            {evalLoading && (
+              <div className="row-wrap">
+                <span className="spinner" />
+                <span className="small">Scoring RAG cases with DeepEval…</span>
+              </div>
+            )}
+
+            {deepeval && !evalLoading && (
+              <>
+                <div className="grid-4">
+                  <div className="kpi-card">
+                    <span className="kpi-value">{Math.round(deepeval.pass_rate * 100)}%</span>
+                    <span className="kpi-label">
+                      Pass rate ({deepeval.passed_cases}/{deepeval.total_cases})
+                    </span>
+                  </div>
+                  {Object.entries(deepeval.metric_averages)
+                    .slice(0, 3)
+                    .map(([name, value]) => (
+                      <div key={name} className="kpi-card">
+                        <span className="kpi-value">{(value * 100).toFixed(0)}%</span>
+                        <span className="kpi-label">{name}</span>
+                      </div>
+                    ))}
+                </div>
+
+                <div className="stack-sm">
+                  {Object.entries(deepeval.metric_averages).map(([name, value]) => (
+                    <div key={name} className="stack-sm" style={{ gap: 4 }}>
+                      <div className="row-between small">
+                        <span>{name}</span>
+                        <span className="mono">
+                          {value.toFixed(2)} / {deepeval.threshold.toFixed(2)}
+                        </span>
+                      </div>
+                      <div
+                        style={{
+                          height: 6,
+                          borderRadius: 999,
+                          background: 'var(--rule)',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${Math.min(100, Math.max(0, value * 100))}%`,
+                            height: '100%',
+                            borderRadius: 999,
+                            background:
+                              value >= deepeval.threshold
+                                ? 'var(--status-success)'
+                                : 'var(--status-warning)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="callout small row-between">
+                  <span>{deepeval.notes[0] || `Judge: ${deepeval.judge_model}`}</span>
+                  <Link to="/deepeval" className="btn btn-sm">
+                    Open DeepEval console
+                  </Link>
+                </div>
+              </>
+            )}
+          </section>
 
           <div className="grid-2">
             {/* Telemetry Stack */}

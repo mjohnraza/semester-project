@@ -1,7 +1,36 @@
 """Cross-feature reranker scoring relevance, price fit, and constraint satisfaction."""
-from typing import List, Tuple
+import json
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+from src.config import settings
 from src.models.product import DigitalProduct
 from src.models.query import UserQuery
+
+DEFAULT_WEIGHTS = {"base": 0.45, "price": 0.35, "feature": 0.10, "popularity": 0.10}
+_WEIGHT_KEYS = tuple(DEFAULT_WEIGHTS)
+_active_cache: Tuple[float, Optional[Dict[str, float]]] = (0.0, None)
+
+
+def active_weights() -> Optional[Dict[str, float]]:
+    """Weights saved by the improvement loop, or None when nothing is applied."""
+    global _active_cache
+    path = Path(settings.tuning_active_weights_file)
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        _active_cache = (0.0, None)
+        return None
+    if _active_cache[0] == mtime:
+        return _active_cache[1]
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        weights = {key: max(0.0, float(raw[key])) for key in _WEIGHT_KEYS if key in raw}
+    except (OSError, ValueError, TypeError):
+        weights = None
+    weights = weights if weights and set(weights) == set(_WEIGHT_KEYS) else None
+    _active_cache = (mtime, weights)
+    return weights
 
 # Terms that signal the user is explicitly shopping for the cheapest / best price
 _PRICE_HUNT_TERMS = frozenset({
@@ -29,6 +58,7 @@ class ProductReranker:
         candidates: List[Tuple[DigitalProduct, float]],
         query: UserQuery,
         top_k: int = 5,
+        weights: Optional[Dict[str, float]] = None,
     ) -> List[Tuple[DigitalProduct, float]]:
         """Score each candidate product on semantic fit, price, constraints, and popularity.
 
@@ -38,13 +68,15 @@ class ProductReranker:
           10 pts  – feature match
           10 pts  – popularity + verification
         """
+        applied = dict(DEFAULT_WEIGHTS)
+        applied.update(weights or active_weights() or {})
         reranked: List[Tuple[DigitalProduct, float]] = []
 
         required_features_lower = [f.lower() for f in query.required_features]
         price_hunting = _is_price_hunt(query)
 
         for product, base_retrieval_score in candidates:
-            score = base_retrieval_score * 0.45  # 45% base retrieval
+            score = base_retrieval_score * applied["base"]
 
             # Category boost (embedded in retrieval; mild top-up)
             if query.category and product.category == query.category:
@@ -85,7 +117,7 @@ class ProductReranker:
                 # No budget constraint and not price-hunting: neutral
                 price_fit = 0.75
 
-            score += price_fit * 0.35
+            score += price_fit * applied["price"]
 
             # ----------------------------------------------------------------
             # Feature match (10%)
@@ -93,14 +125,17 @@ class ProductReranker:
             prod_features_text = " ".join(product.features).lower()
             if required_features_lower:
                 matched = sum(1 for req in required_features_lower if req in prod_features_text)
-                score += (matched / len(required_features_lower)) * 0.10
+                score += (matched / len(required_features_lower)) * applied["feature"]
             else:
-                score += 0.07
+                score += applied["feature"] * 0.7
 
             # ----------------------------------------------------------------
             # Popularity + verification (10%)
             # ----------------------------------------------------------------
-            score += (0.05 if product.verified else 0.0) + product.popularity_score * 0.05
+            score += (
+                applied["popularity"] * (0.5 if product.verified else 0.0)
+                + product.popularity_score * applied["popularity"] * 0.5
+            )
 
             reranked.append((product, min(max(score, 0.0), 1.0)))
 

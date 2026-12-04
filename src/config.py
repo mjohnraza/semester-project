@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     lora_random_seed: int = 42
     lora_arm_enabled: bool = True
     lora_eval_ratio: float = 0.25
+
+    # Improvement loop: existing user data -> reranker weight search -> adapter training
+    tuning_dataset_file: str = "data/tuning/reranker_dataset.jsonl"
+    tuning_active_weights_file: str = "data/tuning/active_weights.json"
+    tuning_loop_file: str = "data/tuning/loop_runs.json"
+    tuning_max_iterations: int = 5
     lora_gradient_accumulation_steps: int = 1
 
     # vLLM OpenAI-compatible serving of the trained LoRA adapter.
@@ -143,6 +149,7 @@ class Settings(BaseSettings):
     audit_log_max_bytes: int = 5_000_000
     audit_log_backup_count: int = 3
     saved_data_file: str = "data/saved_items.json"
+    customer_data_file: str = "data/customer_profiles.json"
     vault_data_file: str = "data/vault_items.json"
     history_data_file: str = "data/history_items.json"
 
@@ -160,6 +167,23 @@ class Settings(BaseSettings):
     deepeval_judge_mode: str = "deterministic"  # deterministic | vllm | openai | auto
     deepeval_threshold: float = 0.7
     openai_api_key: Optional[str] = None
+
+    # Agent-stack integrations (all optional; see src/integrations/registry.py).
+    # Nothing is called outbound until the matching value is set.
+    puter_enabled: bool = True
+    harnessrouter_base_url: str = "https://api.harnessrouter.ai"
+    harnessrouter_api_key: Optional[str] = None
+    harnessrouter_harness_id: Optional[str] = None
+    # Opt in to running Draft Studio through the configured harness (costs tokens).
+    harnessrouter_use_for_drafts: bool = False
+    switch_webhook_url: Optional[str] = None
+    switch_webhook_token: Optional[str] = None
+    insforge_base_url: Optional[str] = None
+    insforge_anon_key: Optional[str] = None
+    insforge_customer_table: str = "customer_profiles"
+    asymptote_api_key: Optional[str] = None
+    asymptote_base_url: str = "https://api.asymptotelabs.ai"
+    agent_beacon_otlp_endpoint: Optional[str] = None
 
     # CORS: comma-separated exact origins (wildcard is invalid with credentials)
     cors_origins: str = (

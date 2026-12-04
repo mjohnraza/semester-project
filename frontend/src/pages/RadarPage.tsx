@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, TrendingUp, Target, Scale, TrendingDown, Info, Hammer } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { fetchAppStoreOpportunities } from '../api/client';
@@ -80,6 +80,8 @@ function briefFromOpportunity(item: OpportunityTopItem): string {
 
 export const RadarPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const customerBrief = (searchParams.get('brief') || '').trim();
   const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
   const [storefronts, setStorefronts] = useState<string[]>(['us', 'de', 'jp']);
   const [scan, setScan] = useState<AppStoreOpportunityScan | null>(null);
@@ -110,6 +112,25 @@ export const RadarPage: React.FC = () => {
           demand, competition and a verdict for a new product.
         </p>
       </header>
+
+      {customerBrief && (
+        <section className="gold-callout stack-sm">
+          <div className="row-between">
+            <span className="italic-label">Customer brief · from Serve Your Customers</span>
+            <button
+              type="button"
+              className="btn-sm"
+              onClick={() => navigate(`/create?brief=${encodeURIComponent(customerBrief)}`)}
+            >
+              <Hammer size={13} /> Create product from this brief
+            </button>
+          </div>
+          <pre className="serve-request-preview" style={{ margin: 0 }}>{customerBrief}</pre>
+          <span className="small">
+            Validate the market below, then carry this exact brief into Create.
+          </span>
+        </section>
+      )}
 
       {error && <div className="status-callout error">{error}</div>}
 

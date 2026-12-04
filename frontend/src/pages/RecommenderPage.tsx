@@ -16,6 +16,7 @@ import { AgentPipeline } from '../components/AgentPipeline';
 import { ClaudeMark } from '../components/ClaudeSidebar';
 import { RecommendationCard } from '../components/RecommendationCard';
 import { stripTool, parseTool, ToolComposer } from '../components/ToolComposer';
+import { generateImageWithPuter } from '../utils/puter';
 import type { ToolDef } from '../components/ToolComposer';
 import type {
   DigitalProduct,
@@ -174,6 +175,19 @@ export const RecommenderPage: React.FC = () => {
     setErrorMsg(null);
 
     try {
+      // Puter.js first: keyless, in-browser, and only when the visitor signed in.
+      const puterImage = await generateImageWithPuter(brief);
+      if (puterImage) {
+        setGeneratedImage({
+          url: puterImage,
+          prompt: brief,
+          name: 'Puter.js',
+          tagline: 'Generated in your browser',
+        });
+        setPipelineStatus('idle');
+        return;
+      }
+
       const data = await apiFetch<DraftImageResult>('/api/draft/generate', {
         method: 'POST',
         body: JSON.stringify({ brief }),

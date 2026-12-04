@@ -7,7 +7,8 @@ const HistoryPage    = lazy(() => import('./pages/HistoryPage').then((m)    => (
 const RadarPage      = lazy(() => import('./pages/RadarPage').then((m)      => ({ default: m.RadarPage })));
 const VaultPage      = lazy(() => import('./pages/VaultPage').then((m)      => ({ default: m.VaultPage })));
 const CreatePage     = lazy(() => import('./pages/CreatePage').then((m)     => ({ default: m.CreatePage })));
-const ServeYouPage   = lazy(() => import('./pages/ServeYouPage').then((m)   => ({ default: m.ServeYouPage })));
+const ServeCustomersPage = lazy(() => import('./pages/ServeCustomersPage').then((m) => ({ default: m.ServeCustomersPage })));
+const TuningPage = lazy(() => import('./pages/TuningPage').then((m) => ({ default: m.TuningPage })));
 
 const RoutedContent: React.FC = () => {
   const location = useLocation();
@@ -20,7 +21,8 @@ const RoutedContent: React.FC = () => {
         <Route path="/history"   element={<HistoryPage />} />
         <Route path="/radar"     element={<RadarPage />} />
         <Route path="/create"    element={<CreatePage />} />
-        <Route path="/serve"     element={<ServeYouPage />} />
+        <Route path="/serve"     element={<ServeCustomersPage />} />
+        <Route path="/tuning"    element={<TuningPage />} />
         <Route path="*"          element={<Navigate to="/" replace />} />
       </Routes>
     </div>

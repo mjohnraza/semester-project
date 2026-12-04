@@ -14,6 +14,7 @@ import {
   Radar,
   Sparkles,
   Sun,
+  Wand2,
 } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import type { HistoryEntryRecord } from '../types/api';
@@ -50,7 +51,8 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/create', label: 'Draft Studio', icon: Sparkles },
   { to: '/vault', label: 'Vault 🎁', icon: Bookmark },
   { to: '/radar', label: 'Radar', icon: Radar },
-  { to: '/serve', label: 'Serve You', icon: ShinyHeart },
+  { to: '/serve', label: 'Serve Your Customers', icon: ShinyHeart },
+  { to: '/tuning', label: 'Fine-Tuning', icon: Wand2 },
   { to: '/history', label: 'History', icon: History },
 ];
 
@@ -59,13 +61,25 @@ export const ROUTE_TITLES: Record<string, string> = {
   '/create': 'Draft Studio',
   '/vault': 'Saved Vault 🎁',
   '/radar': 'Market Radar',
-  '/serve': 'Serve You',
+  '/serve': 'Serve Your Customers',
+  '/tuning': 'Fine-Tuning & Reranker Loop',
   '/history': 'Discovery History',
 };
+
+interface IntegrationHealth {
+  id: string;
+  name: string;
+  state: 'idle' | 'configured' | 'failing';
+  configured: boolean;
+  detail?: string | null;
+  events?: number;
+  last_event_at?: string | null;
+}
 
 interface HealthSnapshot {
   catalog_size?: number;
   lora_adapter_loaded?: boolean;
+  integrations?: IntegrationHealth[];
 }
 
 interface ClaudeShellProps {
@@ -119,6 +133,15 @@ export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
       .then(setHealth)
       .catch(() => {});
   }, [location.pathname]);
+
+  useEffect(() => {
+    const poll = () =>
+      apiFetch<HealthSnapshot>('/api/health')
+        .then(setHealth)
+        .catch(() => {});
+    const timer = window.setInterval(poll, 20000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const activeTitle = ROUTE_TITLES[location.pathname] || 'Agentic Studio';
   const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
@@ -225,6 +248,22 @@ export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
               <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--accent-deep)' }}>
                 Ready
               </span>
+            </div>
+          )}
+          {!collapsed && health?.integrations && health.integrations.length > 0 && (
+            <div className="claude-stack-card" aria-label="Agent stack status">
+              <span className="claude-section-label">Agent stack</span>
+              {health.integrations.map((item) => (
+                <span
+                  key={item.id}
+                  className="claude-stack-row"
+                  title={item.detail || item.name}
+                >
+                  <span className={`claude-stack-dot ${item.state}`} />
+                  <span className="claude-stack-name">{item.name}</span>
+                  <span className="claude-stack-state">{item.state}</span>
+                </span>
+              ))}
             </div>
           )}
           <button

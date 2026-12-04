@@ -309,7 +309,7 @@ table.editorial-table tbody tr,
   transition: background 0.16s var(--ease), box-shadow 0.16s var(--ease);
 }
 
-/* ── Serve You (customer care) ──────────────────────────────────────────── */
+/* ── Serve Your Customers (customer care) ───────────────────────────────── */
 
 .serve-hero {
   display: flex;
@@ -392,6 +392,122 @@ table.editorial-table tbody tr,
   border-color: var(--accent-glow);
 }
 
+.serve-details {
+  padding: 10px 0 0;
+  border-top: 1px dashed var(--rule);
+}
+
+.serve-product-meta {
+  font-size: 0.7rem;
+  color: var(--ink-faint);
+}
+
+.serve-card-actions {
+  padding-top: 10px;
+  margin-top: auto;
+  border-top: 1px solid var(--rule);
+}
+
+/* Serve Your Customers: intake flow and profiles */
+.serve-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.serve-step {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--surface);
+  transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
+}
+
+.serve-step:hover {
+  border-color: var(--accent-glow);
+  background: var(--surface-alt);
+}
+
+.serve-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent-wash);
+  color: var(--accent-deep);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.serve-step .small {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--ink-faint);
+  line-height: 1.35;
+}
+
+.customer-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent-wash);
+  color: var(--accent-deep);
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+.customer-meta {
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+}
+
+.customer-block {
+  gap: 8px;
+}
+
+.customer-block .field-label {
+  margin-bottom: 2px;
+}
+
+.customer-details-toggle {
+  align-self: flex-start;
+}
+
+.customer-brief {
+  font-size: 0.72rem;
+}
+
+.customer-actions {
+  gap: 8px;
+  padding-top: 10px;
+  margin-top: auto;
+  border-top: 1px solid var(--rule);
+}
+
+.customer-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--status-success);
+}
+
+@media (max-width: 820px) {
+  .serve-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Shiny heart emoji */
 .shiny-heart {
   flex-shrink: 0;
@@ -435,4 +551,184 @@ table.editorial-table tbody tr,
   .claude-recent-item:hover {
     padding-left: 10px;
   }
+}
+
+/* ── Agent Stack: integrations ──────────────────────────────────────────── */
+
+.integration-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.integration-card:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-2px);
+}
+
+.integration-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--accent-wash);
+  color: var(--accent-deep);
+}
+
+.integration-category {
+  font-size: 0.7rem;
+  color: var(--ink-faint);
+}
+
+.integration-env {
+  gap: 6px;
+}
+
+.integration-env-chip {
+  font-size: 0.68rem;
+  letter-spacing: 0;
+  color: var(--ink-soft);
+  background: var(--surface-muted);
+}
+
+.integration-note {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--ink-faint);
+}
+
+.integration-actions {
+  gap: 8px;
+  padding-top: 10px;
+  margin-top: auto;
+  border-top: 1px solid var(--rule);
+}
+
+.integration-docs {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--accent-deep);
+}
+
+.integration-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  word-break: break-word;
+}
+
+.integration-form {
+  padding-top: 10px;
+  border-top: 1px dashed var(--rule);
+}
+
+.integration-output {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Agent stack status (sidebar) */
+.claude-stack-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.claude-stack-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+
+.claude-stack-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--rule-strong);
+}
+
+.claude-stack-dot.configured { background: var(--status-success); }
+.claude-stack-dot.failing { background: var(--status-error); }
+.claude-stack-dot.idle { background: var(--ink-faint); }
+
+.claude-stack-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claude-stack-state {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* Fine-tuning & improvement loop */
+.tuning-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tuning-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tuning-kpi strong {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.tuning-source-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.tuning-source-row:last-of-type { border-bottom: none; }
+
+.tuning-blockers {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 900px) {
+  .tuning-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
