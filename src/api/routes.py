@@ -432,6 +432,108 @@ async def get_audit_trail(
     return {"count": len(events), "events": events}
 
 
+@router.get("/observability/summary")
+async def get_observability_summary():
+    """Aggregate runtime observability, telemetry, cache, tool-guard, and audit stats."""
+    import deepeval
+    from src.agents.ai_runtime import get_usage_summary
+    from src.lora.inference import lora_inference
+    from src.optimization.cache import cache_summary
+    from src.optimization.tool_guard import tool_guard
+
+    events = audit_logger.get_recent_events(limit=200)
+    by_status: Dict[str, int] = {}
+    by_agent: Dict[str, Dict[str, Any]] = {}
+    latencies: List[float] = []
+    traces_map: Dict[str, Dict[str, Any]] = {}
+
+    for evt in events:
+        by_status[evt.status] = by_status.get(evt.status, 0) + 1
+        agent_entry = by_agent.setdefault(
+            evt.agent_name,
+            {"count": 0, "errors": 0, "total_latency_ms": 0.0, "latency_samples": 0},
+        )
+        agent_entry["count"] += 1
+        if evt.status != "SUCCESS":
+            agent_entry["errors"] += 1
+        if evt.latency_ms is not None:
+            latencies.append(float(evt.latency_ms))
+            agent_entry["total_latency_ms"] += float(evt.latency_ms)
+            agent_entry["latency_samples"] += 1
+
+        trace_entry = traces_map.setdefault(
+            evt.trace_id,
+            {
+                "trace_id": evt.trace_id,
+                "event_count": 0,
+                "agents": [],
+                "status": "SUCCESS",
+                "latest_timestamp": evt.timestamp.isoformat(),
+            },
+        )
+        trace_entry["event_count"] += 1
+        if evt.agent_name not in trace_entry["agents"]:
+            trace_entry["agents"].append(evt.agent_name)
+        if evt.status != "SUCCESS":
+            trace_entry["status"] = evt.status
+
+    agent_stats = {
+        name: {
+            "count": info["count"],
+            "errors": info["errors"],
+            "avg_latency_ms": (
+                round(info["total_latency_ms"] / info["latency_samples"], 2)
+                if info["latency_samples"]
+                else None
+            ),
+        }
+        for name, info in sorted(by_agent.items())
+    }
+
+    backend = "tfidf"
+    try:
+        from src.retrieval.vector_store import SentenceTransformer
+
+        if SentenceTransformer is not None and settings.embedding_backend != "tfidf":
+            backend = "sentence-transformers"
+    except Exception:  # noqa: BLE001
+        backend = "tfidf"
+
+    return {
+        "service": settings.app_name,
+        "app_env": settings.app_env,
+        "catalog_size": len(catalog.get_all()),
+        "embeddings_backend": backend,
+        "lora_adapter_loaded": lora_inference.is_loaded,
+        "telemetry": {
+            "otel_service_name": settings.otel_service_name,
+            "otel_enabled": bool(settings.otel_exporter_otlp_endpoint),
+            "otel_audit_log_enabled": settings.otel_enable_audit_log,
+            "otel_audit_log_file": settings.otel_audit_log_file,
+            "sentry_enabled": bool(settings.sentry_dsn),
+            "sentry_environment": settings.sentry_environment,
+            "sentry_traces_sample_rate": settings.sentry_traces_sample_rate,
+        },
+        "deepeval": {
+            "enabled": settings.deepeval_enabled,
+            "version": getattr(deepeval, "__version__", "unknown"),
+            "judge_mode": settings.deepeval_judge_mode,
+            "threshold": settings.deepeval_threshold,
+            "telemetry_opt_out": settings.deepeval_telemetry_opt_out,
+        },
+        "caches": cache_summary(),
+        "tool_guard": tool_guard.snapshot(),
+        "usage": get_usage_summary(),
+        "audit_stats": {
+            "sampled_events": len(events),
+            "by_status": by_status,
+            "avg_latency_ms": round(sum(latencies) / len(latencies), 2) if latencies else None,
+            "by_agent": agent_stats,
+            "recent_traces": list(traces_map.values())[:25],
+        },
+    }
+
+
 @router.post("/mcp")
 async def mcp_jsonrpc(
     payload: Dict[str, Any],

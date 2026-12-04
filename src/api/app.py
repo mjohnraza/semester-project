@@ -98,6 +98,15 @@ def create_app() -> FastAPI:
     if assets_dir.exists():
         app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
 
+    dashboard_dist = root_dir / "observability-dashboard" / "dist"
+    dashboard_assets_dir = dashboard_dist / "assets"
+    if dashboard_assets_dir.exists():
+        app.mount(
+            "/dashboard/assets",
+            StaticFiles(directory=str(dashboard_assets_dir)),
+            name="observability-dashboard-assets",
+        )
+
     def _serve_frontend_index():
         spa_index = frontend_dist / "index.html"
         if spa_index.exists():
@@ -107,9 +116,28 @@ def create_app() -> FastAPI:
             return HTMLResponse(template_file.read_text(encoding="utf-8"))
         return HTMLResponse("<h1>Agentic Digital Product Recommender API is Running.</h1><p>Visit /docs for API.</p>")
 
+    def _serve_dashboard_index():
+        dash_index = dashboard_dist / "index.html"
+        if dash_index.exists():
+            return FileResponse(str(dash_index))
+        return HTMLResponse(
+            "<h1>Observability Dashboard not built yet.</h1>"
+            "<p>Run <code>npm run build</code> inside <code>observability-dashboard/</code>.</p>"
+        )
+
     @app.get("/")
     async def index_page():
         return _serve_frontend_index()
+
+    @app.get("/dashboard")
+    @app.get("/dashboard/{subpath:path}")
+    async def dashboard_spa(subpath: str = ""):
+        if subpath and dashboard_dist.exists():
+            resolved_dash = dashboard_dist.resolve()
+            candidate = (resolved_dash / subpath).resolve()
+            if candidate.is_relative_to(resolved_dash) and candidate.is_file():
+                return FileResponse(str(candidate))
+        return _serve_dashboard_index()
 
     @app.get("/{full_path:path}")
     async def spa_fallback(full_path: str):

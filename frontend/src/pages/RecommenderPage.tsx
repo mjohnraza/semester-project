@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronRight,
   DollarSign,
-  FlaskConical,
   Globe,
   LockOpen,
   RotateCcw,
@@ -15,7 +14,6 @@ import { AgentPipeline } from '../components/AgentPipeline';
 import { ClaudeMark } from '../components/ClaudeSidebar';
 import { RecommendationCard } from '../components/RecommendationCard';
 import type {
-  DeepEvalReport,
   DigitalProduct,
   RecommendationResponse,
   VaultItemRecord,
@@ -57,9 +55,6 @@ export const RecommenderPage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
 
-  const [deepEvalLoading, setDeepEvalLoading] = useState(false);
-  const [deepEvalResult, setDeepEvalResult] = useState<DeepEvalReport | null>(null);
-
   useEffect(() => {
     apiFetch<{ items: VaultItemRecord[] }>('/api/vault')
       .then((res) => setSavedIds(new Set(res.items.map((e) => e.product_id))))
@@ -74,7 +69,6 @@ export const RecommenderPage: React.FC = () => {
       setSubmittedQuery('');
       setPrompt('');
       setErrorMsg(null);
-      setDeepEvalResult(null);
       setShowTrace(false);
     }
   }, [location.state]);
@@ -108,7 +102,6 @@ export const RecommenderPage: React.FC = () => {
     setPipelineStatus('running');
     setResult(null);
     setErrorMsg(null);
-    setDeepEvalResult(null);
     setShowTrace(false);
 
     try {
@@ -129,55 +122,6 @@ export const RecommenderPage: React.FC = () => {
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? `${err.message}` : 'Search failed — check the server.');
       setPipelineStatus('error');
-    }
-  };
-
-  const runLiveDeepEval = async () => {
-    if (!result || result.items.length === 0) return;
-    setDeepEvalLoading(true);
-    try {
-      const actualOutput = result.items
-        .map((it, idx) => {
-          const price = it.product.pricing.starting_price_usd_monthly
-            ? `$${it.product.pricing.starting_price_usd_monthly}/mo`
-            : 'Free / Open';
-          return `${idx + 1}. ${it.product.name} (${it.product.id}) — ${it.product.category}, ${it.product.pricing.model} (${price}). ${it.product.tagline}. Features: ${it.product.features.slice(0, 4).join(', ')}.`;
-        })
-        .join('\n');
-
-      const retrievalContext = result.items.map((it) => {
-        const p = it.product;
-        const price = p.pricing.starting_price_usd_monthly != null
-          ? `$${p.pricing.starting_price_usd_monthly}/mo`
-          : 'free/open';
-        return (
-          `ID: ${p.id} | Name: ${p.name} | Category: ${p.category} | ` +
-          `Pricing: ${p.pricing.model} (${price}, free_tier=${p.pricing.free_tier_available}) | ` +
-          `License: ${p.license || 'Proprietary'} | Tagline: ${p.tagline} | ` +
-          `Features: ${p.features.slice(0, 6).join(', ')} | Description: ${p.description}`
-        );
-      });
-
-      const report = await apiFetch<DeepEvalReport>('/api/evaluate/deepeval/case', {
-        method: 'POST',
-        body: JSON.stringify({
-          input: result.original_query,
-          actual_output: actualOutput,
-          retrieval_context: retrievalContext,
-          constraints: {
-            ...(category ? { category } : {}),
-            ...(mustOss ? { must_open_source: true } : {}),
-            ...(budget > 0 ? { max_budget: budget } : {}),
-          },
-          judge_mode: 'deterministic',
-          threshold: 0.7,
-        }),
-      });
-      setDeepEvalResult(report);
-    } catch {
-      // silent UI badge fallback
-    } finally {
-      setDeepEvalLoading(false);
     }
   };
 
@@ -368,29 +312,17 @@ export const RecommenderPage: React.FC = () => {
                 </span>
               </button>
 
-              <div className="row-wrap" style={{ gap: 8 }}>
-                <button
-                  type="button"
-                  className="btn-sm"
-                  disabled={deepEvalLoading || result.items.length === 0}
-                  onClick={() => void runLiveDeepEval()}
-                >
-                  <FlaskConical size={13} />
-                  {deepEvalLoading ? 'Evaluating…' : 'Verify with DeepEval'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-sm"
-                  onClick={() => {
-                    setPipelineStatus('idle');
-                    setResult(null);
-                    setPrompt('');
-                    setDeepEvalResult(null);
-                  }}
-                >
-                  <RotateCcw size={13} /> New
-                </button>
-              </div>
+              <button
+                type="button"
+                className="btn-sm"
+                onClick={() => {
+                  setPipelineStatus('idle');
+                  setResult(null);
+                  setPrompt('');
+                }}
+              >
+                <RotateCcw size={13} /> New
+              </button>
             </div>
 
             {showTrace && (
@@ -399,32 +331,6 @@ export const RecommenderPage: React.FC = () => {
                 executionTimeMs={result.execution_time_ms}
                 traceId={result.audit_trace_id}
               />
-            )}
-
-            {deepEvalResult && deepEvalResult.test_cases[0] && (
-              <div className="tool-panel-alt stack-sm">
-                <div className="row-between">
-                  <div className="row-wrap">
-                    <span className="italic-label">DeepEval Live Score</span>
-                    <span className={`tag ${deepEvalResult.passed_cases === 1 ? 'tag-success' : 'tag-gold'}`}>
-                      {deepEvalResult.passed_cases === 1 ? 'Passed' : 'Partial'} ·{' '}
-                      {Math.round(deepEvalResult.pass_rate * 100)}%
-                    </span>
-                  </div>
-                  <span className="mono small">deepeval v{deepEvalResult.deepeval_version}</span>
-                </div>
-                <div className="row-wrap" style={{ gap: 10 }}>
-                  {deepEvalResult.test_cases[0].metrics.map((m) => (
-                    <span
-                      key={m.name}
-                      className={`tag ${m.passed ? 'tag-success' : 'tag-error'}`}
-                      title={m.reason}
-                    >
-                      {m.name}: {(m.score * 100).toFixed(0)}%
-                    </span>
-                  ))}
-                </div>
-              </div>
             )}
 
             <div className="stats-strip">

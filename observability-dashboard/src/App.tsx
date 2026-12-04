@@ -1,0 +1,127 @@
+import React, { useEffect, useState } from 'react';
+import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  Activity,
+  BarChart3,
+  Cpu,
+  ExternalLink,
+  FileSearch,
+  FlaskConical,
+  Moon,
+  Sun,
+} from 'lucide-react';
+import { OverviewPage } from './pages/OverviewPage';
+import { DeepEvalPage } from './pages/DeepEvalPage';
+import { MetricsPage } from './pages/MetricsPage';
+import { AuditPage } from './pages/AuditPage';
+import { LoraOpsPage } from './pages/LoraOpsPage';
+
+const OPS_LINKS = [
+  { to: '/', label: 'Observability & Usage', icon: Activity, end: true },
+  { to: '/deepeval', label: 'DeepEval Evals', icon: FlaskConical },
+  { to: '/metrics', label: 'RAG Metrics', icon: BarChart3 },
+  { to: '/audit', label: 'Audit & Traces', icon: FileSearch },
+  { to: '/lora', label: 'LoRA Telemetry', icon: Cpu },
+];
+
+const ROUTE_TITLES: Record<string, string> = {
+  '/': 'System Observability & Usage',
+  '/deepeval': 'DeepEval Evaluation Console',
+  '/metrics': 'RAG & LoRA Benchmark Metrics',
+  '/audit': 'Audit Trail & Trace Inspector',
+  '/lora': 'LoRA Adapter Telemetry',
+};
+
+const DashboardShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const location = useLocation();
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    if (typeof window !== 'undefined') {
+      return (localStorage.getItem('ops_ui_theme') as 'dark' | 'light') || 'dark';
+    }
+    return 'dark';
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('ops_ui_theme', theme);
+  }, [theme]);
+
+  const title = ROUTE_TITLES[location.pathname] || 'Observability Dashboard';
+  const userAppHref = window.location.port === '5174' ? 'http://127.0.0.1:5173/' : '/';
+
+  return (
+    <div className="ops-shell">
+      <aside className="ops-sidebar">
+        <div>
+          <div className="ops-brand">
+            <span className="ops-brand-badge">
+              <Activity size={17} />
+            </span>
+            <div>
+              <div className="ops-brand-title">Agentic Ops</div>
+              <div className="ops-brand-sub">Audit · Metrics · Evals</div>
+            </div>
+          </div>
+
+          <nav className="ops-nav" aria-label="Observability Navigation">
+            {OPS_LINKS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) => `ops-nav-item ${isActive ? 'active' : ''}`}
+                >
+                  <Icon size={16} />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="stack-sm">
+          <a href={userAppHref} className="ops-nav-item" style={{ border: '1px solid var(--rule)' }}>
+            <ExternalLink size={15} />
+            <span>Open User App</span>
+          </a>
+          <button
+            type="button"
+            className="ops-nav-item"
+            style={{ width: '100%', background: 'transparent', border: 'none', justifyContent: 'flex-start' }}
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          >
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+            <span>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="ops-main">
+        <header className="ops-topbar">
+          <strong style={{ fontSize: '0.9rem' }}>{title}</strong>
+          <span className="tag tag-accent mono">observability-dashboard · isolated console</span>
+        </header>
+        <main className="ops-content">{children}</main>
+      </div>
+    </div>
+  );
+};
+
+export const App: React.FC = () => (
+  <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <DashboardShell>
+      <Routes>
+        <Route path="/" element={<OverviewPage />} />
+        <Route path="/deepeval" element={<DeepEvalPage />} />
+        <Route path="/metrics" element={<MetricsPage />} />
+        <Route path="/audit" element={<AuditPage />} />
+        <Route path="/lora" element={<LoraOpsPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </DashboardShell>
+  </BrowserRouter>
+);
+
+export default App;

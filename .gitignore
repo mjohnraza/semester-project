@@ -66,6 +66,9 @@ models/adapters/
 
 # Frontend & runtime user data
 frontend/node_modules/
+frontend/dist/
+observability-dashboard/node_modules/
+observability-dashboard/dist/
 data/saved_items.json
 data/vault_items.json
 data/history_items.json

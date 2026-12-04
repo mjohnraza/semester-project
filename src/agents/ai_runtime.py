@@ -98,6 +98,13 @@ async def provider_reachable() -> bool:
 
 UsageSink = Dict[str, int]
 _current_usage: ContextVar[Optional[UsageSink]] = ContextVar("advisor_usage", default=None)
+_CUMULATIVE_USAGE: Dict[str, int] = {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0,
+    "requests": 0,
+    "cached_requests": 0,
+}
 
 
 def bind_usage_sink(sink: UsageSink):
@@ -110,17 +117,38 @@ def release_usage_sink(token) -> None:
 
 
 def _record_usage(usage: Any, *, cached: bool = False) -> None:
+    input_tokens = int(getattr(usage, "input_tokens", 0) or 0)
+    output_tokens = int(getattr(usage, "output_tokens", 0) or 0)
+
+    _CUMULATIVE_USAGE["input_tokens"] += input_tokens
+    _CUMULATIVE_USAGE["output_tokens"] += output_tokens
+    _CUMULATIVE_USAGE["total_tokens"] += input_tokens + output_tokens
+    _CUMULATIVE_USAGE["requests"] += 0 if cached else 1
+    if cached:
+        _CUMULATIVE_USAGE["cached_requests"] += 1
+
     sink = _current_usage.get()
     if sink is None:
         return
-    input_tokens = int(getattr(usage, "input_tokens", 0) or 0)
-    output_tokens = int(getattr(usage, "output_tokens", 0) or 0)
     sink["input_tokens"] = sink.get("input_tokens", 0) + input_tokens
     sink["output_tokens"] = sink.get("output_tokens", 0) + output_tokens
     sink["total_tokens"] = sink.get("total_tokens", 0) + input_tokens + output_tokens
     sink["requests"] = sink.get("requests", 0) + (0 if cached else 1)
     if cached:
         sink["cached_requests"] = sink.get("cached_requests", 0) + 1
+
+
+def get_usage_summary() -> Dict[str, Any]:
+    """Return cumulative LLM/agent token, request, and cost telemetry."""
+    snapshot = dict(_CUMULATIVE_USAGE)
+    return {
+        **snapshot,
+        "estimated_cost_usd": token_cost_usd(snapshot),
+        "token_budget_per_run": int(settings.ai_agent_token_budget),
+        "input_cost_per_1k_usd": float(settings.ai_agent_input_cost_per_1k),
+        "output_cost_per_1k_usd": float(settings.ai_agent_output_cost_per_1k),
+        "ai_agent_enabled": bool(settings.ai_agent_enabled),
+    }
 
 
 def token_budget_exhausted() -> bool:

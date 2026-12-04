@@ -1,10 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Activity,
   Bookmark,
-  Cpu,
-  FlaskConical,
   History,
   Menu,
   MessageSquare,
@@ -41,30 +38,22 @@ export const ClaudeMark: React.FC<ClaudeMarkProps> = ({ size = 18 }) => (
 const NAV_ITEMS = [
   { to: '/', label: 'Discover', icon: MessageSquare, end: true },
   { to: '/create', label: 'Draft Studio', icon: Sparkles },
-  { to: '/evaluate', label: 'DeepEval & Bench', icon: FlaskConical },
   { to: '/vault', label: 'Vault', icon: Bookmark },
   { to: '/radar', label: 'Radar', icon: Radar },
-  { to: '/lab', label: 'LoRA Lab', icon: Cpu },
-  { to: '/audit', label: 'Audit', icon: Activity },
   { to: '/history', label: 'History', icon: History },
 ];
 
 export const ROUTE_TITLES: Record<string, string> = {
   '/': 'Discover',
   '/create': 'Draft Studio',
-  '/evaluate': 'DeepEval & RAG Benchmark',
   '/vault': 'Saved Vault',
   '/radar': 'Market Radar',
-  '/lab': 'LoRA Adapter Lab',
-  '/audit': 'Telemetry & Audit',
   '/history': 'Discovery History',
 };
 
 interface HealthSnapshot {
   catalog_size?: number;
   lora_adapter_loaded?: boolean;
-  deepeval_enabled?: boolean;
-  deepeval_version?: string;
 }
 
 interface ClaudeShellProps {
@@ -188,7 +177,7 @@ export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
                 <span>{health.catalog_size ?? 0} indexed</span>
               </span>
               <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--accent-deep)' }}>
-                {health.deepeval_enabled ? `DeepEval ${health.deepeval_version ?? ''}` : 'Local'}
+                Ready
               </span>
             </div>
           )}
@@ -223,7 +212,7 @@ export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
             <span className="claude-model-pill">
               <ClaudeMark size={12} />
               <span>
-                Hybrid RAG {health?.lora_adapter_loaded ? '+ LoRA' : ''} · DeepEval
+                Hybrid RAG {health?.lora_adapter_loaded ? '+ LoRA' : ''}
               </span>
             </span>
           </div>

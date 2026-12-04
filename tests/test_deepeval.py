@@ -88,3 +88,13 @@ def test_deepeval_api_endpoints():
     custom_data = custom_resp.json()
     assert custom_data["total_cases"] == 1
     assert custom_data["passed_cases"] == 1
+
+
+def test_observability_summary_endpoint():
+    resp = client.get("/api/observability/summary")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["deepeval"]["enabled"] is True
+    assert "caches" in data
+    assert "tool_guard" in data
+    assert "audit_stats" in data
