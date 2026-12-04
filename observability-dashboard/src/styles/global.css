@@ -305,6 +305,12 @@ h2 {
   color: var(--accent-deep);
 }
 
+.tag-warning {
+  border-color: rgba(224, 166, 75, 0.35);
+  background: var(--status-warning-wash);
+  color: var(--status-warning);
+}
+
 button,
 .btn {
   display: inline-flex;
@@ -428,4 +434,80 @@ table.ops-table tr:last-child td {
   .grid-2 {
     grid-template-columns: 1fr;
   }
+}
+
+/* ── Chat agent runs: approval timeline ─────────────────────────────── */
+
+.run-steps {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.run-step {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 10px;
+}
+
+.run-step-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--rule-strong);
+  background: var(--surface-alt);
+  color: var(--ink-faint);
+}
+
+.run-step.awaiting_approval .run-step-dot {
+  border-color: var(--status-warning);
+  color: var(--status-warning);
+  background: var(--status-warning-wash);
+}
+
+.run-step.running .run-step-dot {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+  background: var(--accent-wash);
+}
+
+.run-step.completed .run-step-dot {
+  border-color: var(--status-success);
+  color: var(--status-success);
+  background: var(--status-success-wash);
+}
+
+.run-step.declined .run-step-dot,
+.run-step.failed .run-step-dot {
+  border-color: var(--status-error);
+  color: var(--status-error);
+  background: var(--status-error-wash);
+}
+
+.run-step-body {
+  min-width: 0;
+  padding-bottom: 2px;
+}
+
+.run-step-detail {
+  margin-top: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ink-soft);
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
 }

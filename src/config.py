@@ -152,6 +152,8 @@ class Settings(BaseSettings):
     customer_data_file: str = "data/customer_profiles.json"
     vault_data_file: str = "data/vault_items.json"
     history_data_file: str = "data/history_items.json"
+    # Chat agent runs (chains + customer-profile drafts) traced for the dashboard.
+    agent_run_data_file: str = "data/agent_runs.json"
 
     # App Store market intelligence (SQLite, user-scoped, on-demand checks).
     appstore_db_file: str = "data/appstore.sqlite3"

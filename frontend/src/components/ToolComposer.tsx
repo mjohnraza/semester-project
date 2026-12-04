@@ -4,9 +4,9 @@ import {
   AtSign,
   Bookmark,
   FileText,
-  Image as ImageIcon,
   Radar,
   Search,
+  UserRound,
 } from 'lucide-react';
 
 export interface ToolDef {
@@ -15,6 +15,7 @@ export interface ToolDef {
   label: string;
   description: string;
   icon: React.ReactNode;
+  aliases?: string[];
 }
 
 /** The tool list behind `@` — Claude Code style, opened downwards. */
@@ -27,47 +28,84 @@ export const TOOLS: ToolDef[] = [
     icon: <Search size={14} />,
   },
   {
-    id: 'generate',
-    command: '@generate',
-    label: 'Generate image',
-    description: 'Generate a concept image from the rest of your prompt',
-    icon: <ImageIcon size={14} />,
-  },
-  {
-    id: 'vault',
-    command: '@vault',
-    label: 'Saved Vault',
-    description: 'Open the products you saved 🎁',
-    icon: <Bookmark size={14} />,
-  },
-  {
-    id: 'draft',
-    command: '@draft',
-    label: 'Draft product',
-    description: 'Expand an idea into a full product concept',
-    icon: <FileText size={14} />,
+    id: 'customer',
+    command: '@customer',
+    label: 'Serve your customer',
+    description: 'Research a customer-profile artifact from the web',
+    icon: <UserRound size={14} />,
+    aliases: ['@serve', '@customer-profile'],
   },
   {
     id: 'radar',
     command: '@radar',
     label: 'Market radar',
-    description: 'Scan App Store demand across storefronts',
+    description: 'Scan App Store demand, then chain into @draft and @vault',
     icon: <Radar size={14} />,
+  },
+  {
+    id: 'draft',
+    command: '@draft',
+    label: 'Draft product',
+    description: 'Expand the approved brief into a full product concept',
+    icon: <FileText size={14} />,
+  },
+  {
+    id: 'vault',
+    command: '@vault',
+    label: 'Saved Vault',
+    description: 'Save the approved draft into Saved Vault 🎁',
+    icon: <Bookmark size={14} />,
+    aliases: ['@saved'],
   },
 ];
 
-/** Return the first known `@tool` mentioned in the prompt. */
-export function parseTool(text: string): ToolDef | null {
-  const match = text.match(/(?:^|\s)@([a-z][\w-]*)/i);
-  if (!match) return null;
-  const token = `@${match[1].toLowerCase()}`;
-  return TOOLS.find((tool) => tool.command === token) ?? null;
+const MENTION = /(?:^|\s)@([a-z][\w-]*)/gi;
+
+/** Every known `@tool` in the prompt, in the order the user wrote them. */
+export function parseTools(text: string): ToolDef[] {
+  const found: ToolDef[] = [];
+  for (const match of text.matchAll(MENTION)) {
+    const token = `@${match[1].toLowerCase()}`;
+    const tool = TOOLS.find(
+      (item) => item.command === token || item.aliases?.includes(token),
+    );
+    if (tool && !found.some((item) => item.id === tool.id)) found.push(tool);
+  }
+  return found;
 }
 
-/** Remove the tool mention from a prompt before it is sent as input. */
+/** Return the first known `@tool` mentioned in the prompt. */
+export function parseTool(text: string): ToolDef | null {
+  return parseTools(text)[0] ?? null;
+}
+
+/** Remove one tool mention (including aliases) from a prompt. */
 export function stripTool(text: string, tool: ToolDef): string {
-  const escaped = tool.command.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return text.replace(new RegExp(`(?:^|\\s)${escaped}(?=\\s|$)`, 'i'), ' ').replace(/\s+/g, ' ').trim();
+  let next = text;
+  for (const command of [tool.command, ...(tool.aliases ?? [])]) {
+    const escaped = command.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    next = next.replace(new RegExp(`(?:^|\\s)${escaped}(?=\\s|$)`, 'gi'), ' ');
+  }
+  return next.replace(/\s+/g, ' ').trim();
+}
+
+/** Remove every known tool mention before the prompt becomes tool input. */
+export function stripTools(text: string): string {
+  return TOOLS.reduce((current, tool) => stripTool(current, tool), text);
+}
+
+/** "I want to create a digital product" is a chain request, not a search. */
+export function isProductChainIntent(text: string): boolean {
+  return /\b(create|build|launch|make|ship|start)\b[\s\S]{0,48}\b(digital\s+)?product\b|\bproduct\s+(idea|concept)\b/i.test(
+    text,
+  );
+}
+
+/** "Make a customer profile" opens the Serve Your Customers artifact. */
+export function isCustomerIntent(text: string): boolean {
+  return /\b(customer|client|buyer|persona)\s+(profile|persona|avatar|icp)\b|\bserve\s+(a|my|our|the)\s+customer\b|\bprofile\s+(a|my|our|the)\s+(customer|client|buyer)\b/i.test(
+    text,
+  );
 }
 
 interface MentionState {
@@ -248,7 +286,7 @@ export const ToolComposer: React.FC<ToolComposerProps> = ({
           )}
 
           <div className="tool-menu-foot">
-            <span>esc</span> close · approval is asked before any tool runs
+            <span>esc</span> close · nothing is saved or sent before you approve
           </div>
         </div>
       )}

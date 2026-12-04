@@ -2,7 +2,7 @@
 
 Five optional surfaces are registered here:
 
-- ``puter``          Puter.js — keyless browser AI (image generation), wired in the UI.
+- ``puter``          Puter.js — keyless browser AI, available to browser-side tools.
 - ``harnessrouter``  HarnessRouter — run agent-harness tasks through one API.
 - ``switch``         Switch — push team-room updates through a bridge webhook.
 - ``insforge``       InsForge — Postgres/auth/storage backend health and console.
@@ -79,7 +79,7 @@ def integration_catalog() -> List[Dict[str, Any]]:
             "category": "Browser AI & cloud",
             "description": (
                 "Keyless browser SDK for AI images, chat, storage and auth. "
-                "@generate uses it when a Puter session is signed in."
+                "Runs only in the visitor's browser, with no server key."
             ),
             "docs_url": "https://docs.puter.com/",
             "repo_url": "https://github.com/HeyPuter/puter",

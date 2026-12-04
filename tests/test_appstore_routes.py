@@ -58,6 +58,22 @@ def test_markets_are_listed():
     assert us["header"] == "143441-1,29"
 
 
+def test_opportunity_scan_reuses_todays_measurements(fake_client):
+    """A repeated radar scan is served from the SERP cache, not Apple."""
+    payload = {"categories": ["health"], "storefronts": ["us"]}
+
+    first = client.post("/api/appstore/opportunities", json=payload)
+    assert first.status_code == 200, first.text
+    searches_after_first = len(fake_client.searches)
+
+    second = client.post("/api/appstore/opportunities", json=payload)
+    assert second.status_code == 200, second.text
+    assert len(fake_client.searches) == searches_after_first
+    assert second.json()["cache"]["pairs_cached"] > 0
+    assert second.json()["cache"]["pairs_searched"] == 0
+    assert second.json()["top"] == first.json()["top"]
+
+
 def test_tracking_flow(fake_client):
     added = client.post(
         "/api/appstore/apps",

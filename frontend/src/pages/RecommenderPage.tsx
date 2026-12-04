@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Check,
@@ -11,27 +11,57 @@ import {
   SquareTerminal,
   X,
 } from 'lucide-react';
-import { apiFetch, ApiError } from '../api/client';
+import { apiFetch, ApiError, fetchAppStoreOpportunities } from '../api/client';
+import { AgentChainPanel } from '../components/AgentChainPanel';
 import { AgentPipeline } from '../components/AgentPipeline';
 import { ClaudeMark } from '../components/ClaudeSidebar';
+import { CustomerProfileArtifact } from '../components/CustomerProfileArtifact';
 import { RecommendationCard } from '../components/RecommendationCard';
-import { stripTool, parseTool, ToolComposer } from '../components/ToolComposer';
-import { generateImageWithPuter } from '../utils/puter';
+import {
+  isCustomerIntent,
+  isProductChainIntent,
+  parseTool,
+  parseTools,
+  stripTool,
+  stripTools,
+  TOOLS,
+  ToolComposer,
+} from '../components/ToolComposer';
+import type { ChainStep, ChainStepStatus } from '../components/AgentChainPanel';
+import type { CustomerArtifactState } from '../components/CustomerProfileArtifact';
 import type { ToolDef } from '../components/ToolComposer';
 import type {
+  AppStoreOpportunityScan,
+  CustomerDraftResponse,
   DigitalProduct,
+  OpportunityTopItem,
   ProductSuggestion,
   RecommendationResponse,
   SuggestionResponse,
   VaultItemRecord,
 } from '../types/api';
 
-const PROMPT_CHIPS = [
-  { label: 'Best free-forever tools', prompt: 'best tool with a free tier forever', budget: 0, oss: false },
-  { label: 'Open-source vector DB', prompt: 'open-source vector database for Python', budget: 0, oss: true },
-  { label: 'Developer tool under $20', prompt: 'affordable developer tool under $20', budget: 20, oss: false },
-  { label: 'AI coding assistant', prompt: 'best AI coding assistant IDE', budget: 25, oss: false },
-  { label: 'JS web scraper API', prompt: 'web scraping API for dynamic JavaScript websites', budget: 30, oss: false },
+const PROMPT_CHIPS: {
+  label: string;
+  prompt: string;
+  mode: 'search' | 'chain' | 'customer';
+  budget?: number;
+  oss?: boolean;
+}[] = [
+  {
+    label: 'Create a digital product',
+    prompt: 'I want to create a digital product for busy freelance designers',
+    mode: 'chain',
+  },
+  {
+    label: 'Make a customer profile',
+    prompt: 'Make a customer profile for freelance designers who hate invoicing',
+    mode: 'customer',
+  },
+  { label: 'Best free-forever tools', prompt: 'best tool with a free tier forever', mode: 'search', budget: 0, oss: false },
+  { label: 'Open-source vector DB', prompt: 'open-source vector database for Python', mode: 'search', budget: 0, oss: true },
+  { label: 'Developer tool under $20', prompt: 'affordable developer tool under $20', mode: 'search', budget: 20, oss: false },
+  { label: 'AI coding assistant', prompt: 'best AI coding assistant IDE', mode: 'search', budget: 25, oss: false },
 ];
 
 const CATEGORIES = [
@@ -44,7 +74,12 @@ const CATEGORIES = [
   'Online Courses',
 ];
 
-interface DraftImageResult {
+const CHAIN_ORDER = ['radar', 'draft', 'vault'];
+const CHAIN_TOOLS: ToolDef[] = CHAIN_ORDER.map((id) => TOOLS.find((tool) => tool.id === id)).filter(
+  (tool): tool is ToolDef => Boolean(tool),
+);
+
+interface DraftResult {
   name: string;
   tagline: string;
   description: string;
@@ -59,12 +94,164 @@ interface PendingPlan {
   prompt: string;
 }
 
-interface GeneratedImage {
-  url: string;
+interface ProductChainState {
+  runId: string | null;
   prompt: string;
-  name: string;
-  tagline: string;
+  brief: string;
+  steps: ChainStep[];
+  radarBrief?: string;
+  draft?: DraftResult;
 }
+
+interface CustomerArtifact {
+  runId: string | null;
+  state: CustomerArtifactState;
+  prompt: string;
+  data: CustomerDraftResponse | null;
+  error: string | null;
+  savedName: string | null;
+}
+
+interface AgentRunResponse {
+  run: { id: string };
+}
+
+interface CustomerResponse {
+  profile: { id: string; name: string };
+  brief: string;
+}
+
+async function createAgentRun(payload: {
+  title: string;
+  prompt: string;
+  kind: 'chain' | 'customer';
+  steps: { id: string; tool: string; label: string; status: string }[];
+}): Promise<string | null> {
+  try {
+    const data = await apiFetch<AgentRunResponse>('/api/agent-runs', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return data.run.id;
+  } catch {
+    return null;
+  }
+}
+
+async function patchRunStep(
+  runId: string | null,
+  stepId: string,
+  status: ChainStepStatus | 'pending',
+  detail?: string,
+): Promise<void> {
+  if (!runId) return;
+  try {
+    await apiFetch(`/api/agent-runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(stepId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, detail: detail ?? null }),
+    });
+  } catch {
+    /* the chat must not break when tracing is unavailable */
+  }
+}
+
+async function patchRun(
+  runId: string | null,
+  status: 'running' | 'completed' | 'attention' | 'declined' | 'failed',
+  detail?: string,
+): Promise<void> {
+  if (!runId) return;
+  try {
+    await apiFetch(`/api/agent-runs/${encodeURIComponent(runId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, detail: detail ?? null }),
+    });
+  } catch {
+    /* tracing is best-effort */
+  }
+}
+
+/** Pick App Store themes from the prompt so Radar scans something relevant. */
+function categoriesForPrompt(text: string): string[] {
+  const lower = text.toLowerCase();
+  const hints: [RegExp, string][] = [
+    [/health|fitness|habit|sleep|meditat|workout|meal|calorie/, 'health'],
+    [/money|financ|budget|invoice|payment|expense|accounting/, 'fintech'],
+    [/learn|course|teach|study|language|education|student/, 'education'],
+    [/productiv|task|project|focus|note|calendar|workflow/, 'productivity'],
+    [/travel|trip|itiner|flight|hotel/, 'travel'],
+    [/photo|camera|image|design|creative/, 'photography'],
+    [/music|audio|podcast|sound/, 'music'],
+  ];
+  const matched = hints.filter(([pattern]) => pattern.test(lower)).map(([, category]) => category);
+  return matched.length ? matched : ['productivity', 'education', 'health'];
+}
+
+/** Turn one radar row into the brief that seeds Draft. */
+function briefFromOpportunity(item: OpportunityTopItem): string {
+  const evidence = [
+    `opportunity score ${item.score}`,
+    `demand ${item.demand_score == null ? 'not measured' : item.demand_score}`,
+    `difficulty ${item.difficulty_score == null ? 'not measured' : item.difficulty_score}`,
+    `verdict "${item.verdict}"`,
+  ];
+  return [
+    `Build an app for the App Store search phrase "${item.phrase}" in the ` +
+      `${item.storefront.name} (${item.storefront.code.toUpperCase()}, ${item.storefront.language}) storefront, ` +
+      `scanned under the "${item.category}" category.`,
+    '',
+    `Radar evidence: ${evidence.join(', ')}.`,
+    item.reason ? `Why this market: ${item.reason}` : '',
+    'Differentiate from the apps already ranking for this phrase instead of cloning them.',
+  ]
+    .filter((line) => line !== '')
+    .join('\n');
+}
+
+function categoryForBrief(brief: string): string {
+  const lower = brief.toLowerCase();
+  if (/course|teach|learn|tutorial|curriculum|lesson/.test(lower)) return 'Online Courses';
+  if (/api|endpoint|sdk|integration/.test(lower)) return 'APIs';
+  if (/developer|engineer|code|ide|debug|deploy/.test(lower)) return 'Developer Tools';
+  if (/vector|embedding|retrieval|rag/.test(lower)) return 'Vector Databases';
+  if (/ai|agent|model|prompt|llm/.test(lower)) return 'AI Tools';
+  return 'SaaS Platforms';
+}
+
+function buildVaultProduct(draft: DraftResult, brief: string): DigitalProduct {
+  const slug = draft.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40);
+  return {
+    id: `draft-${slug || 'product'}-${Date.now().toString(36)}`,
+    name: draft.name,
+    tagline: draft.tagline,
+    category: categoryForBrief(`${brief} ${draft.name} ${draft.description}`),
+    description: draft.description,
+    features: draft.features,
+    pricing: {
+      model: 'Free',
+      starting_price_usd_monthly: 0,
+      free_tier_available: true,
+    },
+    license: 'Proprietary',
+    integrations: [],
+    limitations: ['Draft concept approved in chat — validate demand before building.'],
+    source_url: 'https://bigideasdb.com/',
+    tags: ['chat-chain', 'draft'],
+    target_audience: [brief.slice(0, 160)],
+    technical_stack: [],
+    popularity_score: 0.5,
+    verified: false,
+    collected_at: new Date().toISOString(),
+    provenance_source: 'chat_chain_draft',
+  };
+}
+
+const errorText = (err: unknown, fallback: string): string =>
+  err instanceof ApiError ? err.message : err instanceof Error ? err.message : fallback;
 
 export const RecommenderPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -87,12 +274,77 @@ export const RecommenderPage: React.FC = () => {
   const [suggestionNote, setSuggestionNote] = useState<string | null>(null);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
 
-  // Human-in-the-loop approval + @generate output
+  // Human-in-the-loop approval for one tool.
   const [pendingPlan, setPendingPlan] = useState<PendingPlan | null>(null);
   const [declinedNotice, setDeclinedNotice] = useState<string | null>(null);
-  const [generating, setGenerating] = useState(false);
-  const [generatedImage, setGeneratedImage] = useState<GeneratedImage | null>(null);
-  const [imageError, setImageError] = useState(false);
+
+  // Chained @radar → @draft → @vault run.
+  const [chain, setChain] = useState<ProductChainState | null>(null);
+  const [chainError, setChainError] = useState<string | null>(null);
+
+  // Serve Your Customers artifact, opened sideways from the chat.
+  const [customer, setCustomer] = useState<CustomerArtifact | null>(null);
+
+  // Trace lifecycle: every submitted prompt starts a new epoch. Closing a
+  // chain or artifact, or sending a new prompt mid-run, ends the active run and
+  // invalidates its token so a late response cannot reopen it.
+  const runToken = useRef(0);
+  const chainRef = useRef<ProductChainState | null>(null);
+  const customerRef = useRef<CustomerArtifact | null>(null);
+
+  useEffect(() => {
+    chainRef.current = chain;
+  }, [chain]);
+
+  useEffect(() => {
+    customerRef.current = customer;
+  }, [customer]);
+
+  /** Mark every unresolved chain step closed, then end the run itself. */
+  const closeChainRun = async (active: ProductChainState, detail: string) => {
+    const unfinished = active.steps.filter(
+      (step) =>
+        step.status === 'pending' ||
+        step.status === 'awaiting_approval' ||
+        step.status === 'running',
+    );
+    for (const step of unfinished) {
+      await patchRunStep(active.runId, step.id, 'declined', detail);
+    }
+    if (unfinished.length > 0) await patchRun(active.runId, 'declined', detail);
+  };
+
+  /** Mark the unresolved customer steps closed, then end the run itself. */
+  const closeCustomerRun = async (active: CustomerArtifact, detail: string) => {
+    if (active.state === 'researching') {
+      await patchRunStep(active.runId, 'research', 'declined', detail);
+    }
+    await patchRunStep(active.runId, 'review', 'declined', detail);
+    await patchRunStep(active.runId, 'save', 'declined', 'Not run.');
+    await patchRun(active.runId, 'declined', detail);
+  };
+
+  /** Close any in-flight trace and hand out a token for the new one. */
+  const startRunEpoch = (detail = 'Superseded by a new prompt.'): number => {
+    runToken.current += 1;
+    const activeChain = chainRef.current;
+    const activeCustomer = customerRef.current;
+    const chainUnfinished = Boolean(
+      activeChain?.steps.some(
+        (step) =>
+          step.status === 'pending' ||
+          step.status === 'awaiting_approval' ||
+          step.status === 'running',
+      ),
+    );
+    if (activeChain && chainUnfinished) void closeChainRun(activeChain, detail);
+    if (activeCustomer && activeCustomer.state !== 'saved' && activeCustomer.state !== 'declined') {
+      void closeCustomerRun(activeCustomer, detail);
+    }
+    chainRef.current = null;
+    customerRef.current = null;
+    return runToken.current;
+  };
 
   useEffect(() => {
     apiFetch<{ items: VaultItemRecord[] }>('/api/vault')
@@ -103,6 +355,9 @@ export const RecommenderPage: React.FC = () => {
   useEffect(() => {
     const state = location.state as { reset?: number } | null;
     if (state?.reset) {
+      runToken.current += 1;
+      chainRef.current = null;
+      customerRef.current = null;
       setPipelineStatus('idle');
       setResult(null);
       setSubmittedQuery('');
@@ -110,8 +365,10 @@ export const RecommenderPage: React.FC = () => {
       setErrorMsg(null);
       setShowTrace(false);
       setPendingPlan(null);
-      setGeneratedImage(null);
       setDeclinedNotice(null);
+      setChain(null);
+      setChainError(null);
+      setCustomer(null);
     }
   }, [location.state]);
 
@@ -155,10 +412,13 @@ export const RecommenderPage: React.FC = () => {
   const runSearch = async (override?: { prompt: string; category: string; budget: number; oss: boolean }) => {
     const activePrompt = (override?.prompt ?? prompt).trim();
     if (!activePrompt) return;
+    const token = startRunEpoch();
 
     setSuggestions([]);
     setSuggestionNote(null);
     setSuggestionsLoading(false);
+    setChain(null);
+    setCustomer(null);
 
     const activeCategory = override?.category ?? category;
     const activeBudgetVal = override?.budget ?? budget;
@@ -175,7 +435,6 @@ export const RecommenderPage: React.FC = () => {
     setSubmittedQuery(activePrompt);
     setPipelineStatus('running');
     setResult(null);
-    setGeneratedImage(null);
     setErrorMsg(null);
     setDeclinedNotice(null);
     setShowTrace(false);
@@ -193,61 +452,327 @@ export const RecommenderPage: React.FC = () => {
           top_k: 5,
         }),
       });
+      if (token !== runToken.current) return;
       setResult(data);
       setPipelineStatus('completed');
       if (data.items.length === 0) {
         void loadSuggestions(activePrompt);
       }
     } catch (err) {
+      if (token !== runToken.current) return;
       setErrorMsg(err instanceof ApiError ? `${err.message}` : 'Search failed — check the server.');
       setPipelineStatus('error');
     }
   };
 
-  const runGenerate = async (rawPrompt: string) => {
-    const brief = rawPrompt.trim() || 'a polished product concept illustration, soft studio lighting';
-    setSubmittedQuery(rawPrompt.trim() || brief);
-    setGenerating(true);
-    setPipelineStatus('running');
+  const beginChain = async (rawPrompt: string, tools: ToolDef[]) => {
+    const cleanPrompt = stripTools(rawPrompt) || rawPrompt;
+    const steps: ChainStep[] = tools.map((tool) => ({
+      id: tool.id,
+      tool: tool.command,
+      label: tool.label,
+      description: tool.description,
+      status: 'pending' as ChainStepStatus,
+    }));
+    if (steps.length === 0) return;
+    const token = startRunEpoch();
+    steps[0].status = 'awaiting_approval';
+
+    setPendingPlan(null);
     setResult(null);
-    setGeneratedImage(null);
-    setImageError(false);
-    setErrorMsg(null);
+    setCustomer(null);
+    setPipelineStatus('idle');
+    setShowTrace(false);
+    setDeclinedNotice(null);
+    setChainError(null);
+    setSubmittedQuery(cleanPrompt);
+    setChain({ runId: null, prompt: cleanPrompt, brief: cleanPrompt, steps });
+
+    const runId = await createAgentRun({
+      title: `Product chain · ${cleanPrompt.slice(0, 70)}`,
+      prompt: cleanPrompt,
+      kind: 'chain',
+      steps: steps.map((step) => ({
+        id: step.id,
+        tool: step.tool,
+        label: step.label,
+        status: step.status,
+      })),
+    });
+    if (token !== runToken.current) {
+      void patchRun(runId, 'declined', 'Superseded by a new prompt before the chain started.');
+      return;
+    }
+    setChain((prev) => (prev ? { ...prev, runId } : prev));
+  };
+
+  const startCustomerArtifact = async (rawPrompt: string) => {
+    const cleanPrompt = stripTools(rawPrompt) || rawPrompt;
+    const token = startRunEpoch();
+    setPrompt(rawPrompt);
+    setPendingPlan(null);
+    setResult(null);
+    setChain(null);
+    setChainError(null);
+    setPipelineStatus('idle');
+    setShowTrace(false);
+    setDeclinedNotice(null);
+    setSubmittedQuery(cleanPrompt);
+    setIncludeWeb(true); // "make a customer profile" always researches the web
+    setCustomer({
+      runId: null,
+      state: 'researching',
+      prompt: cleanPrompt,
+      data: null,
+      error: null,
+      savedName: null,
+    });
+
+    const runId = await createAgentRun({
+      title: `Customer profile · ${cleanPrompt.slice(0, 70)}`,
+      prompt: cleanPrompt,
+      kind: 'customer',
+      steps: [
+        { id: 'research', tool: '@customer', label: 'Web research', status: 'running' },
+        { id: 'review', tool: '@customer', label: 'Human review', status: 'awaiting_approval' },
+        { id: 'save', tool: '@customer', label: 'Save profile', status: 'pending' },
+      ],
+    });
+    if (token !== runToken.current) {
+      void patchRun(runId, 'declined', 'Superseded before the research started.');
+      return;
+    }
+    setCustomer((prev) => (prev ? { ...prev, runId } : prev));
+    void patchRunStep(runId, 'research', 'running');
 
     try {
-      // Puter.js first: keyless, in-browser, and only when the visitor signed in.
-      const puterImage = await generateImageWithPuter(brief);
-      if (puterImage) {
-        setGeneratedImage({
-          url: puterImage,
-          prompt: brief,
-          name: 'Puter.js',
-          tagline: 'Generated in your browser',
-        });
-        setPipelineStatus('idle');
-        return;
-      }
-
-      const data = await apiFetch<DraftImageResult>('/api/draft/generate', {
+      const data = await apiFetch<CustomerDraftResponse>('/api/customers/draft', {
         method: 'POST',
-        body: JSON.stringify({ brief }),
+        body: JSON.stringify({ brief: cleanPrompt, use_web_search: true }),
       });
-      if (!data.image_url) {
-        throw new Error('The generator returned no image.');
-      }
-      setGeneratedImage({
-        url: data.image_url,
-        prompt: data.image_prompt || brief,
-        name: data.name,
-        tagline: data.tagline,
-      });
-      setPipelineStatus('idle');
+      if (token !== runToken.current) return;
+      setCustomer((prev) => (prev ? { ...prev, state: 'ready', data } : prev));
+      void patchRunStep(
+        runId,
+        'research',
+        'completed',
+        data.web_search_used
+          ? `Found ${data.evidence.length} live web result${data.evidence.length === 1 ? '' : 's'}.`
+          : 'No usable live results; draft inferred from the prompt.',
+      );
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'Image generation failed — check the server.');
-      setPipelineStatus('error');
-    } finally {
-      setGenerating(false);
+      if (token !== runToken.current) return;
+      const message = errorText(err, 'The customer research failed.');
+      setCustomer((prev) => (prev ? { ...prev, state: 'error', error: message } : prev));
+      void patchRunStep(runId, 'research', 'failed', message);
+      void patchRun(runId, 'attention', message);
     }
+  };
+
+  const approveCustomer = async () => {
+    const active = customer;
+    if (!active?.data) return;
+    const token = runToken.current;
+    setCustomer((prev) => (prev ? { ...prev, state: 'saving' } : prev));
+    void patchRunStep(active.runId, 'review', 'completed', 'Approved by the user.');
+    try {
+      const res = await apiFetch<CustomerResponse>('/api/customers', {
+        method: 'POST',
+        body: JSON.stringify(active.data.draft),
+      });
+      if (token !== runToken.current) return;
+      setCustomer((prev) =>
+        prev ? { ...prev, state: 'saved', savedName: res.profile.name } : prev,
+      );
+      void patchRunStep(active.runId, 'save', 'completed', `Saved profile "${res.profile.name}".`);
+      void patchRun(active.runId, 'completed');
+    } catch (err) {
+      if (token !== runToken.current) return;
+      const message = errorText(err, 'Could not save the customer profile.');
+      setCustomer((prev) => (prev ? { ...prev, state: 'error', error: message } : prev));
+      void patchRunStep(active.runId, 'review', 'completed', 'Approved by the user.');
+      void patchRunStep(active.runId, 'save', 'failed', message);
+      void patchRun(active.runId, 'attention', message);
+    }
+  };
+
+  const declineCustomer = () => {
+    const active = customer;
+    runToken.current += 1;
+    setCustomer((prev) => (prev ? { ...prev, state: 'declined' } : prev));
+    if (!active) return;
+    void patchRunStep(active.runId, 'review', 'declined', 'Declined by the user; nothing was saved.');
+    void patchRunStep(active.runId, 'save', 'declined', 'Not run.');
+    void patchRun(active.runId, 'declined');
+  };
+
+  const closeCustomer = () => {
+    const active = customerRef.current;
+    // Closing is the end of this run: ignore any research or save reply still
+    // in flight, and record the steps nobody resolved.
+    runToken.current += 1;
+    if (active && active.state !== 'saved' && active.state !== 'declined') {
+      void closeCustomerRun(active, 'Artifact closed before a decision was made.');
+    }
+    customerRef.current = null;
+    setCustomer(null);
+  };
+
+  const setStepStatus = (stepId: string, status: ChainStepStatus, detail?: string) => {
+    setChain((prev) =>
+      prev
+        ? {
+            ...prev,
+            steps: prev.steps.map((step) =>
+              step.id === stepId ? { ...step, status, detail: detail ?? step.detail } : step,
+            ),
+          }
+        : prev,
+    );
+  };
+
+  const approveChainStep = async (stepId: string) => {
+    if (!chain) return;
+    const token = runToken.current;
+    const index = chain.steps.findIndex((step) => step.id === stepId);
+    if (index < 0 || chain.steps[index].status !== 'awaiting_approval') return;
+    const step = chain.steps[index];
+    const next = chain.steps.slice(index + 1).find((item) => item.status === 'pending');
+
+    setStepStatus(stepId, 'running');
+    void patchRunStep(chain.runId, stepId, 'running');
+    setChainError(null);
+
+    let detail = '';
+    let ok = true;
+    let radarBrief = chain.radarBrief;
+    let draft = chain.draft;
+
+    try {
+      if (step.id === 'radar') {
+        const scan: AppStoreOpportunityScan = await fetchAppStoreOpportunities(
+          categoriesForPrompt(chain.brief),
+          ['us', 'de', 'jp'],
+        );
+        const top = scan.top?.[0];
+        if (top) {
+          radarBrief = briefFromOpportunity(top);
+          detail =
+            `Top opportunity: “${top.phrase}” in ${top.storefront.code.toUpperCase()} ` +
+            `(${top.storefront.language})\n` +
+            `score ${top.score} · demand ${top.demand_score ?? 'not measured'} · ` +
+            `difficulty ${top.difficulty_score ?? 'not measured'} · verdict ${top.verdict}\n\n` +
+            `Brief handed to @draft:\n${radarBrief}`;
+        } else {
+          detail = 'Radar returned no ranked opportunities. @draft will use your original prompt.';
+        }
+      } else if (step.id === 'draft') {
+        const data = await apiFetch<DraftResult>('/api/draft/generate', {
+          method: 'POST',
+          body: JSON.stringify({ brief: radarBrief || chain.brief }),
+        });
+        draft = data;
+        detail =
+          `${data.name}\n${data.tagline}\n\n${data.description}\n\n` +
+          `Features:\n${data.features.map((feature) => `· ${feature}`).join('\n')}`;
+      } else if (step.id === 'vault') {
+        if (!draft) {
+          throw new Error('There is no approved draft to save — @draft was declined or skipped.');
+        }
+        const product = buildVaultProduct(draft, radarBrief || chain.brief);
+        await apiFetch('/api/vault', {
+          method: 'POST',
+          body: JSON.stringify({ product, note: 'Approved in the chat product chain' }),
+        });
+        setSavedIds((prev) => new Set(prev).add(product.id));
+        detail = `Saved “${product.name}” to Saved Vault 🎁\nProduct id: ${product.id}`;
+      }
+    } catch (err) {
+      ok = false;
+      detail = errorText(err, 'This step failed. You can still decline the next step.');
+      setChainError(detail);
+    }
+
+    if (token !== runToken.current) return;
+
+    setChain((prev) =>
+      prev
+        ? {
+            ...prev,
+            radarBrief,
+            draft,
+            steps: prev.steps.map((item) => {
+              if (item.id === stepId) {
+                return { ...item, status: ok ? 'completed' : 'failed', detail };
+              }
+              if (next && item.id === next.id) {
+                return { ...item, status: 'awaiting_approval' };
+              }
+              return item;
+            }),
+          }
+        : prev,
+    );
+
+    void patchRunStep(chain.runId, stepId, ok ? 'completed' : 'failed', detail);
+    if (next) {
+      void patchRunStep(chain.runId, next.id, 'awaiting_approval');
+    } else {
+      void patchRun(chain.runId, ok ? 'completed' : 'attention');
+    }
+  };
+
+  const declineChainStep = (stepId: string) => {
+    if (!chain) return;
+    const index = chain.steps.findIndex((step) => step.id === stepId);
+    if (index < 0 || chain.steps[index].status !== 'awaiting_approval') return;
+    const step = chain.steps[index];
+    const remaining = chain.steps
+      .slice(index + 1)
+      .filter((item) => item.status === 'pending');
+    // Without an approved draft there is nothing to save, so Vault is skipped
+    // rather than offered and then failed.
+    const skipVault = step.id === 'draft' && remaining.some((item) => item.id === 'vault');
+    const next = skipVault ? undefined : remaining[0];
+    const detail = 'Declined by the user — this step was skipped.';
+    const skipDetail =
+      'Skipped because @draft was declined; there is no approved draft to save.';
+
+    setChain((prev) =>
+      prev
+        ? {
+            ...prev,
+            steps: prev.steps.map((item) => {
+              if (item.id === stepId) return { ...item, status: 'declined', detail };
+              if (skipVault && item.id === 'vault') {
+                return { ...item, status: 'declined', detail: skipDetail };
+              }
+              if (next && item.id === next.id) return { ...item, status: 'awaiting_approval' };
+              return item;
+            }),
+          }
+        : prev,
+    );
+
+    void patchRunStep(chain.runId, stepId, 'declined', detail);
+    if (skipVault) {
+      void patchRunStep(chain.runId, 'vault', 'declined', skipDetail);
+      void patchRun(chain.runId, 'completed', 'Chain finished with declined steps.');
+    } else if (next) {
+      void patchRunStep(chain.runId, next.id, 'awaiting_approval');
+    } else {
+      void patchRun(chain.runId, 'completed', 'Chain finished with declined steps.');
+    }
+  };
+
+  const dismissChain = () => {
+    const active = chainRef.current;
+    // Closing the chain ends its run; a late radar or draft reply must not
+    // redraw a panel the human already closed.
+    runToken.current += 1;
+    if (active) void closeChainRun(active, 'Chain closed before every step was resolved.');
+    chainRef.current = null;
+    setChain(null);
   };
 
   const executePlan = (plan: PendingPlan) => {
@@ -262,8 +787,8 @@ export const RecommenderPage: React.FC = () => {
       case 'draft':
         navigate(`/create?brief=${encodeURIComponent(cleanPrompt)}`);
         return;
-      case 'generate':
-        void runGenerate(cleanPrompt);
+      case 'customer':
+        void startCustomerArtifact(plan.prompt);
         return;
       default:
         void runSearch({ prompt: cleanPrompt || plan.prompt, category, budget, oss: mustOss });
@@ -271,10 +796,37 @@ export const RecommenderPage: React.FC = () => {
   };
 
   const handleSubmit = () => {
-    const tool = parseTool(prompt);
+    const text = prompt.trim();
+    if (!text) return;
+    // A new prompt is a new run: whatever was awaiting approval ends here.
+    startRunEpoch();
+    const tools = parseTools(text);
+    const wantsCustomer =
+      tools.some((tool) => tool.id === 'customer') ||
+      (tools.length === 0 && isCustomerIntent(text));
+
+    if (wantsCustomer) {
+      void startCustomerArtifact(text);
+      return;
+    }
+
+    const chainTools = tools.filter((tool) => CHAIN_ORDER.includes(tool.id));
+    const wantsChain =
+      chainTools.length >= 2 || (tools.length === 0 && isProductChainIntent(text));
+
+    if (wantsChain) {
+      const ordered =
+        chainTools.length >= 2
+          ? CHAIN_TOOLS.filter((tool) => chainTools.some((picked) => picked.id === tool.id))
+          : CHAIN_TOOLS;
+      void beginChain(text, ordered);
+      return;
+    }
+
+    const tool = parseTool(text);
     if (tool) {
       setDeclinedNotice(null);
-      setPendingPlan({ tool, prompt: prompt.trim() });
+      setPendingPlan({ tool, prompt: text });
       return;
     }
     void runSearch();
@@ -318,14 +870,24 @@ export const RecommenderPage: React.FC = () => {
   };
 
   const isRunning = pipelineStatus === 'running';
-  const showHero = pipelineStatus === 'idle' && !result && !generatedImage && !pendingPlan && !declinedNotice;
+  const chainRunning = Boolean(
+    chain?.steps.some((step) => step.status === 'running'),
+  );
+  const customerBusy = customer?.state === 'researching' || customer?.state === 'saving';
+  const showHero =
+    pipelineStatus === 'idle' &&
+    !result &&
+    !chain &&
+    !customer &&
+    !pendingPlan &&
+    !declinedNotice;
 
   const composerBox = (
     <ToolComposer
       value={prompt}
       onChange={setPrompt}
       onSubmit={handleSubmit}
-      busy={isRunning}
+      busy={isRunning || chainRunning || customerBusy}
       hero={showHero}
       controls={
         <>
@@ -366,6 +928,7 @@ export const RecommenderPage: React.FC = () => {
             type="button"
             className={`claude-pill-control ${includeWeb ? 'active' : ''}`}
             onClick={() => setIncludeWeb((v) => !v)}
+            title="Customer profiles always research the web"
           >
             <Globe size={13} />
             Live web
@@ -375,6 +938,27 @@ export const RecommenderPage: React.FC = () => {
     />
   );
 
+  const runChip = (chip: (typeof PROMPT_CHIPS)[number]) => {
+    setPrompt(chip.prompt);
+    setPendingPlan(null);
+    if (chip.mode === 'customer') {
+      void startCustomerArtifact(chip.prompt);
+      return;
+    }
+    if (chip.mode === 'chain') {
+      void beginChain(chip.prompt, CHAIN_TOOLS);
+      return;
+    }
+    setBudget(chip.budget ?? 0);
+    setMustOss(chip.oss ?? false);
+    void runSearch({
+      prompt: chip.prompt,
+      category,
+      budget: chip.budget ?? 0,
+      oss: chip.oss ?? false,
+    });
+  };
+
   if (showHero) {
     return (
       <div className="claude-hero container-narrow">
@@ -383,10 +967,11 @@ export const RecommenderPage: React.FC = () => {
             <ClaudeMark size={24} />
           </span>
           <h1>What are we discovering today?</h1>
-          <p className="intro" style={{ margin: 0, maxWidth: '54ch', fontSize: '0.95rem' }}>
-            Describe your requirements in plain language. Hybrid RAG, live web discovery,
-            and LoRA reranking find and verify the best-fit digital products.
-            {' '}Type <span className="mono">@</span> for the tool list.
+          <p className="intro" style={{ margin: 0, maxWidth: '58ch', fontSize: '0.95rem' }}>
+            Describe your requirements, or say <em>“I want to create a digital product”</em> to chain
+            <span className="mono"> @radar → @draft → @vault</span> with an approval at every step.
+            Ask for a <em>customer profile</em> and the Serve Your Customers artifact opens from the
+            web for you to approve. Type <span className="mono">@</span> for the tool list.
           </p>
         </div>
 
@@ -394,18 +979,7 @@ export const RecommenderPage: React.FC = () => {
 
         <div className="row-wrap" style={{ justifyContent: 'center', gap: 8 }}>
           {PROMPT_CHIPS.map((chip) => (
-            <button
-              key={chip.label}
-              type="button"
-              className="btn-sm"
-              onClick={() => {
-                setPrompt(chip.prompt);
-                setBudget(chip.budget);
-                setMustOss(chip.oss);
-                setPendingPlan(null);
-                void runSearch({ prompt: chip.prompt, category, budget: chip.budget, oss: chip.oss });
-              }}
-            >
+            <button key={chip.label} type="button" className="btn-sm" onClick={() => runChip(chip)}>
               {chip.label}
             </button>
           ))}
@@ -435,7 +1009,22 @@ export const RecommenderPage: React.FC = () => {
 
       {errorMsg && <div className="status-callout error">{errorMsg}</div>}
 
-      {/* Human-in-the-loop approval before a tool runs */}
+      {/* Chained tools, approved one step at a time */}
+      {chain && (
+        <>
+          <AgentChainPanel
+            prompt={chain.prompt}
+            steps={chain.steps}
+            runId={chain.runId}
+            onApprove={(stepId) => void approveChainStep(stepId)}
+            onDecline={declineChainStep}
+            onDismiss={dismissChain}
+          />
+          {chainError && <div className="status-callout error small">{chainError}</div>}
+        </>
+      )}
+
+      {/* Human-in-the-loop approval before a single tool runs */}
       {pendingPlan && (
         <div className="claude-assistant-row">
           <span className="claude-mark" style={{ marginTop: 2 }}>
@@ -474,45 +1063,9 @@ export const RecommenderPage: React.FC = () => {
           <div className="tool-panel row-wrap" style={{ flex: 1, gap: 12 }}>
             <span className="spinner" aria-hidden="true" />
             <span className="small">
-              {generating
-                ? 'Generating your image with @generate…'
-                : 'Running multi-agent retrieval, web verification, and LoRA ranking…'}
+              Running multi-agent retrieval, web verification, and LoRA ranking…
             </span>
           </div>
-        </div>
-      )}
-
-      {/* @generate output */}
-      {generatedImage && !isRunning && (
-        <div className="claude-assistant-row">
-          <span className="claude-mark" style={{ marginTop: 2 }}>
-            <ClaudeMark size={16} />
-          </span>
-          <figure className="tool-panel stack-sm gen-card" style={{ flex: 1, minWidth: 0, margin: 0 }}>
-            <figcaption className="row-between">
-              <span className="mono small gen-card-label">⏺ @generate</span>
-              <a className="small" href={generatedImage.url} target="_blank" rel="noreferrer">
-                Open full size
-              </a>
-            </figcaption>
-            {imageError ? (
-              <div className="tool-panel-alt small" style={{ textAlign: 'center' }}>
-                The image could not be loaded. Try generating again.
-              </div>
-            ) : (
-              <img
-                className="gen-card-image"
-                src={generatedImage.url}
-                alt={generatedImage.prompt}
-                onError={() => setImageError(true)}
-              />
-            )}
-            <div className="small">
-              <strong>{generatedImage.name}</strong>
-              {generatedImage.tagline ? ` · ${generatedImage.tagline}` : ''}
-            </div>
-            <div className="mono gen-card-prompt">prompt: {generatedImage.prompt}</div>
-          </figure>
         </div>
       )}
 
@@ -523,7 +1076,6 @@ export const RecommenderPage: React.FC = () => {
           </span>
 
           <div className="stack-md" style={{ flex: 1, minWidth: 0 }}>
-            {/* Claude-style Thinking / Agent Trace Accordion */}
             <div className="row-between">
               <button
                 type="button"
@@ -543,7 +1095,6 @@ export const RecommenderPage: React.FC = () => {
                   setPipelineStatus('idle');
                   setResult(null);
                   setPrompt('');
-                  setGeneratedImage(null);
                 }}
               >
                 <RotateCcw size={13} /> New
@@ -669,6 +1220,20 @@ export const RecommenderPage: React.FC = () => {
 
       {/* Docked follow-up composer */}
       <div style={{ marginTop: 12 }}>{composerBox}</div>
+
+      {customer && (
+        <CustomerProfileArtifact
+          state={customer.state}
+          prompt={customer.prompt}
+          data={customer.data}
+          error={customer.error}
+          savedName={customer.savedName}
+          onApprove={() => void approveCustomer()}
+          onDecline={declineCustomer}
+          onRetry={() => void startCustomerArtifact(customer.prompt)}
+          onClose={closeCustomer}
+        />
+      )}
     </div>
   );
 };

@@ -6,11 +6,14 @@ owner id. The brief used by Radar and Create is derived from the stored profile.
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 
 from src.api.identity import LOCAL_USER_ID
 from src.data.customer_store import customer_store
 from src.integrations.hooks import after_customer_profile
 from src.models.customer import CustomerProfile, CustomerProfileCreate
+from src.research.customer_draft import draft_customer_profile
+from src.telemetry.otel_audit import audit_logger
 
 router = APIRouter(prefix="/api/customers", tags=["customers"])
 
@@ -35,6 +38,32 @@ def _brief(profile: CustomerProfile) -> str:
     if profile.notes:
         lines.append(f"Context: {profile.notes}")
     return "\n".join(lines)
+
+
+class CustomerDraftRequest(BaseModel):
+    """A prompt from the chat; the draft is never saved automatically."""
+
+    brief: str = Field(..., min_length=2, max_length=2000)
+    use_web_search: bool = True
+
+
+@router.post("/draft")
+async def draft_customer_from_chat(payload: CustomerDraftRequest):
+    """Research a customer-profile artifact for the chat to approve or decline."""
+    result = await draft_customer_profile(payload.brief, payload.use_web_search)
+    audit_logger.record_event(
+        event_type="customer_profile_drafted",
+        agent_name="CustomerResearcher",
+        payload={
+            "user_id": LOCAL_USER_ID,
+            "brief_length": len(payload.brief),
+            "web_search_used": result["web_search_used"],
+            "evidence_count": len(result["evidence"]),
+            "inspiration": result["inspiration"],
+        },
+        status="SUCCESS" if result["evidence"] else "WARNING",
+    )
+    return result
 
 
 @router.get("")

@@ -10,6 +10,7 @@ import {
   Moon,
   Repeat,
   Sun,
+  Workflow,
 } from 'lucide-react';
 import { OverviewPage } from './pages/OverviewPage';
 import { DeepEvalPage } from './pages/DeepEvalPage';
@@ -17,6 +18,7 @@ import { MetricsPage } from './pages/MetricsPage';
 import { AuditPage } from './pages/AuditPage';
 import { LoraOpsPage } from './pages/LoraOpsPage';
 import { ImprovementLoopPage } from './pages/ImprovementLoopPage';
+import { AgentRunsPage } from './pages/AgentRunsPage';
 
 const OPS_LINKS = [
   { to: '/', label: 'Observability & Usage', icon: Activity, end: true },
@@ -25,6 +27,7 @@ const OPS_LINKS = [
   { to: '/audit', label: 'Audit & Traces', icon: FileSearch },
   { to: '/lora', label: 'LoRA Telemetry', icon: Cpu },
   { to: '/loop', label: 'Improvement Loop', icon: Repeat },
+  { to: '/runs', label: 'Agent Runs', icon: Workflow },
 ];
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -34,6 +37,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/audit': 'Audit Trail & Trace Inspector',
   '/lora': 'LoRA Adapter Telemetry',
   '/loop': 'Reranker Improvement Loop',
+  '/runs': 'Chat Agent Runs & Approvals',
 };
 
 const DashboardShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -123,6 +127,7 @@ export const App: React.FC = () => (
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/lora" element={<LoraOpsPage />} />
         <Route path="/loop" element={<ImprovementLoopPage />} />
+        <Route path="/runs" element={<AgentRunsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </DashboardShell>

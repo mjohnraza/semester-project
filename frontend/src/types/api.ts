@@ -113,6 +113,64 @@ export interface SuggestionResponse {
   items: ProductSuggestion[];
 }
 
+export type AgentStepStatus =
+  | 'pending'
+  | 'awaiting_approval'
+  | 'running'
+  | 'completed'
+  | 'declined'
+  | 'failed';
+
+export interface AgentRunStepRecord {
+  id: string;
+  tool: string;
+  label: string;
+  status: AgentStepStatus;
+  detail?: string | null;
+  updated_at: string;
+}
+
+export interface AgentRunRecord {
+  id: string;
+  user_id: string;
+  title: string;
+  prompt: string;
+  kind: 'chain' | 'customer';
+  status: 'running' | 'completed' | 'attention' | 'declined' | 'failed';
+  detail?: string | null;
+  created_at: string;
+  updated_at: string;
+  steps: AgentRunStepRecord[];
+}
+
+export interface CustomerDraftEvidence {
+  title: string;
+  url: string;
+  snippet: string;
+  source: string;
+}
+
+export interface CustomerProfileDraft {
+  name: string;
+  segment: string | null;
+  contact: string | null;
+  pain_points: string[];
+  symptoms: string[];
+  root_cause: string | null;
+  notes: string | null;
+}
+
+export interface CustomerDraftResponse {
+  draft: CustomerProfileDraft;
+  brief: string;
+  evidence: CustomerDraftEvidence[];
+  web_search_used: boolean;
+  grounded: boolean;
+  web_search_available: boolean;
+  inspiration: string;
+  note: string;
+}
+
 export interface RecommendationResponse {
   query_id: string;
   original_query: string;

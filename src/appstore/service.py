@@ -438,6 +438,8 @@ class AppStoreService:
         scan_errors: Dict[str, List[Dict[str, str]]] = {}
         measured_rows: List[Dict[str, Any]] = []
         today = _today()
+        cached_pairs = 0
+        searched_pairs = 0
 
         scannable = [
             category
@@ -486,6 +488,25 @@ class AppStoreService:
             errors: List[Dict[str, str]] = []
             for code in market_order:
                 for phrase in phrases:
+                    # A radar scan is the slowest path in the studio: one paced
+                    # App Store search per phrase per market. Reuse today's
+                    # measurement when it exists so a repeat scan is served
+                    # from the SERP store instead of waiting on Apple again.
+                    stored = self.store.serp_for_day(user_id, phrase, code, today)
+                    if stored is not None:
+                        cached_pairs += 1
+                        market_rows.append(
+                            {
+                                "storefront": self._market(code),
+                                "text": phrase,
+                                "volume": stored.get("volume"),
+                                "difficulty": stored.get("difficulty"),
+                                "density": stored.get("density") or 1.0,
+                                "rank": None,
+                                "checked_at": stored.get("checked_at") or _now(),
+                            }
+                        )
+                        continue
                     try:
                         outcome = await self.client.search(phrase, code)
                     except BlockedError as exc:
@@ -496,6 +517,7 @@ class AppStoreService:
                         errors.append({"storefront": code, "error": str(exc)})
                         self.store.log_fetch(user_id, phrase, code, ok=False, error=str(exc))
                         continue
+                    searched_pairs += 1
 
                     language = require_storefront(code).language
                     scores = [relevance(phrase, app.name, app.subtitle, language) for app in outcome.top]
@@ -513,6 +535,21 @@ class AppStoreService:
                             "rank": outcome.rank_of(None) if False else None,
                             "checked_at": _now(),
                         }
+                    )
+                    # Persist the measurement so this scan (and the term board)
+                    # can be reused later today without another network call.
+                    self.store.save_serp(
+                        user_id,
+                        phrase,
+                        code,
+                        today,
+                        result_ids=outcome.result_ids,
+                        top=[summary.as_dict() for summary in outcome.top],
+                        difficulty=diff,
+                        volume=float(demand["score"]),
+                        volume_parts=demand,
+                        density=density,
+                        rank=None,
                     )
                     self.store.log_fetch(
                         user_id, phrase, code, ok=True,
@@ -583,6 +620,11 @@ class AppStoreService:
             "by_decision": by_decision,
             "errors": scan_errors,
             "latency": _opportunity_latency("", measured_rows),
+            "cache": {
+                "day": today,
+                "pairs_cached": cached_pairs,
+                "pairs_searched": searched_pairs,
+            },
             "note": (
                 "Scores measure demand and competitive pressure, not a specific product. "
                 "A 'promising' category with low difficulty means there is room to build "

@@ -135,12 +135,26 @@ export async function queryAppStore(
   });
 }
 
+/**
+ * Radar scans are the slowest call in the studio (one paced App Store search
+ * per phrase per market). Keep the last answer for the same theme set so the
+ * chain and the radar page reuse it instead of rescanning immediately.
+ */
+const OPPORTUNITY_TTL_MS = 5 * 60_000;
+const opportunityCache = new Map<string, { at: number; data: AppStoreOpportunityScan }>();
+
 export async function fetchAppStoreOpportunities(
   categories: string[],
   storefronts: string[],
 ): Promise<AppStoreOpportunityScan> {
-  return apiFetch<AppStoreOpportunityScan>('/api/appstore/opportunities', {
+  const key = JSON.stringify([[...categories].sort(), [...storefronts].sort()]);
+  const cached = opportunityCache.get(key);
+  if (cached && Date.now() - cached.at < OPPORTUNITY_TTL_MS) return cached.data;
+
+  const data = await apiFetch<AppStoreOpportunityScan>('/api/appstore/opportunities', {
     method: 'POST',
     body: JSON.stringify({ categories, storefronts }),
   });
+  opportunityCache.set(key, { at: Date.now(), data });
+  return data;
 }

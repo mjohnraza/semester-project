@@ -185,6 +185,14 @@ class WebResearchAgent(BaseAgent):
             logger.warning("Web search tool guard rejected call: %s", exc)
             return []
 
+    async def search(self, query_text: str, limit: int = 6) -> List[Dict[str, str]]:
+        """Public entry point for features that need live web results.
+
+        Shares the same tool guard and cache as discovery, so a chat tool cannot
+        hammer the web with a query discovery just made.
+        """
+        return await self._search_web_products(query_text, limit)
+
     async def _search_web_products_uncached(
         self, query_text: str, limit: int = 8
     ) -> List[Dict[str, str]]:

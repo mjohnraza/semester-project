@@ -246,6 +246,7 @@ async def scan_opportunities(
             "by_decision": result["by_decision"],
             "errors": result["errors"],
             "latency": result["latency"],
+            "cache": result.get("cache"),
             "note": result["note"],
         }
     except Exception as exc:  # noqa: BLE001

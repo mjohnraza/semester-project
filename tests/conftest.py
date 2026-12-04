@@ -13,6 +13,8 @@ _TEST_DATA_DIR = tempfile.mkdtemp(prefix="recommender-tests-")
 os.environ["SAVED_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "saved_items.json")
 os.environ["VAULT_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "vault_items.json")
 os.environ["HISTORY_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "history_items.json")
+os.environ["AGENT_RUN_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "agent_runs.json")
+os.environ["CUSTOMER_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "customer_profiles.json")
 os.environ["APPSTORE_DB_FILE"] = os.path.join(_TEST_DATA_DIR, "appstore.sqlite3")
 os.environ["OTEL_AUDIT_LOG_FILE"] = os.path.join(_TEST_DATA_DIR, "audit_telemetry.log")
 # Keep the ranking agent offline: no vLLM server is available during tests.
