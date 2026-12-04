@@ -154,6 +154,13 @@ class Settings(BaseSettings):
     # Webz analytics (SQLite, user-scoped, on-demand scans).
     webz_analytics_db_file: str = "data/webz_analytics.sqlite3"
 
+    # DeepEval evaluation suite (https://github.com/confident-ai/deepeval)
+    deepeval_enabled: bool = True
+    deepeval_telemetry_opt_out: bool = True
+    deepeval_judge_mode: str = "deterministic"  # deterministic | vllm | openai | auto
+    deepeval_threshold: float = 0.7
+    openai_api_key: Optional[str] = None
+
     # CORS: comma-separated exact origins (wildcard is invalid with credentials)
     cors_origins: str = (
         "http://localhost:5173,http://127.0.0.1:5173,"

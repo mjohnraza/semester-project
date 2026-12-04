@@ -135,6 +135,40 @@ export interface ModelComparisonReport {
   metric_definitions: Record<string, string>;
 }
 
+export interface DeepEvalMetricResult {
+  name: string;
+  score: number;
+  threshold: number;
+  passed: boolean;
+  reason: string;
+  evaluation_model: string;
+}
+
+export interface DeepEvalTestCaseResult {
+  query_id: string;
+  input: string;
+  actual_output: string;
+  expected_output?: string | null;
+  retrieval_context_count: number;
+  retrieval_context_preview: string[];
+  passed: boolean;
+  metrics: DeepEvalMetricResult[];
+}
+
+export interface DeepEvalReport {
+  deepeval_version: string;
+  judge_mode: string;
+  judge_model: string;
+  threshold: number;
+  total_cases: number;
+  passed_cases: number;
+  pass_rate: number;
+  metric_averages: Record<string, number>;
+  test_cases: DeepEvalTestCaseResult[];
+  notes: string[];
+  execution_time_ms: number;
+}
+
 export interface AuditEvent {
   event_id: string;
   trace_id: string;

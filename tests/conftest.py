@@ -31,6 +31,11 @@ os.environ["LORA_TRAINING_MODEL"] = os.path.join(_TEST_DATA_DIR, "no-base-model"
 # No live DuckDuckGo/Firecrawl traffic or source re-fetching in tests.
 os.environ["WEB_SEARCH_ENABLED"] = "false"
 os.environ["EVIDENCE_LIVE_VERIFICATION"] = "false"
+# Keep sentence-transformers / HuggingFace offline so tests never hang on Hub DNS retries.
+os.environ["HF_HUB_OFFLINE"] = "1"
+os.environ["TRANSFORMERS_OFFLINE"] = "1"
+# Prevent DeepEval from sending telemetry or spinning in tests.
+os.environ["DEEPEVAL_TELEMETRY_OPT_OUT"] = "YES"
 
 
 def pytest_sessionfinish(session, exitstatus):

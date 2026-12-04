@@ -55,7 +55,12 @@ class SemanticVectorStore:
         backend = self._select_backend()
         if backend == "sentence-transformers":
             try:
-                self._encoder = SentenceTransformer(settings.embedding_model)
+                try:
+                    self._encoder = SentenceTransformer(
+                        settings.embedding_model, local_files_only=True
+                    )
+                except Exception:
+                    self._encoder = SentenceTransformer(settings.embedding_model)
                 self.doc_vectors = np.asarray(
                     self._encoder.encode(self.documents, normalize_embeddings=True)
                 )

@@ -39,7 +39,12 @@ from src.models.preference import (
 )
 from src.models.query import UserQuery
 from src.models.recommendation import RecommendationResponse
-from src.models.evaluation import ModelComparisonReport
+from src.models.evaluation import (
+    DeepEvalCaseRequest,
+    DeepEvalReport,
+    ModelComparisonReport,
+)
+from src.evaluation.deepeval_suite import evaluate_single_case, run_deepeval_suite
 from src.recommendation.export import compare_markdown, render_markdown
 from src.security.url_guard import BlockedURLError
 from src.telemetry.otel_audit import audit_logger
@@ -62,8 +67,7 @@ _CRAWL_LIMITER = SlidingWindowRateLimiter(settings.crawl_rate_limit_per_minute, 
 
 
 # ---------------------------------------------------------------------------
-# AI draft generation (Google Gemini when a key is configured, otherwise a
-# deterministic rule-based draft so the feature still works offline).
+# AI draft generation (deterministic local draft + Pollinations image URL).
 # ---------------------------------------------------------------------------
 
 class DraftRequest(BaseModel):
@@ -71,11 +75,7 @@ class DraftRequest(BaseModel):
 
 
 def _build_rule_based_draft(brief: str) -> Dict[str, Any]:
-    """Produce a draft concept from the brief using only local heuristics.
-
-    Used when no Gemini API key is configured (or the model is unreachable) so
-    the AI Draft Studio still works offline without any external dependency.
-    """
+    """Produce a deterministic concept draft from the brief using local heuristics."""
     text = brief.strip()
     first_line = text.splitlines()[0].strip() if text else ""
     words = first_line.split()
@@ -104,78 +104,19 @@ def _build_rule_based_draft(brief: str) -> Dict[str, Any]:
     }
 
 
-def _parse_json_from_text(text: str) -> Dict[str, Any]:
-    import json as _json
-    import re
-
-    match = re.search(r"\\{[\s\\S]*\\}", text)
-    if not match:
-        raise ValueError("Model returned non-JSON output")
-    return _json.loads(match.group(0))
-
-
 @router.post("/draft/generate")
 async def generate_draft(req: DraftRequest):
     """
     Expand a product brief into a full product concept.
 
-    Uses Google Gemini (gemini-2.0-flash) when ``GEMINI_API_KEY`` is configured.
-    Otherwise falls back to a deterministic rule-based draft generated locally,
+    Uses a deterministic rule-based draft generated locally,
     so the AI Draft Studio works offline without any API key or network access.
     Returns: { name, tagline, description, features, image_prompt, image_url, source }
     """
-    import httpx
-
     brief = req.brief.strip()
     if not brief:
         raise HTTPException(status_code=422, detail="brief is required")
 
-    gemini_key = settings.gemini_api_key
-    if gemini_key:
-        prompt = (
-            "You are a product designer. Given this idea:\n"
-            + brief + "\n\n"
-            "Return ONLY valid JSON with these fields:\n"
-            "- name: short catchy product name (3-5 words)\n"
-            "- tagline: one sentence pitch (max 15 words)\n"
-            "- description: 2-3 sentence product description\n"
-            "- features: list of 4 key features (strings)\n"
-            "- image_prompt: a vivid 10-word prompt for an image of this product\n\n"
-            "Output only the JSON object, no markdown, no explanation."
-        )
-        payload = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "temperature": 0.7,
-                "maxOutputTokens": 600,
-            },
-        }
-        try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
-                resp = await client.post(url, params={"key": gemini_key}, json=payload)
-            if resp.status_code != 200:
-                logger.warning("Gemini returned %s: %s", resp.status_code, resp.text[:200])
-                data = _build_rule_based_draft(brief)
-                data["source"] = "local"
-                return _finalize_draft(data, brief)
-            raw = resp.json()
-            text = (
-                raw["candidates"][0]["content"]["parts"][0]["text"]
-                if raw.get("candidates")
-                else ""
-            )
-            data = _parse_json_from_text(text)
-            data["source"] = "gemini"
-        except HTTPException:
-            raise
-        except Exception as exc:
-            logger.warning("Gemini draft generation failed: %s", exc)
-            data = _build_rule_based_draft(brief)
-            data["source"] = "local"
-
-        return _finalize_draft(data, brief)
-
-    # No Gemini key configured — deterministic local draft.
     data = _build_rule_based_draft(brief)
     return _finalize_draft(data, brief)
 
@@ -453,6 +394,31 @@ async def run_benchmark_evaluation(
         raise _internal_error("Evaluation", exc) from exc
 
 
+@router.get("/evaluate/deepeval", response_model=DeepEvalReport)
+async def run_deepeval_evaluation(
+    judge_mode: Optional[str] = Query(None, description="deterministic | vllm | openai | auto"),
+    threshold: Optional[float] = Query(None, ge=0.0, le=1.0),
+):
+    """Run Confident AI DeepEval LLMTestCase evaluations across the RAG benchmark."""
+    try:
+        return await run_deepeval_suite(judge_mode=judge_mode, threshold=threshold)
+    except Exception as exc:  # noqa: BLE001 - translate to a safe HTTP error
+        raise _internal_error("DeepEval suite", exc) from exc
+
+
+@router.post("/evaluate/deepeval/case", response_model=DeepEvalReport)
+async def evaluate_deepeval_custom_case(
+    payload: DeepEvalCaseRequest,
+):
+    """Evaluate a custom or live recommendation output using DeepEval LLMTestCase."""
+    if not payload.input.strip() or not payload.actual_output.strip():
+        raise HTTPException(status_code=422, detail="Both input and actual_output are required.")
+    try:
+        return await evaluate_single_case(payload)
+    except Exception as exc:  # noqa: BLE001 - translate to a safe HTTP error
+        raise _internal_error("DeepEval case", exc) from exc
+
+
 @router.get("/audit")
 async def get_audit_trail(
     limit: int = 50,
@@ -704,6 +670,8 @@ async def health_check():
     except Exception:  # noqa: BLE001 - optional dependency
         backend = "tfidf"
 
+    import deepeval
+
     return {
         "status": "healthy",
         "service": "Agentic Digital Product Recommender",
@@ -711,6 +679,8 @@ async def health_check():
         "embeddings_backend": backend,
         "web_search_enabled": settings.web_search_enabled,
         "lora_adapter_loaded": lora_inference.is_loaded,
+        "deepeval_enabled": settings.deepeval_enabled,
+        "deepeval_version": getattr(deepeval, "__version__", "unknown"),
         "opentelemetry_enabled": bool(settings.otel_exporter_otlp_endpoint),
         "sentry_enabled": bool(settings.sentry_dsn),
     }

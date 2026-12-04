@@ -1,6 +1,6 @@
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { InstrumentBar } from './components/InstrumentBar';
+import { ClaudeShell } from './components/ClaudeSidebar';
 
 const RecommenderPage = lazy(() => import('./pages/RecommenderPage').then((m) => ({ default: m.RecommenderPage })));
 const AuditPage      = lazy(() => import('./pages/AuditPage').then((m)      => ({ default: m.AuditPage })));
@@ -10,6 +10,7 @@ const LabPage        = lazy(() => import('./pages/LabPage').then((m)        => (
 const RadarPage      = lazy(() => import('./pages/RadarPage').then((m)      => ({ default: m.RadarPage })));
 const VaultPage      = lazy(() => import('./pages/VaultPage').then((m)      => ({ default: m.VaultPage })));
 const CreatePage     = lazy(() => import('./pages/CreatePage').then((m)     => ({ default: m.CreatePage })));
+
 const RoutedContent: React.FC = () => {
   const location = useLocation();
 
@@ -34,26 +35,18 @@ export { CreatePage };
 
 const AppRoutes: React.FC = () => (
   <BrowserRouter>
-    <div className="app-shell">
-      <main className="container">
-        <InstrumentBar />
-
-        <Suspense
-          fallback={
-            <div className="loading-panel" style={{ marginTop: 40 }}>
-              <span className="spinner" aria-hidden="true" />
-              <span className="small">Loading instrument…</span>
-            </div>
-          }
-        >
-          <RoutedContent />
-        </Suspense>
-      </main>
-
-      <footer className="app-footer">
-        Agentic Digital Product Recommender · Curated Discovery Powered by Hybrid RAG &amp; LoRA
-      </footer>
-    </div>
+    <ClaudeShell>
+      <Suspense
+        fallback={
+          <div className="loading-panel" style={{ marginTop: 40 }}>
+            <span className="spinner" aria-hidden="true" />
+            <span className="small">Loading workspace…</span>
+          </div>
+        }
+      >
+        <RoutedContent />
+      </Suspense>
+    </ClaudeShell>
   </BrowserRouter>
 );
 

@@ -52,7 +52,8 @@ export const AgentPipeline: React.FC<AgentPipelineProps> = ({ status, executionT
             key={stage.numeral}
             style={{
               border: '1px solid var(--rule)',
-              background: status === 'completed' ? 'var(--gold-wash)' : 'var(--bg)',
+              borderRadius: 'var(--radius)',
+              background: status === 'completed' ? 'var(--accent-wash)' : 'var(--surface-alt)',
               padding: '12px 14px',
             }}
           >

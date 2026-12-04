@@ -1,67 +1,84 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { DollarSign, MessageCircle, Search, Sparkles } from 'lucide-react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import {
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  DollarSign,
+  FlaskConical,
+  Globe,
+  LockOpen,
+  RotateCcw,
+} from 'lucide-react';
 import { apiFetch, ApiError } from '../api/client';
 import { AgentPipeline } from '../components/AgentPipeline';
-import { DiamondRule } from '../components/DiamondRule';
+import { ClaudeMark } from '../components/ClaudeSidebar';
 import { RecommendationCard } from '../components/RecommendationCard';
-import type { DigitalProduct, RecommendationResponse, VaultItemRecord } from '../types/api';
+import type {
+  DeepEvalReport,
+  DigitalProduct,
+  RecommendationResponse,
+  VaultItemRecord,
+} from '../types/api';
 
-// ── Quick prompt chips ────────────────────────────────────────────────────────
 const PROMPT_CHIPS = [
-  { label: '💸 Best possible price', prompt: 'best possible price digital tool', budget: 0, oss: false },
-  { label: '🆓 Cheapest free tier',  prompt: 'best tool with a free tier forever', budget: 0, oss: false },
-  { label: '🪙 Under $20/mo',        prompt: 'affordable developer tool under $20', budget: 20, oss: false },
-  { label: '📦 Open-source & free',  prompt: 'open-source free alternative', budget: 0, oss: true },
-  { label: '🎯 Lowest paid plan',    prompt: 'cheapest paid plan professional SaaS', budget: 50, oss: false },
+  { label: 'Best free-forever tools', prompt: 'best tool with a free tier forever', budget: 0, oss: false },
+  { label: 'Open-source vector DB', prompt: 'open-source vector database for Python', budget: 0, oss: true },
+  { label: 'Developer tool under $20', prompt: 'affordable developer tool under $20', budget: 20, oss: false },
+  { label: 'AI coding assistant', prompt: 'best AI coding assistant IDE', budget: 25, oss: false },
+  { label: 'JS web scraper API', prompt: 'web scraping API for dynamic JavaScript websites', budget: 30, oss: false },
 ];
 
-// ── Example searches ──────────────────────────────────────────────────────────
-const EXAMPLES = [
-  { label: 'Open-source Vector DB', prompt: 'open-source vector database for Python', category: 'Vector Databases', budget: 0, oss: true },
-  { label: 'AI Coding Assistant',   prompt: 'best AI coding assistant IDE',           category: 'AI Tools',         budget: 25, oss: false },
-  { label: 'Web Scraping Tool',     prompt: 'web scraping API for dynamic JavaScript websites', category: 'Developer Tools', budget: 30, oss: false },
+const CATEGORIES = [
+  '',
+  'Vector Databases',
+  'AI Tools',
+  'Developer Tools',
+  'SaaS Platforms',
+  'APIs',
+  'Online Courses',
 ];
-
-const CATEGORIES = ['', 'Vector Databases', 'AI Tools', 'Developer Tools', 'SaaS Platforms', 'APIs', 'Online Courses'];
 
 export const RecommenderPage: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const promptRef = useRef<HTMLInputElement>(null);
+  const location = useLocation();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const [prompt, setPrompt]           = useState(searchParams.get('q') || '');
-  const [category, setCategory]       = useState<string>('');
-  const [budget, setBudget]           = useState<number>(0);
-  const [priceInput, setPriceInput]   = useState<string>('');
-  const [mustOss, setMustOss]         = useState<boolean>(false);
-  const [includeWeb, setIncludeWeb]   = useState<boolean>(true);
-  const [showTrace, setShowTrace]     = useState<boolean>(false);
+  const [prompt, setPrompt] = useState(searchParams.get('q') || '');
+  const [submittedQuery, setSubmittedQuery] = useState('');
+  const [category, setCategory] = useState<string>('');
+  const [budget, setBudget] = useState<number>(0);
+  const [mustOss, setMustOss] = useState<boolean>(false);
+  const [includeWeb, setIncludeWeb] = useState<boolean>(true);
+  const [showTrace, setShowTrace] = useState<boolean>(false);
 
   const [pipelineStatus, setPipelineStatus] = useState<'idle' | 'running' | 'completed' | 'error'>('idle');
-  const [result, setResult]           = useState<RecommendationResponse | null>(null);
-  const [errorMsg, setErrorMsg]       = useState<string | null>(null);
-  const [savedIds, setSavedIds]       = useState<Set<string>>(new Set());
+  const [result, setResult] = useState<RecommendationResponse | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
 
-  // ── sync slider ↔ text input ──────────────────────────────────────────────
-  const handleSliderChange = (val: number) => {
-    setBudget(val);
-    setPriceInput(val === 0 ? '' : String(val));
-  };
-  const handlePriceInput = (raw: string) => {
-    setPriceInput(raw);
-    const parsed = parseFloat(raw);
-    if (!isNaN(parsed) && parsed >= 0) setBudget(Math.min(parsed, 500));
-    else if (raw === '') setBudget(0);
-  };
+  const [deepEvalLoading, setDeepEvalLoading] = useState(false);
+  const [deepEvalResult, setDeepEvalResult] = useState<DeepEvalReport | null>(null);
 
-  // load vault saved-ids on mount
   useEffect(() => {
     apiFetch<{ items: VaultItemRecord[] }>('/api/vault')
       .then((res) => setSavedIds(new Set(res.items.map((e) => e.product_id))))
       .catch(() => {});
   }, []);
 
-  // auto-run when ?q= is set in URL
+  useEffect(() => {
+    const state = location.state as { reset?: number } | null;
+    if (state?.reset) {
+      setPipelineStatus('idle');
+      setResult(null);
+      setSubmittedQuery('');
+      setPrompt('');
+      setErrorMsg(null);
+      setDeepEvalResult(null);
+      setShowTrace(false);
+    }
+  }, [location.state]);
+
   useEffect(() => {
     const q = searchParams.get('q');
     if (q) {
@@ -75,12 +92,11 @@ export const RecommenderPage: React.FC = () => {
     const activePrompt = (override?.prompt ?? prompt).trim();
     if (!activePrompt) return;
 
-    const activeCategory  = override?.category ?? category;
-    const activeBudgetVal = override?.budget   ?? budget;
-    const activeOss       = override?.oss      ?? mustOss;
-    const maxBudget       = activeBudgetVal > 0 ? activeBudgetVal : activeOss ? 0.0 : null;
+    const activeCategory = override?.category ?? category;
+    const activeBudgetVal = override?.budget ?? budget;
+    const activeOss = override?.oss ?? mustOss;
+    const maxBudget = activeBudgetVal > 0 ? activeBudgetVal : activeOss ? 0.0 : null;
 
-    // Auto-inject price intent for budget hunts
     const pricedPrompt =
       maxBudget !== null && maxBudget === 0 && !activeOss
         ? `${activePrompt} free or cheapest`
@@ -88,9 +104,12 @@ export const RecommenderPage: React.FC = () => {
           ? `${activePrompt} affordable under $${maxBudget}`
           : activePrompt;
 
+    setSubmittedQuery(activePrompt);
     setPipelineStatus('running');
     setResult(null);
     setErrorMsg(null);
+    setDeepEvalResult(null);
+    setShowTrace(false);
 
     try {
       const data = await apiFetch<RecommendationResponse>('/api/recommend', {
@@ -105,9 +124,6 @@ export const RecommenderPage: React.FC = () => {
           top_k: 5,
         }),
       });
-
-      // History is recorded server-side automatically — no extra POST needed.
-
       setResult(data);
       setPipelineStatus('completed');
     } catch (err) {
@@ -116,12 +132,65 @@ export const RecommenderPage: React.FC = () => {
     }
   };
 
+  const runLiveDeepEval = async () => {
+    if (!result || result.items.length === 0) return;
+    setDeepEvalLoading(true);
+    try {
+      const actualOutput = result.items
+        .map((it, idx) => {
+          const price = it.product.pricing.starting_price_usd_monthly
+            ? `$${it.product.pricing.starting_price_usd_monthly}/mo`
+            : 'Free / Open';
+          return `${idx + 1}. ${it.product.name} (${it.product.id}) — ${it.product.category}, ${it.product.pricing.model} (${price}). ${it.product.tagline}. Features: ${it.product.features.slice(0, 4).join(', ')}.`;
+        })
+        .join('\n');
+
+      const retrievalContext = result.items.map((it) => {
+        const p = it.product;
+        const price = p.pricing.starting_price_usd_monthly != null
+          ? `$${p.pricing.starting_price_usd_monthly}/mo`
+          : 'free/open';
+        return (
+          `ID: ${p.id} | Name: ${p.name} | Category: ${p.category} | ` +
+          `Pricing: ${p.pricing.model} (${price}, free_tier=${p.pricing.free_tier_available}) | ` +
+          `License: ${p.license || 'Proprietary'} | Tagline: ${p.tagline} | ` +
+          `Features: ${p.features.slice(0, 6).join(', ')} | Description: ${p.description}`
+        );
+      });
+
+      const report = await apiFetch<DeepEvalReport>('/api/evaluate/deepeval/case', {
+        method: 'POST',
+        body: JSON.stringify({
+          input: result.original_query,
+          actual_output: actualOutput,
+          retrieval_context: retrievalContext,
+          constraints: {
+            ...(category ? { category } : {}),
+            ...(mustOss ? { must_open_source: true } : {}),
+            ...(budget > 0 ? { max_budget: budget } : {}),
+          },
+          judge_mode: 'deterministic',
+          threshold: 0.7,
+        }),
+      });
+      setDeepEvalResult(report);
+    } catch {
+      // silent UI badge fallback
+    } finally {
+      setDeepEvalLoading(false);
+    }
+  };
+
   const toggleSave = async (prod: DigitalProduct) => {
     const isSaved = savedIds.has(prod.id);
     try {
       if (isSaved) {
         await apiFetch(`/api/vault/${encodeURIComponent(prod.id)}`, { method: 'DELETE' });
-        setSavedIds((prev) => { const s = new Set(prev); s.delete(prod.id); return s; });
+        setSavedIds((prev) => {
+          const s = new Set(prev);
+          s.delete(prod.id);
+          return s;
+        });
       } else {
         await apiFetch('/api/vault', {
           method: 'POST',
@@ -129,197 +198,244 @@ export const RecommenderPage: React.FC = () => {
         });
         setSavedIds((prev) => new Set(prev).add(prod.id));
       }
-    } catch { /* silent — user sees nothing */ }
+    } catch {
+      /* silent */
+    }
   };
 
-  const handleSubmit = (e: React.FormEvent) => { e.preventDefault(); void runSearch(); };
+  const handleSubmit = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    void runSearch();
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      void runSearch();
+    }
+  };
 
   const isRunning = pipelineStatus === 'running';
+  const showHero = pipelineStatus === 'idle' && !result;
+
+  const composerBox = (
+    <form onSubmit={handleSubmit} className="claude-composer">
+      <textarea
+        ref={textareaRef}
+        id="studioPrompt"
+        className="claude-composer-input"
+        rows={showHero ? 3 : 2}
+        placeholder="Describe the tool, SDK, SaaS platform, or database you need…"
+        value={prompt}
+        onChange={(e) => setPrompt(e.target.value)}
+        onKeyDown={handleKeyDown}
+        autoFocus={showHero}
+      />
+
+      <div className="claude-composer-bar">
+        <div className="row-wrap" style={{ gap: 6 }}>
+          <select
+            aria-label="Category"
+            className="claude-pill-control"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            style={{ fontFamily: 'var(--font-sans)' }}
+          >
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c || 'Any Category'}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            className={`claude-pill-control ${budget > 0 ? 'active' : ''}`}
+            onClick={() => setBudget((b) => (b === 0 ? 20 : b === 20 ? 50 : 0))}
+            title="Cycle max monthly budget"
+          >
+            <DollarSign size={13} />
+            {budget === 0 ? 'Any budget' : `≤ $${budget}/mo`}
+          </button>
+
+          <button
+            type="button"
+            className={`claude-pill-control ${mustOss ? 'active' : ''}`}
+            onClick={() => setMustOss((v) => !v)}
+          >
+            <LockOpen size={13} />
+            Open source
+          </button>
+
+          <button
+            type="button"
+            className={`claude-pill-control ${includeWeb ? 'active' : ''}`}
+            onClick={() => setIncludeWeb((v) => !v)}
+          >
+            <Globe size={13} />
+            Live web
+          </button>
+        </div>
+
+        <button
+          type="submit"
+          className="claude-send-btn"
+          disabled={!prompt.trim() || isRunning}
+          aria-label="Send discovery prompt"
+          title="Discover products (Enter)"
+        >
+          <ArrowUp size={17} />
+        </button>
+      </div>
+    </form>
+  );
+
+  if (showHero) {
+    return (
+      <div className="claude-hero container-narrow">
+        <div className="claude-hero-greeting">
+          <span className="claude-mark" style={{ width: 42, height: 42, borderRadius: 12 }}>
+            <ClaudeMark size={24} />
+          </span>
+          <h1>What are we discovering today?</h1>
+          <p className="intro" style={{ margin: 0, maxWidth: '54ch', fontSize: '0.95rem' }}>
+            Describe your requirements in plain language. Hybrid RAG, live web discovery,
+            and LoRA reranking find and verify the best-fit digital products.
+          </p>
+        </div>
+
+        {composerBox}
+
+        <div className="row-wrap" style={{ justifyContent: 'center', gap: 8 }}>
+          {PROMPT_CHIPS.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              className="btn-sm"
+              onClick={() => {
+                setPrompt(chip.prompt);
+                setBudget(chip.budget);
+                setMustOss(chip.oss);
+                void runSearch({ prompt: chip.prompt, category, budget: chip.budget, oss: chip.oss });
+              }}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="stack-lg">
-      <header>
-        <h1>Agentic Product Discovery</h1>
-        <DiamondRule />
-        <p className="intro">
-          Describe what you need in plain language. The multi-agent pipeline searches the live web,
-          ranks results with Hybrid RAG and a LoRA adapter, and returns verified digital products.
-        </p>
-      </header>
-
-      {/* ── Prompt chips ──────────────────────────────────────────────── */}
-      <div className="row-wrap" style={{ gap: 8 }}>
-        <MessageCircle size={15} color="var(--ink-soft)" />
-        {PROMPT_CHIPS.map((chip) => (
-          <button
-            key={chip.label}
-            type="button"
-            className="btn-sm"
-            style={{ gap: 5 }}
-            onClick={() => {
-              setPrompt(chip.prompt);
-              setBudget(chip.budget);
-              setPriceInput(chip.budget === 0 ? '' : String(chip.budget));
-              setMustOss(chip.oss);
-              void runSearch({ prompt: chip.prompt, category, budget: chip.budget, oss: chip.oss });
-            }}
-          >
-            {chip.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Search form ───────────────────────────────────────────────── */}
-      {!isRunning && (
-        <section className="tool-panel stack-md">
-          <form onSubmit={handleSubmit} className="stack-sm">
-            <label className="field-label" htmlFor="studioPrompt">
-              <Sparkles size={14} color="var(--gold)" style={{ marginRight: 5 }} />
-              What digital product are you looking for?
-            </label>
-            <div className="row-wrap" style={{ gap: 8 }}>
-              <input
-                ref={promptRef}
-                id="studioPrompt"
-                className="input"
-                style={{ flex: 1, minWidth: 260 }}
-                placeholder="e.g. open-source vector database for Python"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                autoFocus
-              />
-              <button
-                type="submit"
-                className="btn-primary"
-                disabled={!prompt.trim() || isRunning}
-              >
-                <Search size={15} />
-                {isRunning ? 'Searching…' : 'Search'}
-              </button>
-            </div>
-          </form>
-
-          {/* ── Filters ──────────────────────────────────────────────── */}
-          <div className="grid-3">
-            <div>
-              <label className="field-label" htmlFor="studioCategory">Category</label>
-              <select
-                id="studioCategory"
-                className="select"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c || 'Any Category'}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Price / budget column */}
-            <div>
-              <label className="field-label" htmlFor="studioPrice">
-                Max Price{' '}
-                <strong style={{ color: 'var(--gold)' }}>
-                  {budget === 0
-                    ? mustOss ? 'Free (OSS only)' : 'Any price'
-                    : `$${budget}/mo`}
-                </strong>
-              </label>
-              <div className="row-wrap" style={{ gap: 8, marginTop: 6, alignItems: 'center' }}>
-                <div style={{ position: 'relative', width: 110, flexShrink: 0 }}>
-                  <DollarSign
-                    size={13}
-                    color="var(--ink-soft)"
-                    style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)' }}
-                  />
-                  <input
-                    id="studioPrice"
-                    className="input"
-                    style={{ paddingLeft: 26, fontSize: '0.88rem', height: 38 }}
-                    type="number"
-                    min={0} max={500} step={5}
-                    placeholder="e.g. 20"
-                    value={priceInput}
-                    onChange={(e) => handlePriceInput(e.target.value)}
-                  />
-                </div>
-                <input
-                  type="range"
-                  min={0} max={200} step={5}
-                  value={budget}
-                  onChange={(e) => handleSliderChange(Number(e.target.value))}
-                  style={{ flex: 1, minWidth: 60 }}
-                />
-              </div>
-              <div className="small" style={{ marginTop: 4, opacity: 0.65 }}>
-                {budget === 0 ? 'No price limit — show all' : `Rank products ≤ $${budget}/mo highest`}
-              </div>
-            </div>
-
-            <div className="row-wrap" style={{ alignItems: 'flex-end', paddingBottom: 6, gap: 16 }}>
-              <label className="row-wrap" style={{ cursor: 'pointer', fontSize: '0.86rem' }}>
-                <input
-                  type="checkbox"
-                  checked={includeWeb}
-                  onChange={(e) => setIncludeWeb(e.target.checked)}
-                />
-                Live Web Search
-              </label>
-              <label className="row-wrap" style={{ cursor: 'pointer', fontSize: '0.86rem' }}>
-                <input
-                  type="checkbox"
-                  checked={mustOss}
-                  onChange={(e) => setMustOss(e.target.checked)}
-                />
-                Open Source Only
-              </label>
-            </div>
-          </div>
-
-          {/* ── Example searches ─────────────────────────────────────── */}
-          <div className="example-row">
-            <span className="small">More examples:</span>
-            {EXAMPLES.map((ex) => (
-              <button
-                key={ex.label}
-                type="button"
-                className="btn-sm"
-                onClick={() => {
-                  setPrompt(ex.prompt);
-                  setCategory(ex.category);
-                  setBudget(ex.budget);
-                  setPriceInput(ex.budget === 0 ? '' : String(ex.budget));
-                  setMustOss(ex.oss);
-                  void runSearch(ex);
-                }}
-              >
-                {ex.label}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* User Message Turn */}
+      <div className="claude-user-bubble">{submittedQuery || prompt}</div>
 
       {errorMsg && <div className="status-callout error">{errorMsg}</div>}
 
       {isRunning && (
-        <div className="loading-panel">
-          <span className="spinner" aria-hidden="true" />
-          <span className="small">Searching the live web and ranking digital products…</span>
+        <div className="claude-assistant-row">
+          <span className="claude-mark" style={{ marginTop: 2 }}>
+            <ClaudeMark size={16} />
+          </span>
+          <div className="tool-panel row-wrap" style={{ flex: 1, gap: 12 }}>
+            <span className="spinner" aria-hidden="true" />
+            <span className="small">
+              Running multi-agent retrieval, web verification, and LoRA ranking…
+            </span>
+          </div>
         </div>
       )}
 
       {result && !isRunning && (
-        <section className="stack-md">
-          <div className="row-between">
+        <div className="claude-assistant-row">
+          <span className="claude-mark" style={{ marginTop: 2 }}>
+            <ClaudeMark size={16} />
+          </span>
+
+          <div className="stack-md" style={{ flex: 1, minWidth: 0 }}>
+            {/* Claude-style Thinking / Agent Trace Accordion */}
+            <div className="row-between">
+              <button
+                type="button"
+                className="claude-thinking-btn"
+                onClick={() => setShowTrace((prev) => !prev)}
+              >
+                {showTrace ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                <span>
+                  Thought process · {result.execution_time_ms} ms · {result.model_adapter_used}
+                </span>
+              </button>
+
+              <div className="row-wrap" style={{ gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn-sm"
+                  disabled={deepEvalLoading || result.items.length === 0}
+                  onClick={() => void runLiveDeepEval()}
+                >
+                  <FlaskConical size={13} />
+                  {deepEvalLoading ? 'Evaluating…' : 'Verify with DeepEval'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-sm"
+                  onClick={() => {
+                    setPipelineStatus('idle');
+                    setResult(null);
+                    setPrompt('');
+                    setDeepEvalResult(null);
+                  }}
+                >
+                  <RotateCcw size={13} /> New
+                </button>
+              </div>
+            </div>
+
+            {showTrace && (
+              <AgentPipeline
+                status={pipelineStatus}
+                executionTimeMs={result.execution_time_ms}
+                traceId={result.audit_trace_id}
+              />
+            )}
+
+            {deepEvalResult && deepEvalResult.test_cases[0] && (
+              <div className="tool-panel-alt stack-sm">
+                <div className="row-between">
+                  <div className="row-wrap">
+                    <span className="italic-label">DeepEval Live Score</span>
+                    <span className={`tag ${deepEvalResult.passed_cases === 1 ? 'tag-success' : 'tag-gold'}`}>
+                      {deepEvalResult.passed_cases === 1 ? 'Passed' : 'Partial'} ·{' '}
+                      {Math.round(deepEvalResult.pass_rate * 100)}%
+                    </span>
+                  </div>
+                  <span className="mono small">deepeval v{deepEvalResult.deepeval_version}</span>
+                </div>
+                <div className="row-wrap" style={{ gap: 10 }}>
+                  {deepEvalResult.test_cases[0].metrics.map((m) => (
+                    <span
+                      key={m.name}
+                      className={`tag ${m.passed ? 'tag-success' : 'tag-error'}`}
+                      title={m.reason}
+                    >
+                      {m.name}: {(m.score * 100).toFixed(0)}%
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="stats-strip">
               <div className="stat-chip">
                 <span className="stat-value tabular">{result.items.length}</span>
-                <span className="stat-label">Matches</span>
+                <span className="stat-label">Verified matches</span>
               </div>
               <div className="stat-chip">
                 <span className="stat-value tabular">
-                  {result.execution_time_ms}<small> ms</small>
+                  {result.execution_time_ms}
+                  <small> ms</small>
                 </span>
                 <span className="stat-label">Latency</span>
               </div>
@@ -328,51 +444,30 @@ export const RecommenderPage: React.FC = () => {
                 <span className="stat-label">Ranker</span>
               </div>
             </div>
-            <div className="row-wrap" style={{ gap: 8 }}>
-              <button
-                type="button"
-                className="btn-sm"
-                onClick={() => { setPipelineStatus('idle'); setResult(null); setPrompt(''); }}
-              >
-                New Search
-              </button>
-              <button
-                type="button"
-                className="btn-sm"
-                onClick={() => setShowTrace((prev) => !prev)}
-              >
-                {showTrace ? 'Hide Trace' : 'Show Agent Trace'}
-              </button>
-            </div>
+
+            {result.items.length === 0 ? (
+              <div className="tool-panel small" style={{ textAlign: 'center' }}>
+                No products matched your filters. Try turning off Open source or widening your query.
+              </div>
+            ) : (
+              <div className="stack-md">
+                {result.items.map((item) => (
+                  <RecommendationCard
+                    key={item.product.id}
+                    item={item}
+                    isSaved={savedIds.has(item.product.id)}
+                    canSave={true}
+                    onToggleSave={(prod) => void toggleSave(prod)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-
-          {showTrace && (
-            <AgentPipeline
-              status={pipelineStatus}
-              executionTimeMs={result.execution_time_ms}
-              traceId={result.audit_trace_id}
-            />
-          )}
-
-          {result.items.length === 0 ? (
-            <div className="tool-panel small" style={{ textAlign: 'center' }}>
-              No products matched your filters. Try turning off Open Source Only or widening your query.
-            </div>
-          ) : (
-            <div className="stack-md">
-              {result.items.map((item) => (
-                <RecommendationCard
-                  key={item.product.id}
-                  item={item}
-                  isSaved={savedIds.has(item.product.id)}
-                  canSave={true}
-                  onToggleSave={(prod) => void toggleSave(prod)}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+        </div>
       )}
+
+      {/* Docked follow-up composer */}
+      <div style={{ marginTop: 12 }}>{composerBox}</div>
     </div>
   );
 };
