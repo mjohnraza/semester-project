@@ -1,0 +1,438 @@
+/* ── Claude Code style: @ tool palette, approvals, hover & dark mode ─────── */
+
+/* The tool list is anchored under the composer and always opens downwards. */
+.composer-shell {
+  position: relative;
+}
+
+.tool-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 70;
+  max-height: min(340px, 52vh);
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--surface-raised);
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  animation: tool-menu-drop 0.16s var(--ease) both;
+  transform-origin: top center;
+}
+
+@keyframes tool-menu-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tool-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.tool-menu-hint {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.68rem;
+}
+
+.tool-menu-item {
+  display: grid;
+  grid-template-columns: 20px auto 1fr;
+  align-items: center;
+  gap: 2px 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  text-align: left;
+  justify-content: flex-start;
+}
+
+.tool-menu-item:hover:not(:disabled),
+.tool-menu-item.active {
+  background: var(--accent-wash);
+  border-color: var(--accent-glow);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.tool-menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+}
+
+.tool-menu-label {
+  font-size: 0.86rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.tool-menu-cmd {
+  justify-self: end;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--accent-deep);
+  white-space: nowrap;
+}
+
+.tool-menu-desc {
+  grid-column: 2 / 4;
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: var(--ink-faint);
+}
+
+.tool-menu-item.active .tool-menu-desc,
+.tool-menu-item:hover .tool-menu-desc {
+  color: var(--ink-soft);
+}
+
+.tool-menu-empty {
+  padding: 12px 10px;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.tool-menu-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  color: var(--ink-faint);
+}
+
+.tool-menu-foot span {
+  padding: 0 4px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--surface-alt);
+}
+
+/* Human-in-the-loop approval card */
+.tool-permission {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  border-color: var(--accent-glow);
+  background:
+    linear-gradient(180deg, var(--accent-wash), transparent 72%),
+    var(--surface);
+}
+
+.tool-permission-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.tool-permission-input {
+  margin: 0;
+  padding: 8px 11px;
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tool-permission-note {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--ink-faint);
+}
+
+/* @generate result */
+.gen-card {
+  overflow: hidden;
+}
+
+.gen-card-label {
+  font-family: var(--font-mono);
+  color: var(--accent-deep);
+}
+
+.gen-card-image {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+
+.gen-card-prompt {
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+  word-break: break-word;
+}
+
+/* ── Recents: hide / show ───────────────────────────────────────────────── */
+
+.claude-recents {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.claude-recents-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 4px;
+}
+
+.claude-recents-head .claude-section-label {
+  padding: 0;
+}
+
+.claude-recents-toggle {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.claude-recents-list {
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 4px;
+}
+
+.claude-recents-hidden-note {
+  padding: 2px 10px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ink-faint);
+}
+
+/* ── The whole app responds to hover ────────────────────────────────────── */
+
+.card,
+.stat-chip,
+.tool-panel-alt,
+.gold-callout,
+.review-card,
+.status-callout,
+.tag,
+.claude-model-pill,
+.claude-status-card,
+.claude-pill-control,
+.serve-card,
+.serve-faq details {
+  transition:
+    border-color 0.16s var(--ease),
+    background 0.16s var(--ease),
+    color 0.16s var(--ease),
+    box-shadow 0.16s var(--ease),
+    transform 0.16s var(--ease);
+}
+
+.card:hover,
+.stat-chip:hover,
+.tool-panel-alt:hover,
+.review-card:hover,
+.claude-status-card:hover {
+  border-color: var(--accent-glow);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.gold-callout:hover,
+.status-callout:hover {
+  border-color: var(--rule-strong);
+}
+
+.tag:hover {
+  border-color: var(--accent-glow);
+  color: var(--accent-deep);
+}
+
+.claude-model-pill:hover {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--ink);
+}
+
+.claude-pill-control:hover {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+  background: var(--surface);
+}
+
+.claude-nav-item:hover,
+.claude-recent-item:hover {
+  padding-left: 13px;
+}
+
+table.editorial-table tbody tr,
+.aso-board tbody tr {
+  transition: background 0.16s var(--ease), box-shadow 0.16s var(--ease);
+}
+
+/* ── Serve You (customer care) ──────────────────────────────────────────── */
+
+.serve-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.serve-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.serve-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.serve-card:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-2px);
+}
+
+.serve-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-wash);
+  color: var(--accent-deep);
+}
+
+.serve-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.serve-form .span-2 {
+  grid-column: 1 / -1;
+}
+
+.serve-request-preview {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.serve-faq details {
+  padding: 11px 15px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.serve-faq details:hover {
+  border-color: var(--accent-glow);
+  background: var(--surface-alt);
+}
+
+.serve-faq summary {
+  cursor: pointer;
+  font-weight: 520;
+  color: var(--ink);
+}
+
+.serve-faq details[open] {
+  border-color: var(--accent-glow);
+}
+
+/* Shiny heart emoji */
+.shiny-heart {
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(255, 77, 141, 0.32));
+  transition: transform 0.2s var(--ease), filter 0.2s var(--ease);
+  vertical-align: -0.15em;
+}
+
+.shiny-heart:hover {
+  transform: scale(1.14) rotate(-5deg);
+  filter: drop-shadow(0 3px 10px rgba(255, 77, 141, 0.5));
+}
+
+:root[data-theme='dark'] .claude-mark {
+  box-shadow: 0 0 0 1px rgba(224, 130, 97, 0.26), 0 0 18px rgba(224, 130, 97, 0.18);
+}
+
+@media (max-width: 640px) {
+  .serve-form {
+    grid-template-columns: 1fr;
+  }
+  .tool-menu {
+    max-height: 60vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tool-menu {
+    animation: none;
+  }
+  .card:hover,
+  .stat-chip:hover,
+  .tool-panel-alt:hover,
+  .review-card:hover,
+  .claude-status-card:hover,
+  .serve-card:hover,
+  .shiny-heart:hover {
+    transform: none;
+  }
+  .claude-nav-item:hover,
+  .claude-recent-item:hover {
+    padding-left: 10px;
+  }
+}

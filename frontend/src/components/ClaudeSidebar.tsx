@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bookmark,
+  Eye,
+  EyeOff,
   History,
   Menu,
   MessageSquare,
@@ -15,6 +17,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import type { HistoryEntryRecord } from '../types/api';
+import { ShinyHeart } from './ShinyHeart';
 
 interface ClaudeMarkProps {
   size?: number;
@@ -35,19 +38,28 @@ export const ClaudeMark: React.FC<ClaudeMarkProps> = ({ size = 18 }) => (
   </svg>
 );
 
-const NAV_ITEMS = [
+interface NavItem {
+  to: string;
+  label: string;
+  icon: React.FC<{ size?: number }>;
+  end?: boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Discover', icon: MessageSquare, end: true },
   { to: '/create', label: 'Draft Studio', icon: Sparkles },
-  { to: '/vault', label: 'Vault', icon: Bookmark },
+  { to: '/vault', label: 'Vault 🎁', icon: Bookmark },
   { to: '/radar', label: 'Radar', icon: Radar },
+  { to: '/serve', label: 'Serve You', icon: ShinyHeart },
   { to: '/history', label: 'History', icon: History },
 ];
 
 export const ROUTE_TITLES: Record<string, string> = {
   '/': 'Discover',
   '/create': 'Draft Studio',
-  '/vault': 'Saved Vault',
+  '/vault': 'Saved Vault 🎁',
   '/radar': 'Market Radar',
+  '/serve': 'Serve You',
   '/history': 'Discovery History',
 };
 
@@ -60,25 +72,40 @@ interface ClaudeShellProps {
   children: React.ReactNode;
 }
 
+const readTheme = (): 'light' | 'dark' => {
+  if (typeof window === 'undefined') return 'light';
+  const stored = localStorage.getItem('claude_ui_theme');
+  if (stored === 'light' || stored === 'dark') return stored;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+};
+
+const readRecentsHidden = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem('claude_recents_hidden') === '1';
+};
+
 export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    if (typeof window !== 'undefined') {
-      return (localStorage.getItem('claude_ui_theme') as 'light' | 'dark') || 'light';
-    }
-    return 'light';
-  });
+  const [theme, setTheme] = useState<'light' | 'dark'>(readTheme);
+  const [recentsHidden, setRecentsHidden] = useState<boolean>(readRecentsHidden);
   const [recents, setRecents] = useState<HistoryEntryRecord[]>([]);
   const [health, setHealth] = useState<HealthSnapshot | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('claude_ui_theme', theme);
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#262624' : '#faf9f5');
   }, [theme]);
+
+  useEffect(() => {
+    localStorage.setItem('claude_recents_hidden', recentsHidden ? '1' : '0');
+  }, [recentsHidden]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -94,6 +121,7 @@ export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
   }, [location.pathname]);
 
   const activeTitle = ROUTE_TITLES[location.pathname] || 'Agentic Studio';
+  const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
 
   return (
     <div className="claude-shell">
@@ -151,20 +179,38 @@ export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
             })}
           </nav>
 
-          {!collapsed && recents.length > 0 && (
+          {!collapsed && (recents.length > 0 || recentsHidden) && (
             <div className="claude-recents">
-              <div className="claude-section-label">Recents</div>
-              {recents.map((entry) => (
+              <div className="claude-recents-head">
+                <span className="claude-section-label">Recents</span>
                 <button
-                  key={entry.id}
                   type="button"
-                  className="claude-recent-item"
-                  title={entry.query}
-                  onClick={() => navigate(`/?q=${encodeURIComponent(entry.query)}`)}
+                  className="claude-icon-btn claude-recents-toggle"
+                  onClick={() => setRecentsHidden((hidden) => !hidden)}
+                  aria-pressed={recentsHidden}
+                  aria-label={recentsHidden ? 'Show recents' : 'Hide recents'}
+                  title={recentsHidden ? 'Show recents' : 'Hide recents'}
                 >
-                  {entry.query}
+                  {recentsHidden ? <Eye size={14} /> : <EyeOff size={14} />}
                 </button>
-              ))}
+              </div>
+              {recentsHidden ? (
+                <div className="claude-recents-hidden-note">Recents hidden</div>
+              ) : (
+                <div className="claude-recents-list">
+                  {recents.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      className="claude-recent-item"
+                      title={entry.query}
+                      onClick={() => navigate(`/?q=${encodeURIComponent(entry.query)}`)}
+                    >
+                      {entry.query}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -185,11 +231,12 @@ export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
             type="button"
             className="claude-nav-item"
             style={{ width: '100%', border: 'none', background: 'transparent', boxShadow: 'none' }}
-            onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+            onClick={toggleTheme}
             title="Toggle appearance"
+            aria-pressed={theme === 'dark'}
           >
             {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
-            {!collapsed && <span>{theme === 'light' ? 'Dark theme' : 'Light theme'}</span>}
+            {!collapsed && <span>{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>}
           </button>
         </div>
       </aside>
@@ -215,6 +262,16 @@ export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
                 Hybrid RAG {health?.lora_adapter_loaded ? '+ LoRA' : ''}
               </span>
             </span>
+            <button
+              type="button"
+              className="claude-icon-btn"
+              onClick={toggleTheme}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              aria-pressed={theme === 'dark'}
+              title={theme === 'light' ? 'Dark mode' : 'Light mode'}
+            >
+              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+            </button>
           </div>
         </header>
 

@@ -10,6 +10,20 @@
     <meta name="theme-color" content="#faf9f5" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <script>
+      // Apply the saved theme before first paint to avoid a flash.
+      try {
+        var stored = localStorage.getItem('claude_ui_theme');
+        var theme = stored === 'light' || stored === 'dark'
+          ? stored
+          : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#262624' : '#faf9f5');
+      } catch (e) {
+        /* localStorage unavailable */
+      }
+    </script>
     <title>Agentic Recommender — Claude Desktop Studio</title>
   </head>
   <body>

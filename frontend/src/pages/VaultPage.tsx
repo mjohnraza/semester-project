@@ -51,7 +51,7 @@ export const VaultPage: React.FC = () => {
   return (
     <div className="stack-lg">
       <header>
-        <h1>Your Vault</h1>
+        <h1>Your Vault 🎁</h1>
         <DiamondRule />
         <p className="intro">
           Saved digital products and live web discoveries stored in your personal collection.

@@ -1,18 +1,22 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  ArrowUp,
+  Check,
   ChevronDown,
   ChevronRight,
   DollarSign,
   Globe,
   LockOpen,
   RotateCcw,
+  SquareTerminal,
+  X,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '../api/client';
 import { AgentPipeline } from '../components/AgentPipeline';
 import { ClaudeMark } from '../components/ClaudeSidebar';
 import { RecommendationCard } from '../components/RecommendationCard';
+import { stripTool, parseTool, ToolComposer } from '../components/ToolComposer';
+import type { ToolDef } from '../components/ToolComposer';
 import type {
   DigitalProduct,
   RecommendationResponse,
@@ -37,10 +41,32 @@ const CATEGORIES = [
   'Online Courses',
 ];
 
+interface DraftImageResult {
+  name: string;
+  tagline: string;
+  description: string;
+  features: string[];
+  image_prompt: string;
+  image_url: string | null;
+  source?: string;
+}
+
+interface PendingPlan {
+  tool: ToolDef;
+  prompt: string;
+}
+
+interface GeneratedImage {
+  url: string;
+  prompt: string;
+  name: string;
+  tagline: string;
+}
+
 export const RecommenderPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const location = useLocation();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const navigate = useNavigate();
 
   const [prompt, setPrompt] = useState(searchParams.get('q') || '');
   const [submittedQuery, setSubmittedQuery] = useState('');
@@ -54,6 +80,13 @@ export const RecommenderPage: React.FC = () => {
   const [result, setResult] = useState<RecommendationResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+
+  // Human-in-the-loop approval + @generate output
+  const [pendingPlan, setPendingPlan] = useState<PendingPlan | null>(null);
+  const [declinedNotice, setDeclinedNotice] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [generatedImage, setGeneratedImage] = useState<GeneratedImage | null>(null);
+  const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
     apiFetch<{ items: VaultItemRecord[] }>('/api/vault')
@@ -70,6 +103,9 @@ export const RecommenderPage: React.FC = () => {
       setPrompt('');
       setErrorMsg(null);
       setShowTrace(false);
+      setPendingPlan(null);
+      setGeneratedImage(null);
+      setDeclinedNotice(null);
     }
   }, [location.state]);
 
@@ -101,7 +137,9 @@ export const RecommenderPage: React.FC = () => {
     setSubmittedQuery(activePrompt);
     setPipelineStatus('running');
     setResult(null);
+    setGeneratedImage(null);
     setErrorMsg(null);
+    setDeclinedNotice(null);
     setShowTrace(false);
 
     try {
@@ -123,6 +161,84 @@ export const RecommenderPage: React.FC = () => {
       setErrorMsg(err instanceof ApiError ? `${err.message}` : 'Search failed — check the server.');
       setPipelineStatus('error');
     }
+  };
+
+  const runGenerate = async (rawPrompt: string) => {
+    const brief = rawPrompt.trim() || 'a polished product concept illustration, soft studio lighting';
+    setSubmittedQuery(rawPrompt.trim() || brief);
+    setGenerating(true);
+    setPipelineStatus('running');
+    setResult(null);
+    setGeneratedImage(null);
+    setImageError(false);
+    setErrorMsg(null);
+
+    try {
+      const data = await apiFetch<DraftImageResult>('/api/draft/generate', {
+        method: 'POST',
+        body: JSON.stringify({ brief }),
+      });
+      if (!data.image_url) {
+        throw new Error('The generator returned no image.');
+      }
+      setGeneratedImage({
+        url: data.image_url,
+        prompt: data.image_prompt || brief,
+        name: data.name,
+        tagline: data.tagline,
+      });
+      setPipelineStatus('idle');
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : 'Image generation failed — check the server.');
+      setPipelineStatus('error');
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const executePlan = (plan: PendingPlan) => {
+    const cleanPrompt = stripTool(plan.prompt, plan.tool);
+    switch (plan.tool.id) {
+      case 'vault':
+        navigate('/vault');
+        return;
+      case 'radar':
+        navigate('/radar');
+        return;
+      case 'draft':
+        navigate(`/create?brief=${encodeURIComponent(cleanPrompt)}`);
+        return;
+      case 'generate':
+        void runGenerate(cleanPrompt);
+        return;
+      default:
+        void runSearch({ prompt: cleanPrompt || plan.prompt, category, budget, oss: mustOss });
+    }
+  };
+
+  const handleSubmit = () => {
+    const tool = parseTool(prompt);
+    if (tool) {
+      setDeclinedNotice(null);
+      setPendingPlan({ tool, prompt: prompt.trim() });
+      return;
+    }
+    void runSearch();
+  };
+
+  const approvePlan = () => {
+    const plan = pendingPlan;
+    if (!plan) return;
+    setPendingPlan(null);
+    executePlan(plan);
+  };
+
+  const declinePlan = () => {
+    const tool = pendingPlan?.tool;
+    setPendingPlan(null);
+    setDeclinedNotice(
+      tool ? `${tool.command} was declined — nothing was sent. Your prompt is still here.` : 'Declined.',
+    );
   };
 
   const toggleSave = async (prod: DigitalProduct) => {
@@ -147,37 +263,18 @@ export const RecommenderPage: React.FC = () => {
     }
   };
 
-  const handleSubmit = (e?: React.FormEvent) => {
-    e?.preventDefault();
-    void runSearch();
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      void runSearch();
-    }
-  };
-
   const isRunning = pipelineStatus === 'running';
-  const showHero = pipelineStatus === 'idle' && !result;
+  const showHero = pipelineStatus === 'idle' && !result && !generatedImage && !pendingPlan && !declinedNotice;
 
   const composerBox = (
-    <form onSubmit={handleSubmit} className="claude-composer">
-      <textarea
-        ref={textareaRef}
-        id="studioPrompt"
-        className="claude-composer-input"
-        rows={showHero ? 3 : 2}
-        placeholder="Describe the tool, SDK, SaaS platform, or database you need…"
-        value={prompt}
-        onChange={(e) => setPrompt(e.target.value)}
-        onKeyDown={handleKeyDown}
-        autoFocus={showHero}
-      />
-
-      <div className="claude-composer-bar">
-        <div className="row-wrap" style={{ gap: 6 }}>
+    <ToolComposer
+      value={prompt}
+      onChange={setPrompt}
+      onSubmit={handleSubmit}
+      busy={isRunning}
+      hero={showHero}
+      controls={
+        <>
           <select
             aria-label="Category"
             className="claude-pill-control"
@@ -219,19 +316,9 @@ export const RecommenderPage: React.FC = () => {
             <Globe size={13} />
             Live web
           </button>
-        </div>
-
-        <button
-          type="submit"
-          className="claude-send-btn"
-          disabled={!prompt.trim() || isRunning}
-          aria-label="Send discovery prompt"
-          title="Discover products (Enter)"
-        >
-          <ArrowUp size={17} />
-        </button>
-      </div>
-    </form>
+        </>
+      }
+    />
   );
 
   if (showHero) {
@@ -245,6 +332,7 @@ export const RecommenderPage: React.FC = () => {
           <p className="intro" style={{ margin: 0, maxWidth: '54ch', fontSize: '0.95rem' }}>
             Describe your requirements in plain language. Hybrid RAG, live web discovery,
             and LoRA reranking find and verify the best-fit digital products.
+            {' '}Type <span className="mono">@</span> for the tool list.
           </p>
         </div>
 
@@ -260,6 +348,7 @@ export const RecommenderPage: React.FC = () => {
                 setPrompt(chip.prompt);
                 setBudget(chip.budget);
                 setMustOss(chip.oss);
+                setPendingPlan(null);
                 void runSearch({ prompt: chip.prompt, category, budget: chip.budget, oss: chip.oss });
               }}
             >
@@ -276,7 +365,52 @@ export const RecommenderPage: React.FC = () => {
       {/* User Message Turn */}
       <div className="claude-user-bubble">{submittedQuery || prompt}</div>
 
+      {declinedNotice && (
+        <div className="status-callout info small row-between" role="status">
+          <span>{declinedNotice}</span>
+          <button
+            type="button"
+            className="claude-icon-btn"
+            onClick={() => setDeclinedNotice(null)}
+            aria-label="Dismiss notice"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       {errorMsg && <div className="status-callout error">{errorMsg}</div>}
+
+      {/* Human-in-the-loop approval before a tool runs */}
+      {pendingPlan && (
+        <div className="claude-assistant-row">
+          <span className="claude-mark" style={{ marginTop: 2 }}>
+            <ClaudeMark size={16} />
+          </span>
+          <div className="tool-panel tool-permission">
+            <div className="tool-permission-head">
+              <SquareTerminal size={15} />
+              <span>tool permission required</span>
+              <span className="tag tag-gold">{pendingPlan.tool.command}</span>
+            </div>
+            <p className="small" style={{ margin: 0 }}>
+              {pendingPlan.tool.description}
+            </p>
+            <pre className="tool-permission-input">
+              {stripTool(pendingPlan.prompt, pendingPlan.tool) || '(no extra input)'}
+            </pre>
+            <div className="row-wrap" style={{ gap: 8 }}>
+              <button type="button" className="btn-primary btn-sm" onClick={approvePlan}>
+                <Check size={13} /> Approve
+              </button>
+              <button type="button" className="btn-sm" onClick={declinePlan}>
+                <X size={13} /> Decline
+              </button>
+            </div>
+            <p className="tool-permission-note">Nothing runs until you approve. You stay in the loop.</p>
+          </div>
+        </div>
+      )}
 
       {isRunning && (
         <div className="claude-assistant-row">
@@ -286,9 +420,45 @@ export const RecommenderPage: React.FC = () => {
           <div className="tool-panel row-wrap" style={{ flex: 1, gap: 12 }}>
             <span className="spinner" aria-hidden="true" />
             <span className="small">
-              Running multi-agent retrieval, web verification, and LoRA ranking…
+              {generating
+                ? 'Generating your image with @generate…'
+                : 'Running multi-agent retrieval, web verification, and LoRA ranking…'}
             </span>
           </div>
+        </div>
+      )}
+
+      {/* @generate output */}
+      {generatedImage && !isRunning && (
+        <div className="claude-assistant-row">
+          <span className="claude-mark" style={{ marginTop: 2 }}>
+            <ClaudeMark size={16} />
+          </span>
+          <figure className="tool-panel stack-sm gen-card" style={{ flex: 1, minWidth: 0, margin: 0 }}>
+            <figcaption className="row-between">
+              <span className="mono small gen-card-label">⏺ @generate</span>
+              <a className="small" href={generatedImage.url} target="_blank" rel="noreferrer">
+                Open full size
+              </a>
+            </figcaption>
+            {imageError ? (
+              <div className="tool-panel-alt small" style={{ textAlign: 'center' }}>
+                The image could not be loaded. Try generating again.
+              </div>
+            ) : (
+              <img
+                className="gen-card-image"
+                src={generatedImage.url}
+                alt={generatedImage.prompt}
+                onError={() => setImageError(true)}
+              />
+            )}
+            <div className="small">
+              <strong>{generatedImage.name}</strong>
+              {generatedImage.tagline ? ` · ${generatedImage.tagline}` : ''}
+            </div>
+            <div className="mono gen-card-prompt">prompt: {generatedImage.prompt}</div>
+          </figure>
         </div>
       )}
 
@@ -319,6 +489,7 @@ export const RecommenderPage: React.FC = () => {
                   setPipelineStatus('idle');
                   setResult(null);
                   setPrompt('');
+                  setGeneratedImage(null);
                 }}
               >
                 <RotateCcw size={13} /> New
