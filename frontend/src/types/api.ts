@@ -101,6 +101,18 @@ export interface RecommendationItem {
   other_candidates?: DigitalProduct[];
 }
 
+export interface ProductSuggestion {
+  product: DigitalProduct;
+  similarity: number;
+  reason: string;
+}
+
+export interface SuggestionResponse {
+  query: string;
+  note: string;
+  items: ProductSuggestion[];
+}
+
 export interface RecommendationResponse {
   query_id: string;
   original_query: string;

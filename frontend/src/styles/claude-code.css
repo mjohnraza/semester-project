@@ -732,3 +732,47 @@ table.editorial-table tbody tr,
 @media (max-width: 900px) {
   .tuning-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Discover empty state: nearest-product suggestions */
+.discovery-empty {
+  align-items: stretch;
+  text-align: left;
+}
+
+.suggestions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.suggestion-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--surface-alt);
+  transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
+}
+
+.suggestion-row:hover {
+  border-color: var(--accent-glow);
+  background: var(--surface);
+}
+
+.suggestion-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.suggestion-score {
+  flex-shrink: 0;
+  color: var(--ink-faint);
+}
+
+@media (max-width: 640px) {
+  .suggestion-row {
+    flex-wrap: wrap;
+  }
+}

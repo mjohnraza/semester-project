@@ -14,6 +14,7 @@ from src.api.routes import router as api_router
 from src.api.integration_routes import router as integration_router
 from src.api.customer_routes import router as customer_router
 from src.api.tuning_routes import router as tuning_router
+from src.api.discovery_routes import router as discovery_router
 from src.webz.routes import router as webz_router
 
 logger = logging.getLogger(__name__)
@@ -87,6 +88,7 @@ def create_app() -> FastAPI:
     app.include_router(integration_router)
     app.include_router(customer_router)
     app.include_router(tuning_router)
+    app.include_router(discovery_router)
     app.include_router(appstore_router)
     app.include_router(webz_router)
 

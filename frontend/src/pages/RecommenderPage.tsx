@@ -20,7 +20,9 @@ import { generateImageWithPuter } from '../utils/puter';
 import type { ToolDef } from '../components/ToolComposer';
 import type {
   DigitalProduct,
+  ProductSuggestion,
   RecommendationResponse,
+  SuggestionResponse,
   VaultItemRecord,
 } from '../types/api';
 
@@ -81,6 +83,9 @@ export const RecommenderPage: React.FC = () => {
   const [result, setResult] = useState<RecommendationResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const [suggestions, setSuggestions] = useState<ProductSuggestion[]>([]);
+  const [suggestionNote, setSuggestionNote] = useState<string | null>(null);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
 
   // Human-in-the-loop approval + @generate output
   const [pendingPlan, setPendingPlan] = useState<PendingPlan | null>(null);
@@ -119,9 +124,41 @@ export const RecommenderPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
+  const loadSuggestions = async (query: string) => {
+    setSuggestionsLoading(true);
+    setSuggestionNote(null);
+    try {
+      const data = await apiFetch<SuggestionResponse>(
+        `/api/discover/suggestions?q=${encodeURIComponent(query)}&limit=4`,
+      );
+      setSuggestions(data.items || []);
+      setSuggestionNote(data.note);
+    } catch {
+      setSuggestions([]);
+    } finally {
+      setSuggestionsLoading(false);
+    }
+  };
+
+  const widenSearch = () => {
+    setCategory('');
+    setBudget(0);
+    setMustOss(false);
+    void runSearch({
+      prompt: submittedQuery || prompt,
+      category: '',
+      budget: 0,
+      oss: false,
+    });
+  };
+
   const runSearch = async (override?: { prompt: string; category: string; budget: number; oss: boolean }) => {
     const activePrompt = (override?.prompt ?? prompt).trim();
     if (!activePrompt) return;
+
+    setSuggestions([]);
+    setSuggestionNote(null);
+    setSuggestionsLoading(false);
 
     const activeCategory = override?.category ?? category;
     const activeBudgetVal = override?.budget ?? budget;
@@ -158,6 +195,9 @@ export const RecommenderPage: React.FC = () => {
       });
       setResult(data);
       setPipelineStatus('completed');
+      if (data.items.length === 0) {
+        void loadSuggestions(activePrompt);
+      }
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? `${err.message}` : 'Search failed — check the server.');
       setPipelineStatus('error');
@@ -537,8 +577,78 @@ export const RecommenderPage: React.FC = () => {
             </div>
 
             {result.items.length === 0 ? (
-              <div className="tool-panel small" style={{ textAlign: 'center' }}>
-                No products matched your filters. Try turning off Open source or widening your query.
+              <div className="tool-panel stack-sm discovery-empty">
+                <p className="small" style={{ margin: 0 }}>
+                  No verified products matched “{submittedQuery}”. The relevance gate rejected every
+                  candidate, so nothing is being passed off as a match.
+                </p>
+                <div className="row-wrap" style={{ gap: 8 }}>
+                  <button type="button" className="btn-primary btn-sm" onClick={widenSearch}>
+                    Widen search · clear filters &amp; retry
+                  </button>
+                </div>
+
+                {suggestionsLoading && (
+                  <span className="row-wrap small" style={{ gap: 8 }}>
+                    <span className="spinner" aria-hidden="true" /> Finding the nearest products…
+                  </span>
+                )}
+
+                {suggestions.length > 0 && (
+                  <>
+                    <span className="italic-label">
+                      Nearest products · suggestions, not verified matches
+                    </span>
+                    <div className="suggestions-list">
+                      {suggestions.map(({ product, similarity }) => (
+                        <div key={product.id} className="suggestion-row">
+                          <div className="suggestion-copy">
+                            <strong>{product.name}</strong>
+                            <span className="small">
+                              {' '}
+                              · {product.category} ·{' '}
+                              {product.pricing.starting_price_usd_monthly
+                                ? `$${product.pricing.starting_price_usd_monthly}/mo`
+                                : product.pricing.free_tier_available
+                                  ? 'Free tier'
+                                  : 'Contact sales'}
+                            </span>
+                            <div className="small">{product.tagline}</div>
+                          </div>
+                          <div className="row-wrap" style={{ gap: 8 }}>
+                            <button
+                              type="button"
+                              className="btn-sm"
+                              onClick={() => {
+                                setPrompt(product.name);
+                                void runSearch({
+                                  prompt: product.name,
+                                  category: '',
+                                  budget: 0,
+                                  oss: false,
+                                });
+                              }}
+                            >
+                              Search this
+                            </button>
+                            <a
+                              className="btn-sm"
+                              href={product.source_url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Open
+                            </a>
+                          </div>
+                          <span className="small mono suggestion-score">
+                            similarity {Math.round(similarity * 100)}%
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    {suggestionNote && <span className="small">{suggestionNote}</span>}
+                  </>
+                )}
               </div>
             ) : (
               <div className="stack-md">
