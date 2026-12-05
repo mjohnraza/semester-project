@@ -139,6 +139,21 @@ def integration_catalog() -> List[Dict[str, Any]]:
             "note": "Works with a local Docker deployment or InsForge Cloud.",
         },
         {
+            "id": "producthunt",
+            "name": "Product Hunt",
+            "category": "Product discovery",
+            "description": (
+                "Product Hunt's daily leaderboard and search: hunted products, "
+                "launches, and MCP servers via https://mcp.producthunt.com/mcp."
+            ),
+            "docs_url": "https://www.producthunt.com/",
+            "repo_url": "https://mcp.producthunt.com/mcp",
+            "mode": "server",
+            "configured": True,
+            "env_vars": ["PRODUCTHUNT_TOKEN"],
+            "note": "Public reads need no token; set PRODUCTHUNT_TOKEN for your own launches.",
+        },
+        {
             "id": "beacon",
             "name": "Agent Beacon",
             "category": "Agent telemetry",

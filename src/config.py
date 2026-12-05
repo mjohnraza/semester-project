@@ -198,6 +198,10 @@ class Settings(BaseSettings):
     qdrant_url: Optional[str] = None
     qdrant_api_key: Optional[str] = None
     qdrant_collection: str = "customer_evidence_quotes"
+
+    # Product Hunt (https://mcp.producthunt.com/mcp). Public reads (leaderboard,
+    # search) need no token; authenticated calls use this bearer token.
+    producthunt_token: Optional[str] = None
     asymptote_api_key: Optional[str] = None
     asymptote_base_url: str = "https://api.asymptotelabs.ai"
     agent_beacon_otlp_endpoint: Optional[str] = None

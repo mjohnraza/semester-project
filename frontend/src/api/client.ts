@@ -143,6 +143,11 @@ export async function queryAppStore(
 const OPPORTUNITY_TTL_MS = 5 * 60_000;
 const opportunityCache = new Map<string, { at: number; data: AppStoreOpportunityScan }>();
 
+export async function fetchProductHuntLeaderboard(date?: string): Promise<any> {
+  const qs = date ? `?date=${encodeURIComponent(date)}` : '';
+  return apiFetch<any>(`/api/producthunt/leaderboard${qs}`);
+}
+
 export async function fetchAppStoreOpportunities(
   categories: string[],
   storefronts: string[],
