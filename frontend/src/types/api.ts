@@ -452,6 +452,7 @@ export interface OpportunityCacheInfo {
   pairs_searched: number;
   served_from: 'memory' | 'cache' | 'mixed' | 'live' | 'browser';
   memory_hit?: boolean;
+  forced?: boolean;
   ttl_seconds?: number;
   concurrency?: number;
 }

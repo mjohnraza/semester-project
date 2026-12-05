@@ -216,6 +216,8 @@ class OpportunityQuery(BaseModel):
     # Three phrases per market keeps a cold scan at a handful of concurrent
     # searches; raise it explicitly when a wider sweep is worth the wait.
     max_phrases_per_market: int = Field(default=3, ge=1, le=100)
+    # Ignore both cache layers and measure the market again.
+    force: bool = False
 
 
 @router.post("/opportunities")
@@ -240,6 +242,7 @@ async def scan_opportunities(
             categories,
             storefronts=storefronts,
             max_phrases_per_market=payload.max_phrases_per_market,
+            force=payload.force,
         )
         return {
             "categories": payload.categories,

@@ -119,3 +119,47 @@ def test_tracking_flow(fake_client):
     assert query.status_code == 200, query.text
     assert query.json()["markets"][0]["volume"] is not None
     assert "related_products" in query.json()
+
+
+def test_scan_never_looks_at_more_pairs_than_the_budget(fake_client):
+    """MAX_SCAN_SEARCHES is a hard cap, not a per-category hint."""
+    payload = {
+        "categories": [
+            "zorblat widget emporium",
+            "quux gadget bazaar",
+            "fleem device depot",
+            "blorpt tool outlet",
+            "snarf gizmo corner",
+        ],
+        "storefronts": ["us", "de", "jp"],
+        "max_phrases_per_market": 10,
+        "force": True,
+    }
+    before = len(fake_client.searches)
+    response = client.post("/api/appstore/opportunities", json=payload)
+    assert response.status_code == 200, response.text
+    fetched = len(fake_client.searches) - before
+    assert fetched > 0
+    assert fetched <= 12
+    assert response.json()["cache"]["pairs_total"] <= 12
+    assert response.json()["cache"]["pairs_searched"] == fetched
+
+
+def test_force_scan_bypasses_both_cache_layers(fake_client):
+    payload = {
+        "categories": ["zonk hosepipe"],
+        "storefronts": ["us"],
+        "max_phrases_per_market": 2,
+    }
+    first = client.post("/api/appstore/opportunities", json=payload)
+    assert first.status_code == 200, first.text
+    second = client.post("/api/appstore/opportunities", json=payload)
+    assert second.json()["cache"]["served_from"] == "memory"
+
+    before = len(fake_client.searches)
+    forced = client.post("/api/appstore/opportunities", json={**payload, "force": True})
+    assert forced.status_code == 200, forced.text
+    assert len(fake_client.searches) > before
+    assert forced.json()["cache"]["served_from"] == "live"
+    assert forced.json()["cache"]["memory_hit"] is False
+    assert forced.json()["cache"]["forced"] is True

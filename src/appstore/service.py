@@ -438,6 +438,7 @@ class AppStoreService:
         storefronts: Sequence[str] = DEFAULT_SCAN_STOREFRONTS,
         max_phrases_per_market: int = DEFAULT_SCAN_PHRASES,
         max_searches: int = MAX_SCAN_SEARCHES,
+        force: bool = False,
     ) -> Dict[str, Any]:
         """Find underserved app categories and keywords across markets.
 
@@ -482,6 +483,7 @@ class AppStoreService:
         today = _today()
         cached_pairs = 0
         searched_pairs = 0
+        planned_pairs = 0
 
         scannable = [
             category
@@ -502,7 +504,8 @@ class AppStoreService:
             budget,
             today,
         )
-        cached_scan = _scan_cache_get(scan_key)
+        # ``force`` skips both cache layers so a stale answer can be replaced.
+        cached_scan = None if force else _scan_cache_get(scan_key)
         if cached_scan is not None:
             hit = copy.deepcopy(cached_scan)
             cache = dict(hit.get("cache") or {})
@@ -563,8 +566,19 @@ class AppStoreService:
             pending: List[Tuple[str, str]] = []
             errors: List[Dict[str, str]] = []
             for code in market_order:
+                if planned_pairs >= budget:
+                    break
                 for phrase in phrases:
-                    stored = self.store.serp_for_day(user_id, phrase, code, today)
+                    # The budget is a hard cap on the pairs this scan looks at,
+                    # so a wide category list cannot fetch past max_searches.
+                    if planned_pairs >= budget:
+                        break
+                    planned_pairs += 1
+                    stored = (
+                        None
+                        if force
+                        else self.store.serp_for_day(user_id, phrase, code, today)
+                    )
                     if stored is None:
                         pending.append((code, phrase))
                         continue
@@ -714,6 +728,7 @@ class AppStoreService:
                 "pairs_searched": searched_pairs,
                 "served_from": _served_from(cached_pairs, searched_pairs),
                 "memory_hit": False,
+                "forced": force,
                 "ttl_seconds": int(_SCAN_CACHE_TTL_SECONDS),
                 "concurrency": SEARCH_CONCURRENCY,
             },

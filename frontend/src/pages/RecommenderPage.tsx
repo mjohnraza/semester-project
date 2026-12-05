@@ -15,6 +15,7 @@ import { apiFetch, ApiError, fetchAppStoreOpportunities } from '../api/client';
 import { describeScanSource } from '../utils/scanProvenance';
 import { AgentChainPanel } from '../components/AgentChainPanel';
 import { AgentPipeline } from '../components/AgentPipeline';
+import { ChainResultArtifact } from '../components/ChainResultArtifact';
 import { ClaudeMark } from '../components/ClaudeSidebar';
 import { CustomerProfileArtifact } from '../components/CustomerProfileArtifact';
 import { RecommendationCard } from '../components/RecommendationCard';
@@ -102,6 +103,7 @@ interface ProductChainState {
   steps: ChainStep[];
   radarBrief?: string;
   draft?: DraftResult;
+  savedProduct?: { id: string; name: string } | null;
 }
 
 interface CustomerArtifact {
@@ -648,6 +650,7 @@ export const RecommenderPage: React.FC = () => {
     let ok = true;
     let radarBrief = chain.radarBrief;
     let draft = chain.draft;
+    let savedProduct = chain.savedProduct ?? null;
 
     try {
       if (step.id === 'radar') {
@@ -692,6 +695,7 @@ export const RecommenderPage: React.FC = () => {
           body: JSON.stringify({ product, note: 'Approved in the chat product chain' }),
         });
         setSavedIds((prev) => new Set(prev).add(product.id));
+        savedProduct = { id: product.id, name: product.name };
         detail = `Saved “${product.name}” to Saved Vault 🎁\nProduct id: ${product.id}`;
       }
     } catch (err) {
@@ -708,6 +712,7 @@ export const RecommenderPage: React.FC = () => {
             ...prev,
             radarBrief,
             draft,
+            savedProduct,
             steps: prev.steps.map((item) => {
               if (item.id === stepId) {
                 return { ...item, status: ok ? 'completed' : 'failed', detail };
@@ -880,6 +885,12 @@ export const RecommenderPage: React.FC = () => {
   const chainRunning = Boolean(
     chain?.steps.some((step) => step.status === 'running'),
   );
+  const chainFinished =
+    chain !== null &&
+    chain.steps.every(
+      (step) =>
+        step.status === 'completed' || step.status === 'declined' || step.status === 'failed',
+    );
   const customerBusy = customer?.state === 'researching' || customer?.state === 'saving';
   const showHero =
     pipelineStatus === 'idle' &&
@@ -1029,6 +1040,18 @@ export const RecommenderPage: React.FC = () => {
           />
           {chainError && <div className="status-callout error small">{chainError}</div>}
         </>
+      )}
+
+      {/* A finished chain leaves an artifact with a way into Vault/Draft Studio */}
+      {chain && chainFinished && (
+        <ChainResultArtifact
+          runId={chain.runId}
+          prompt={chain.prompt}
+          draft={chain.draft ?? null}
+          saved={chain.savedProduct ?? null}
+          declined={chain.steps.filter((step) => step.status === 'declined').length}
+          onClose={dismissChain}
+        />
       )}
 
       {/* Human-in-the-loop approval before a single tool runs */}

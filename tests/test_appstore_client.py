@@ -125,11 +125,16 @@ async def test_pacer_gaps_and_slowdown():
 
 
 @pytest.mark.asyncio
-async def test_pacer_scale_allows_concurrent_batch_starts():
+async def test_overlapping_batches_restore_the_original_gap():
     pacer = Pacer()
-    assert pacer.set_concurrency("search", 3) == 1
+    pacer.acquire_concurrency("search", 3)
     assert pacer.gap_seconds("search") == pytest.approx(0.4)
-    assert pacer.set_concurrency("search", 1) == 3
+    # A second batch starting while the first is still running must not record
+    # the accelerated gap as its baseline, or the lane stays permanently fast.
+    pacer.acquire_concurrency("search", 3)
+    pacer.release_concurrency("search")
+    assert pacer.gap_seconds("search") == pytest.approx(0.4)
+    pacer.release_concurrency("search")
     assert pacer.gap_seconds("search") == pytest.approx(1.2)
 
 

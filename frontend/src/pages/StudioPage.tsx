@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, TrendingUp, Target, Scale, TrendingDown, Info, Hammer } from 'lucide-react';
+import { RefreshCw, Search, TrendingUp, Target, Scale, TrendingDown, Info, Hammer } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { fetchAppStoreOpportunities } from '../api/client';
 import { describeScanSource } from '../utils/scanProvenance';
@@ -97,12 +97,12 @@ export const StudioPage: React.FC = () => {
     setQuery('');
   };
 
-  const run = async () => {
+  const run = async (force = false) => {
     setLoading(true);
     setError(null);
     setScan(null);
     try {
-      const data = await fetchAppStoreOpportunities(categories, storefronts);
+      const data = await fetchAppStoreOpportunities(categories, storefronts, force);
       setScan(data);
     } catch (err) {
       setError(err instanceof ApiError ? `HTTP ${err.status}: ${err.message}` : 'Radar scan failed');
@@ -210,6 +210,15 @@ export const StudioPage: React.FC = () => {
             disabled={loading}
           >
             <Search size={14} /> {loading ? 'Scanning…' : 'Run radar'}
+          </button>
+          <button
+            type="button"
+            className="btn-sm"
+            onClick={() => void run(true)}
+            disabled={loading}
+            title="Ignore today's cached measurements and ask the App Store again"
+          >
+            <RefreshCw size={14} /> Fresh scan
           </button>
           <span className="small" style={{ color: 'var(--ink-soft)' }}>
             {loading ? 'Search is in-flight across all selected storefronts.' : 'Scores are estimates from Apple\u2019s search endpoint; Apple does not publish search volume.'}

@@ -229,6 +229,8 @@ class Pacer:
         self.multiplier = 1.0
         self._last_call: Dict[str, float] = {}
         self._lane_scale: Dict[str, int] = {}
+        self._lane_leases: Dict[str, int] = {}
+        self._lane_base: Dict[str, int] = {}
         self._lock = asyncio.Lock()
         self._successes = 0
         self._last_slowdown = 0.0
@@ -238,14 +240,33 @@ class Pacer:
         scale = max(1, self._lane_scale.get(lane, 1))
         return (fast if self.fast else normal) * self.multiplier / scale
 
-    def set_concurrency(self, lane: str, slots: int) -> int:
-        """Allow ``slots`` requests in flight on a lane by dividing its gap.
+    def acquire_concurrency(self, lane: str, slots: int) -> None:
+        """Borrow extra concurrency on a lane for the lifetime of one batch.
 
-        Returns the previous scale so a batch can restore it afterwards.
+        Batches nest: the lane keeps the widest divisor any live batch asked
+        for, and the original gap is restored only when the last one releases.
+        A plain save/restore would let a batch that started *while* another was
+        running record the accelerated gap as its baseline, so the lane would
+        stay permanently faster after both finished.
         """
-        previous = self._lane_scale.get(lane, 1)
-        self._lane_scale[lane] = max(1, int(slots))
-        return previous
+        leases = self._lane_leases.get(lane, 0)
+        if leases == 0:
+            self._lane_base[lane] = self._lane_scale.get(lane, 1)
+        self._lane_leases[lane] = leases + 1
+        self._lane_scale[lane] = max(self._lane_scale.get(lane, 1), max(1, int(slots)))
+
+    def release_concurrency(self, lane: str) -> None:
+        """Return a lease taken with :meth:`acquire_concurrency`."""
+        leases = self._lane_leases.get(lane, 0) - 1
+        if leases > 0:
+            self._lane_leases[lane] = leases
+            return
+        self._lane_leases.pop(lane, None)
+        restored = self._lane_base.pop(lane, 1)
+        if restored > 1:
+            self._lane_scale[lane] = restored
+        else:
+            self._lane_scale.pop(lane, None)
 
     async def wait(self, lane: str) -> None:
         loop = asyncio.get_running_loop()
@@ -589,7 +610,7 @@ class AppStoreClient:
         if not work:
             return []
         slots = max(1, min(int(concurrency), len(work)))
-        previous = self.pacer.set_concurrency("search", slots)
+        self.pacer.acquire_concurrency("search", slots)
         semaphore = asyncio.Semaphore(slots)
         blocked = asyncio.Event()
 
@@ -610,7 +631,7 @@ class AppStoreClient:
         try:
             return list(await asyncio.gather(*(run(phrase, code) for phrase, code in work)))
         finally:
-            self.pacer.set_concurrency("search", previous)
+            self.pacer.release_concurrency("search")
 
     async def lookup(self, ids: Sequence[str], country: str) -> Dict[str, AppSummary]:
         """Batch iTunes lookup with a 24h in-memory cache (max 100k rows)."""

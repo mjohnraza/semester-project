@@ -146,9 +146,11 @@ const opportunityCache = new Map<string, { at: number; data: AppStoreOpportunity
 export async function fetchAppStoreOpportunities(
   categories: string[],
   storefronts: string[],
+  force = false,
 ): Promise<AppStoreOpportunityScan> {
   const key = JSON.stringify([[...categories].sort(), [...storefronts].sort()]);
-  const cached = opportunityCache.get(key);
+  // A forced scan ignores every cache layer, including this one.
+  const cached = force ? undefined : opportunityCache.get(key);
   if (cached && Date.now() - cached.at < OPPORTUNITY_TTL_MS) {
     // Tell the caller this came from the browser cache instead of implying a
     // fresh App Store measurement.
@@ -169,7 +171,7 @@ export async function fetchAppStoreOpportunities(
 
   const data = await apiFetch<AppStoreOpportunityScan>('/api/appstore/opportunities', {
     method: 'POST',
-    body: JSON.stringify({ categories, storefronts }),
+    body: JSON.stringify({ categories, storefronts, force }),
   });
   opportunityCache.set(key, { at: Date.now(), data });
   return data;

@@ -394,6 +394,7 @@ class MCPServer:
                     user_id,
                     categories,
                     storefronts=storefronts,
+                    force=bool(arguments.get("force", False)),
                 )
                 return {
                     "categories": categories,
