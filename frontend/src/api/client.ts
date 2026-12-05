@@ -149,7 +149,23 @@ export async function fetchAppStoreOpportunities(
 ): Promise<AppStoreOpportunityScan> {
   const key = JSON.stringify([[...categories].sort(), [...storefronts].sort()]);
   const cached = opportunityCache.get(key);
-  if (cached && Date.now() - cached.at < OPPORTUNITY_TTL_MS) return cached.data;
+  if (cached && Date.now() - cached.at < OPPORTUNITY_TTL_MS) {
+    // Tell the caller this came from the browser cache instead of implying a
+    // fresh App Store measurement.
+    const previous = cached.data.cache;
+    return {
+      ...cached.data,
+      elapsed_ms: 0,
+      cache: previous
+        ? {
+            ...previous,
+            served_from: 'browser',
+            pairs_cached: previous.pairs_total,
+            pairs_searched: 0,
+          }
+        : undefined,
+    };
+  }
 
   const data = await apiFetch<AppStoreOpportunityScan>('/api/appstore/opportunities', {
     method: 'POST',

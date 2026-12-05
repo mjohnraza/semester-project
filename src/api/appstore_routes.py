@@ -213,7 +213,9 @@ async def query_market(
 class OpportunityQuery(BaseModel):
     categories: List[str] = Field(..., description="Candidate themes to scan for underserved opportunities")
     storefronts: Optional[List[str]] = None
-    max_phrases_per_market: int = Field(default=30, ge=1, le=100)
+    # Three phrases per market keeps a cold scan at a handful of concurrent
+    # searches; raise it explicitly when a wider sweep is worth the wait.
+    max_phrases_per_market: int = Field(default=3, ge=1, le=100)
 
 
 @router.post("/opportunities")
@@ -223,7 +225,7 @@ async def scan_opportunities(
 ):
     """Cross-market radar: find underserved app categories and keywords.
 
-    Runs one search per category in each requested storefront (us, de, jp by
+    Runs one search per category in each requested storefront (US and Germany by
     default), aggregates demand/difficulty/density measurements, scores every
     phrase-per-market combination with :func:`market_opportunity`, and returns
     a ranked list of opportunities with a verdict and rationale. The UI uses the
@@ -232,7 +234,7 @@ async def scan_opportunities(
     _throttle(request)
     try:
         categories = [c for c in payload.categories if c.strip()]
-        storefronts = payload.storefronts or ["us", "de", "jp"]
+        storefronts = payload.storefronts or ["us", "de"]
         result = await _service().scan_opportunities(
             LOCAL_USER_ID,
             categories,
@@ -246,6 +248,7 @@ async def scan_opportunities(
             "by_decision": result["by_decision"],
             "errors": result["errors"],
             "latency": result["latency"],
+            "elapsed_ms": result.get("elapsed_ms"),
             "cache": result.get("cache"),
             "note": result["note"],
         }

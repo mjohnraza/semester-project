@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Search, TrendingUp, Target, Scale, TrendingDown, Info, Hammer } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { fetchAppStoreOpportunities } from '../api/client';
+import { describeScanSource } from '../utils/scanProvenance';
 import type { AppStoreOpportunityScan, OpportunityTopItem } from '../types/api';
 
 const VERDICT_LABEL: Record<string, string> = {
@@ -82,7 +83,7 @@ export const StudioPage: React.FC = () => {
   const navigate = useNavigate();
   const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
   const [query, setQuery] = useState('');
-  const [storefronts, setStorefronts] = useState<string[]>(['us', 'de', 'jp']);
+  const [storefronts, setStorefronts] = useState<string[]>(['us', 'de']);
   const [scan, setScan] = useState<AppStoreOpportunityScan | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -187,6 +188,7 @@ export const StudioPage: React.FC = () => {
                 setStorefronts((e.target.value || 'us,de,jp').split(',').map((s) => s.trim()).filter(Boolean))
               }
             >
+              <option value="us,de">US · Germany</option>
               <option value="us,de,jp">US · Germany · Japan</option>
               <option value="us,de,fr,jp">US · Germany · France · Japan</option>
               <option value="us,jp,kr,cn">US · Japan · Korea · China</option>
@@ -195,6 +197,11 @@ export const StudioPage: React.FC = () => {
             </select>
           </label>
         </div>
+        {scan && scan.cache && (
+          <span className="small mono" style={{ color: 'var(--ink-soft)' }}>
+            {describeScanSource(scan, scan.elapsed_ms ?? 0)}
+          </span>
+        )}
         <div className="row-wrap" style={{ gap: 10, marginTop: 10 }}>
           <button
             type="button"

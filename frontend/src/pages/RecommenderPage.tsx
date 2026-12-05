@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch, ApiError, fetchAppStoreOpportunities } from '../api/client';
+import { describeScanSource } from '../utils/scanProvenance';
 import { AgentChainPanel } from '../components/AgentChainPanel';
 import { AgentPipeline } from '../components/AgentPipeline';
 import { ClaudeMark } from '../components/ClaudeSidebar';
@@ -650,10 +651,13 @@ export const RecommenderPage: React.FC = () => {
 
     try {
       if (step.id === 'radar') {
+        const scanStarted = performance.now();
         const scan: AppStoreOpportunityScan = await fetchAppStoreOpportunities(
           categoriesForPrompt(chain.brief),
-          ['us', 'de', 'jp'],
+          ['us', 'de'],
         );
+        const scanMs = Math.round(performance.now() - scanStarted);
+        const source = describeScanSource(scan, scanMs);
         const top = scan.top?.[0];
         if (top) {
           radarBrief = briefFromOpportunity(top);
@@ -661,10 +665,13 @@ export const RecommenderPage: React.FC = () => {
             `Top opportunity: “${top.phrase}” in ${top.storefront.code.toUpperCase()} ` +
             `(${top.storefront.language})\n` +
             `score ${top.score} · demand ${top.demand_score ?? 'not measured'} · ` +
-            `difficulty ${top.difficulty_score ?? 'not measured'} · verdict ${top.verdict}\n\n` +
+            `difficulty ${top.difficulty_score ?? 'not measured'} · verdict ${top.verdict}\n` +
+            `${source}\n\n` +
             `Brief handed to @draft:\n${radarBrief}`;
         } else {
-          detail = 'Radar returned no ranked opportunities. @draft will use your original prompt.';
+          detail =
+            `Radar returned no ranked opportunities (${source}). ` +
+            '@draft will use your original prompt.';
         }
       } else if (step.id === 'draft') {
         const data = await apiFetch<DraftResult>('/api/draft/generate', {

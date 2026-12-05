@@ -7,8 +7,10 @@ import pytest
 from src.data.appstore import (
     AppStoreClient,
     AppStoreResponseError,
+    BlockedError,
     Pacer,
     STOREFRONTS_BY_CODE,
+    SearchOutcome,
     parse_app_id,
     parse_hints_payload,
     parse_listing_html,
@@ -120,3 +122,42 @@ async def test_pacer_gaps_and_slowdown():
     # at most one slowdown per 10 seconds
     pacer.on_blocked()
     assert pacer.multiplier == 2.0
+
+
+@pytest.mark.asyncio
+async def test_pacer_scale_allows_concurrent_batch_starts():
+    pacer = Pacer()
+    assert pacer.set_concurrency("search", 3) == 1
+    assert pacer.gap_seconds("search") == pytest.approx(0.4)
+    assert pacer.set_concurrency("search", 1) == 3
+    assert pacer.gap_seconds("search") == pytest.approx(1.2)
+
+
+@pytest.mark.asyncio
+async def test_search_many_runs_concurrently_and_keeps_order(monkeypatch):
+    client = AppStoreClient()
+    in_flight = 0
+    peak = 0
+
+    async def fake_search(phrase, storefront):
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        try:
+            await __import__("asyncio").sleep(0.02)
+            if phrase == "blocked":
+                raise BlockedError("blocked")
+            return SearchOutcome(phrase=phrase, storefront=storefront)
+        finally:
+            in_flight -= 1
+
+    monkeypatch.setattr(client, "search", fake_search)
+
+    results = await client.search_many([("habit", "us"), ("blocked", "us"), ("focus", "de")])
+
+    assert peak == 3
+    assert results[0].phrase == "habit"
+    assert isinstance(results[1], BlockedError)
+    assert results[2].storefront == "de"
+    # The batch restores the lane gap it borrowed.
+    assert client.pacer.gap_seconds("search") == pytest.approx(1.2)

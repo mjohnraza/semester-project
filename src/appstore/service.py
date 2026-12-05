@@ -1,7 +1,10 @@
 """App Store measurement service: tracking, board, and creation-flow integration."""
 from __future__ import annotations
 
+import asyncio
+import copy
 import logging
+import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -32,11 +35,47 @@ logger = logging.getLogger(__name__)
 
 MAX_CHECK_PAIRS = 40
 
-# Upper bound on App Store searches for one cross-market scan. The client
-# paces searches at about one per second, so unbounded phrase expansion made
-# the radar run for many minutes; this budget is spread evenly across every
-# category and storefront.
-MAX_SCAN_SEARCHES = 30
+# Cold-scan budget: every pair is one live App Store search. The radar used to
+# spend up to 30 paced searches (~1/s) on a first scan, so it took a minute
+# before the day's cache existed. A handful of pairs per market, fetched
+# concurrently, answers the same question in seconds; later scans widen the
+# day's measurements as they reuse them.
+MAX_SCAN_SEARCHES = 12
+DEFAULT_SCAN_PHRASES = 3
+DEFAULT_SCAN_STOREFRONTS: Tuple[str, ...] = ("us", "de")
+SEARCH_CONCURRENCY = 3
+
+# Whole-scan memory cache: an identical scan inside this window is answered
+# from the payload already built, above the durable per-day SERP measurements.
+_SCAN_CACHE_TTL_SECONDS = 600.0
+_SCAN_CACHE_MAX_ENTRIES = 32
+_SCAN_CACHE: Dict[Tuple[Any, ...], Tuple[float, Dict[str, Any]]] = {}
+
+
+def _scan_cache_get(key: Tuple[Any, ...]) -> Optional[Dict[str, Any]]:
+    entry = _SCAN_CACHE.get(key)
+    if entry is None:
+        return None
+    stored_at, payload = entry
+    if time.monotonic() - stored_at > _SCAN_CACHE_TTL_SECONDS:
+        _SCAN_CACHE.pop(key, None)
+        return None
+    return payload
+
+
+def _scan_cache_put(key: Tuple[Any, ...], payload: Dict[str, Any]) -> None:
+    if len(_SCAN_CACHE) >= _SCAN_CACHE_MAX_ENTRIES:
+        _SCAN_CACHE.pop(next(iter(_SCAN_CACHE)), None)
+    _SCAN_CACHE[key] = (time.monotonic(), payload)
+
+
+def _served_from(cached_pairs: int, searched_pairs: int) -> str:
+    """Where a scan's measurements came from, for the chat and radar page."""
+    if searched_pairs and cached_pairs:
+        return "mixed"
+    if cached_pairs:
+        return "cache"
+    return "live"
 
 
 def _today() -> str:
@@ -396,8 +435,9 @@ class AppStoreService:
         user_id: str,
         categories: Sequence[str],
         *,
-        storefronts: Sequence[str] = ("us", "de", "jp"),
-        max_phrases_per_market: int = 30,
+        storefronts: Sequence[str] = DEFAULT_SCAN_STOREFRONTS,
+        max_phrases_per_market: int = DEFAULT_SCAN_PHRASES,
+        max_searches: int = MAX_SCAN_SEARCHES,
     ) -> Dict[str, Any]:
         """Find underserved app categories and keywords across markets.
 
@@ -415,6 +455,8 @@ class AppStoreService:
         can show whether the category is worth prioritizing.
         """
         from src.appstore.scoring import normalize_text, relevance
+
+        started = time.perf_counter()
 
         normalize = lambda text: normalize_text(text)
         phraser = lambda text: " ".join((text or "").split())
@@ -447,7 +489,38 @@ class AppStoreService:
             if [w for w in normalize(category).split() if w not in STOPWORDS and len(w) > 2]
         ]
         cells = max(1, len(scannable) * len(market_order))
-        phrases_per_cell = max(1, min(max_phrases_per_market, MAX_SCAN_SEARCHES // cells))
+        budget = max(1, int(max_searches))
+        phrases_per_cell = max(1, min(max_phrases_per_market, budget // cells))
+
+        # Answer an identical scan from the payload already built, before any
+        # SERP lookup, scoring or persistence work happens again.
+        scan_key = (
+            user_id,
+            tuple(categories),
+            tuple(market_order),
+            phrases_per_cell,
+            budget,
+            today,
+        )
+        cached_scan = _scan_cache_get(scan_key)
+        if cached_scan is not None:
+            hit = copy.deepcopy(cached_scan)
+            cache = dict(hit.get("cache") or {})
+            cache.update(
+                {
+                    "served_from": "memory",
+                    "pairs_cached": int(cache.get("pairs_total") or 0),
+                    "pairs_searched": 0,
+                    "memory_hit": True,
+                }
+            )
+            hit["cache"] = cache
+            hit["elapsed_ms"] = round((time.perf_counter() - started) * 1000)
+            return hit
+
+        # Density is a per-storefront ratio, so measure it once instead of once
+        # per phrase, then reuse it for every row of that market.
+        densities = {code: self._density(user_id, code, today) for code in market_order}
 
         for category in categories:
             normalized = normalize(category)
@@ -483,78 +556,91 @@ class AppStoreService:
                     ordered_phrases.append(phrase)
             phrases = ordered_phrases[:phrases_per_cell]
 
-            # Search every storefront for every phrase.
-            market_rows: List[Dict[str, Any]] = []
+            # Cache first: reuse today's measurement for the same phrase and
+            # storefront, then ask Apple for the rest in one concurrent batch.
+            order = {code: index for index, code in enumerate(market_order)}
+            measurements: List[Dict[str, Any]] = []
+            pending: List[Tuple[str, str]] = []
             errors: List[Dict[str, str]] = []
             for code in market_order:
                 for phrase in phrases:
-                    # A radar scan is the slowest path in the studio: one paced
-                    # App Store search per phrase per market. Reuse today's
-                    # measurement when it exists so a repeat scan is served
-                    # from the SERP store instead of waiting on Apple again.
                     stored = self.store.serp_for_day(user_id, phrase, code, today)
-                    if stored is not None:
-                        cached_pairs += 1
-                        market_rows.append(
-                            {
-                                "storefront": self._market(code),
-                                "text": phrase,
-                                "volume": stored.get("volume"),
-                                "difficulty": stored.get("difficulty"),
-                                "density": stored.get("density") or 1.0,
-                                "rank": None,
-                                "checked_at": stored.get("checked_at") or _now(),
-                            }
-                        )
+                    if stored is None:
+                        pending.append((code, phrase))
                         continue
-                    try:
-                        outcome = await self.client.search(phrase, code)
-                    except BlockedError as exc:
-                        errors.append({"storefront": code, "error": str(exc)})
-                        self.store.log_fetch(user_id, phrase, code, ok=False, error=str(exc))
-                        break
-                    except AppStoreError as exc:
-                        errors.append({"storefront": code, "error": str(exc)})
-                        self.store.log_fetch(user_id, phrase, code, ok=False, error=str(exc))
-                        continue
-                    searched_pairs += 1
-
-                    language = require_storefront(code).language
-                    scores = [relevance(phrase, app.name, app.subtitle, language) for app in outcome.top]
-                    demand = volume(scores, self.store.hint_depth(user_id, phrase, code))
-                    diff = difficulty([app.rating_count for app in outcome.top[:10]], 1.0)
-                    density = self._density(user_id, code, today)
-
-                    market_rows.append(
+                    cached_pairs += 1
+                    measurements.append(
                         {
-                            "storefront": self._market(code),
-                            "text": phrase,
-                            "volume": demand["score"],
-                            "difficulty": diff,
-                            "density": density,
-                            "rank": outcome.rank_of(None) if False else None,
-                            "checked_at": _now(),
+                            "code": code,
+                            "phrase": phrase,
+                            "volume": stored.get("volume"),
+                            "difficulty": stored.get("difficulty"),
+                            "density": stored.get("density") or 1.0,
+                            "checked_at": stored.get("checked_at") or _now(),
                         }
                     )
-                    # Persist the measurement so this scan (and the term board)
-                    # can be reused later today without another network call.
-                    self.store.save_serp(
-                        user_id,
-                        phrase,
-                        code,
-                        today,
-                        result_ids=outcome.result_ids,
-                        top=[summary.as_dict() for summary in outcome.top],
-                        difficulty=diff,
-                        volume=float(demand["score"]),
-                        volume_parts=demand,
-                        density=density,
-                        rank=None,
-                    )
-                    self.store.log_fetch(
-                        user_id, phrase, code, ok=True,
-                        results=len(outcome.result_ids), details=len(outcome.top),
-                    )
+
+            outcomes = await self._search_pairs(pending) if pending else []
+            for (code, phrase), outcome in zip(pending, outcomes):
+                if isinstance(outcome, BaseException):
+                    errors.append({"storefront": code, "error": str(outcome)})
+                    self.store.log_fetch(user_id, phrase, code, ok=False, error=str(outcome))
+                    continue
+                searched_pairs += 1
+
+                language = require_storefront(code).language
+                scores = [relevance(phrase, app.name, app.subtitle, language) for app in outcome.top]
+                demand = volume(scores, self.store.hint_depth(user_id, phrase, code))
+                diff = difficulty([app.rating_count for app in outcome.top[:10]], 1.0)
+                density = densities.get(code, 1.0)
+
+                measurements.append(
+                    {
+                        "code": code,
+                        "phrase": phrase,
+                        "volume": demand["score"],
+                        "difficulty": diff,
+                        "density": density,
+                        "checked_at": _now(),
+                    }
+                )
+                # Persist the measurement so this scan (and the term board)
+                # can be reused later today without another network call.
+                self.store.save_serp(
+                    user_id,
+                    phrase,
+                    code,
+                    today,
+                    result_ids=outcome.result_ids,
+                    top=[summary.as_dict() for summary in outcome.top],
+                    difficulty=diff,
+                    volume=float(demand["score"]),
+                    volume_parts=demand,
+                    density=density,
+                    rank=None,
+                )
+                self.store.log_fetch(
+                    user_id, phrase, code, ok=True,
+                    results=len(outcome.result_ids), details=len(outcome.top),
+                )
+
+            # Stable order keeps the ranking deterministic even though the
+            # searches finished out of order.
+            measurements.sort(
+                key=lambda row: (order.get(row["code"], 99), phrases.index(row["phrase"]))
+            )
+            market_rows: List[Dict[str, Any]] = [
+                {
+                    "storefront": self._market(row["code"]),
+                    "text": row["phrase"],
+                    "volume": row["volume"],
+                    "difficulty": row["difficulty"],
+                    "density": row["density"],
+                    "rank": None,
+                    "checked_at": row["checked_at"],
+                }
+                for row in measurements
+            ]
 
             measured_rows.extend(market_rows)
             if market_rows:
@@ -613,17 +699,23 @@ class AppStoreService:
                 "reason": item.get("reason"),
             })
 
-        return {
+        payload = {
             "categories": categories,
             "storefronts": market_order,
             "top": top,
             "by_decision": by_decision,
             "errors": scan_errors,
             "latency": _opportunity_latency("", measured_rows),
+            "elapsed_ms": round((time.perf_counter() - started) * 1000),
             "cache": {
                 "day": today,
+                "pairs_total": cached_pairs + searched_pairs,
                 "pairs_cached": cached_pairs,
                 "pairs_searched": searched_pairs,
+                "served_from": _served_from(cached_pairs, searched_pairs),
+                "memory_hit": False,
+                "ttl_seconds": int(_SCAN_CACHE_TTL_SECONDS),
+                "concurrency": SEARCH_CONCURRENCY,
             },
             "note": (
                 "Scores measure demand and competitive pressure, not a specific product. "
@@ -633,6 +725,27 @@ class AppStoreService:
                 "early Apple suggests it; Apple does not publish search volume."
             ),
         }
+        _scan_cache_put(scan_key, payload)
+        return payload
+
+    async def _search_pairs(self, pairs: Sequence[Tuple[str, str]]) -> List[Any]:
+        """Search ``(storefront, phrase)`` pairs concurrently.
+
+        The client's batch path divides the shared pacer's search gap so a cold
+        scan runs a few searches side by side instead of one paced second per
+        pair. Test doubles without that path fall back to ``gather``.
+        """
+        if not pairs:
+            return []
+        many = getattr(self.client, "search_many", None)
+        if callable(many):
+            return list(await many([(phrase, code) for code, phrase in pairs]))
+        return list(
+            await asyncio.gather(
+                *(self.client.search(phrase, code) for code, phrase in pairs),
+                return_exceptions=True,
+            )
+        )
 
     def _density(self, user_id: str, storefront: str, day: str) -> float:
         """Median local/US rating ratio across apps measured in both markets."""

@@ -445,6 +445,17 @@ export interface OpportunityByDecision {
   [key: string]: OpportunityTopItem[];
 }
 
+export interface OpportunityCacheInfo {
+  day: string;
+  pairs_total: number;
+  pairs_cached: number;
+  pairs_searched: number;
+  served_from: 'memory' | 'cache' | 'mixed' | 'live' | 'browser';
+  memory_hit?: boolean;
+  ttl_seconds?: number;
+  concurrency?: number;
+}
+
 export interface AppStoreOpportunityScan {
   categories: string[];
   storefronts: string[];
@@ -452,6 +463,8 @@ export interface AppStoreOpportunityScan {
   by_decision: OpportunityByDecision;
   errors: Record<string, { storefront: string; error: string }[]>;
   latency: string | null;
+  cache?: OpportunityCacheInfo;
+  elapsed_ms?: number;
   note: string;
 }
 

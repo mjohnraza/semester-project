@@ -383,7 +383,7 @@ class MCPServer:
         # Japan and more for underserved app categories and keywords.
         if name == "opportunity_scan":
             categories = [str(c) for c in arguments.get("categories", []) or []]
-            storefronts_raw = arguments.get("storefronts") or ["us", "de", "jp"]
+            storefronts_raw = arguments.get("storefronts") or ["us", "de"]
             storefronts = [str(c).lower() for c in storefronts_raw]
             if not categories:
                 return {"error": "At least one category is required."}
@@ -402,6 +402,8 @@ class MCPServer:
                     "by_decision": result["by_decision"],
                     "errors": result["errors"],
                     "latency": result["latency"],
+                    "elapsed_ms": result.get("elapsed_ms"),
+                    "cache": result.get("cache"),
                     "note": result["note"],
                 }
             except Exception as exc:

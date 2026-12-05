@@ -71,6 +71,9 @@ def test_opportunity_scan_reuses_todays_measurements(fake_client):
     assert len(fake_client.searches) == searches_after_first
     assert second.json()["cache"]["pairs_cached"] > 0
     assert second.json()["cache"]["pairs_searched"] == 0
+    assert second.json()["cache"]["served_from"] == "memory"
+    assert second.json()["cache"]["pairs_total"] >= 1
+    assert second.json()["elapsed_ms"] >= 0
     assert second.json()["top"] == first.json()["top"]
 
 

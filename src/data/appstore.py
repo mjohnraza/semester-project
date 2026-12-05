@@ -228,13 +228,24 @@ class Pacer:
         self.fast = fast
         self.multiplier = 1.0
         self._last_call: Dict[str, float] = {}
+        self._lane_scale: Dict[str, int] = {}
         self._lock = asyncio.Lock()
         self._successes = 0
         self._last_slowdown = 0.0
 
     def gap_seconds(self, lane: str) -> float:
         normal, fast = self.LANE_GAPS.get(lane, (1.0, 1.0))
-        return (fast if self.fast else normal) * self.multiplier
+        scale = max(1, self._lane_scale.get(lane, 1))
+        return (fast if self.fast else normal) * self.multiplier / scale
+
+    def set_concurrency(self, lane: str, slots: int) -> int:
+        """Allow ``slots`` requests in flight on a lane by dividing its gap.
+
+        Returns the previous scale so a batch can restore it afterwards.
+        """
+        previous = self._lane_scale.get(lane, 1)
+        self._lane_scale[lane] = max(1, int(slots))
+        return previous
 
     async def wait(self, lane: str) -> None:
         loop = asyncio.get_running_loop()
@@ -560,6 +571,46 @@ class AppStoreClient:
             top.extend(details[app_id] for app_id in missing if app_id in details)
         self._log(phrase, storefront.code, ok=True, results=len(ordered_ids), details=len(top))
         return SearchOutcome(phrase=phrase, storefront=storefront.code, result_ids=ordered_ids, top=top)
+
+    async def search_many(
+        self,
+        pairs: Sequence[Tuple[str, str]],
+        *,
+        concurrency: int = 3,
+    ) -> List[Any]:
+        """Search several ``(phrase, storefront)`` pairs concurrently.
+
+        Each result is a :class:`SearchOutcome` or the App Store error that pair
+        hit, so one blocked search never discards the rest of the batch. The
+        shared pacer still spaces request starts; it divides the search gap by
+        ``concurrency`` for the batch, then restores it.
+        """
+        work = [(str(phrase), str(code)) for phrase, code in pairs]
+        if not work:
+            return []
+        slots = max(1, min(int(concurrency), len(work)))
+        previous = self.pacer.set_concurrency("search", slots)
+        semaphore = asyncio.Semaphore(slots)
+        blocked = asyncio.Event()
+
+        async def run(phrase: str, code: str) -> Any:
+            async with semaphore:
+                if blocked.is_set():
+                    return BlockedError(
+                        "Apple is rate-limiting this machine. Try again in a few minutes."
+                    )
+                try:
+                    return await self.search(phrase, code)
+                except BlockedError as exc:
+                    blocked.set()
+                    return exc
+                except AppStoreError as exc:
+                    return exc
+
+        try:
+            return list(await asyncio.gather(*(run(phrase, code) for phrase, code in work)))
+        finally:
+            self.pacer.set_concurrency("search", previous)
 
     async def lookup(self, ids: Sequence[str], country: str) -> Dict[str, AppSummary]:
         """Batch iTunes lookup with a 24h in-memory cache (max 100k rows)."""
