@@ -1,6 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ClaudeShell } from './components/ClaudeSidebar';
+import { WordHoverHighlight } from './components/WordHoverHighlight';
 
 const RecommenderPage = lazy(() => import('./pages/RecommenderPage').then((m) => ({ default: m.RecommenderPage })));
 const HistoryPage    = lazy(() => import('./pages/HistoryPage').then((m)    => ({ default: m.HistoryPage })));
@@ -33,6 +34,7 @@ export { CreatePage };
 
 const AppRoutes: React.FC = () => (
   <BrowserRouter>
+    <WordHoverHighlight />
     <ClaudeShell>
       <Suspense
         fallback={

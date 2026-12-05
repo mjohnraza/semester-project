@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
+from src.api.draft_copy import DRAFT_NAME, draft_description, draft_tagline
 from src.lora.inference import lora_inference as current_lora_inference
 from src.lora.vllm_client import VLLMLoRAClient
 from src.models.product import ProductCategory, DigitalProduct
@@ -47,7 +48,7 @@ def _build_draft_product(request: CreateProductRequest, model_used: Optional[str
         name=_suggest_name(request.brief),
         tagline=_suggest_tagline(request.brief),
         category=category_enum,
-        description=request.brief,
+        description=draft_description(request.brief),
         features=_suggest_features(request.brief),
         pricing=dict(model="Freemium", starting_price_usd_monthly=0.0, free_tier_available=True),
         license="Proprietary (draft)",
@@ -85,21 +86,13 @@ def _resolve_category_enum(raw_category: str) -> ProductCategory:
 
 
 def _suggest_name(brief: str) -> str:
-    first_line = brief.strip().splitlines()[0].strip()
-    words = first_line.split()
-    if len(words) >= 2:
-        noun_phrase = " ".join(words[:3]).strip()
-        return noun_phrase + " (Draft)"
-    return "Untitled Draft Product"
+    """Every draft carries the product name; the brief is an instruction, not a name."""
+    return DRAFT_NAME
 
 
 def _suggest_tagline(brief: str) -> str:
-    first_line = brief.strip().splitlines()[0].strip()
-    if len(first_line) > 70:
-        return first_line[:67] + "..."
-    if first_line:
-        return first_line
-    return "A digital product to create"
+    """One line about the concept, not the request that asked for it."""
+    return draft_tagline(brief)
 
 
 def _suggest_features(brief: str) -> List[str]:

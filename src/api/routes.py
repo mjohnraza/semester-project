@@ -48,6 +48,7 @@ from src.evaluation.deepeval_suite import evaluate_single_case, run_deepeval_sui
 from src.integrations.hooks import after_draft_generated, record_event
 from src.integrations.registry import run_harness_task
 from src.recommendation.export import compare_markdown, render_markdown
+from src.api.draft_copy import DRAFT_NAME, draft_description, draft_tagline
 from src.security.url_guard import BlockedURLError
 from src.telemetry.otel_audit import audit_logger
 from src.telemetry.sentry_setup import capture_exception
@@ -80,15 +81,12 @@ def _build_rule_based_draft(brief: str) -> Dict[str, Any]:
     """Produce a deterministic concept draft from the brief using local heuristics."""
     text = brief.strip()
     first_line = text.splitlines()[0].strip() if text else ""
-    words = first_line.split()
-    name = (" ".join(words[:3]) + " (Draft)") if len(words) >= 2 else "Untitled Draft Product"
-    tagline = first_line if first_line else "A digital product to create"
-    if len(tagline) > 70:
-        tagline = tagline[:67] + "..."
-    description = (
-        f"{name} is a {first_line.lower() if first_line else 'digital product'}. "
-        "It helps users accomplish their goal with a simple, focused experience."
-    )
+    concept = first_line or text
+    # The brief is an instruction; the draft's copy is written around the
+    # concept it names instead of repeating "Build an app for …".
+    name = DRAFT_NAME
+    tagline = draft_tagline(concept)
+    description = draft_description(concept)
     features = [
         "Core experience built around your brief",
         "Simple, focused user interface",
