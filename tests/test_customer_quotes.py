@@ -130,7 +130,7 @@ class _Search:
     async def search(self, query: str, limit: int = 4):
         return [
             {"title": "Freelancers lose hours to invoicing", "url": "https://a.example/i", "snippet": ""},
-            {"title": "Late paying clients", "url": "https://b.example/l", "snippet": ""},
+            {"title": "Freelancers with late-paying clients", "url": "https://b.example/l", "snippet": ""},
         ]
 
 
@@ -215,8 +215,8 @@ async def test_first_person_complaints_lead_the_profile(monkeypatch):
         customer_draft,
         "search_complaints",
         _complaints(
-            "I hate invoicing clients who pay late, and I waste hours chasing them every month.",
-            "I spend every Friday rebuilding invoices in a spreadsheet instead of designing.",
+            "I hate invoicing freelance clients who pay late, and I waste hours chasing them every month.",
+            "I spend every Friday rebuilding invoices for my design clients in a spreadsheet.",
         ),
     )
 
@@ -235,6 +235,28 @@ async def test_first_person_complaints_lead_the_profile(monkeypatch):
     # Enough first-person evidence means no second round.
     assert len(retrieval["rounds"]) == 1
     assert retrieval["rounds"][0]["decision"] == "enough first-person evidence"
+
+
+@pytest.mark.asyncio
+async def test_off_persona_first_person_posts_are_dropped(monkeypatch):
+    monkeypatch.setattr(customer_draft.settings, "web_search_enabled", True)
+    monkeypatch.setattr(customer_draft, "WebResearchAgent", lambda: _Search())
+    monkeypatch.setattr(customer_draft.crawler, "scrape_url", _scrape)
+    monkeypatch.setattr(
+        customer_draft,
+        "search_complaints",
+        _complaints(
+            "My employer said I have to copy every invoice line into excel and I hate it.",
+        ),
+    )
+
+    result = await customer_draft.draft_customer_profile(BRIEF, use_web_search=True)
+
+    retrieval = result["retrieval"]
+    assert retrieval["persona_filtered"] >= 1
+    assert retrieval["complaints_read"] == 0
+    assert not any(item.get("method") == "hn_comment" for item in result["evidence"])
+    assert not any("employer" in quote.lower() for quote in result["draft"]["pain_points"])
 
 
 @pytest.mark.asyncio

@@ -267,6 +267,9 @@ export const RecommenderPage: React.FC = () => {
   const [budget, setBudget] = useState<number>(0);
   const [mustOss, setMustOss] = useState<boolean>(false);
   const [includeWeb, setIncludeWeb] = useState<boolean>(true);
+  // Which ranker the request asks for; changing it changes the server cache key,
+  // so the next run is a fresh one rather than the stored response.
+  const [ranker, setRanker] = useState<'auto' | 'deterministic' | 'lora'>('auto');
   const [showTrace, setShowTrace] = useState<boolean>(false);
 
   const [pipelineStatus, setPipelineStatus] = useState<'idle' | 'running' | 'completed' | 'error'>('idle');
@@ -412,7 +415,13 @@ export const RecommenderPage: React.FC = () => {
     });
   };
 
-  const runSearch = async (override?: { prompt: string; category: string; budget: number; oss: boolean }) => {
+  const runSearch = async (override?: {
+    prompt: string;
+    category: string;
+    budget: number;
+    oss: boolean;
+    ranker?: 'auto' | 'deterministic' | 'lora';
+  }) => {
     const activePrompt = (override?.prompt ?? prompt).trim();
     if (!activePrompt) return;
     const token = startRunEpoch();
@@ -426,6 +435,7 @@ export const RecommenderPage: React.FC = () => {
     const activeCategory = override?.category ?? category;
     const activeBudgetVal = override?.budget ?? budget;
     const activeOss = override?.oss ?? mustOss;
+    const activeRanker = override?.ranker ?? ranker;
     const maxBudget = activeBudgetVal > 0 ? activeBudgetVal : activeOss ? 0.0 : null;
 
     const pricedPrompt =
@@ -452,6 +462,7 @@ export const RecommenderPage: React.FC = () => {
           open_source_only: activeOss,
           must_have_open_source: activeOss,
           include_web_search: includeWeb,
+          ranker: activeRanker,
           top_k: 5,
         }),
       });
@@ -953,6 +964,19 @@ export const RecommenderPage: React.FC = () => {
             <Globe size={13} />
             Live web
           </button>
+
+          <select
+            aria-label="Ranker"
+            className={`claude-pill-control ${ranker !== 'auto' ? 'active' : ''}`}
+            value={ranker}
+            onChange={(e) => setRanker(e.target.value as 'auto' | 'deterministic' | 'lora')}
+            title="Which ranker to run: auto routes by cost, LoRA insists on the adapter"
+            style={{ fontFamily: 'var(--font-sans)' }}
+          >
+            <option value="auto">Ranker: auto</option>
+            <option value="lora">Ranker: LoRA</option>
+            <option value="deterministic">Ranker: deterministic</option>
+          </select>
         </>
       }
     />

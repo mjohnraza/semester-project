@@ -36,7 +36,7 @@ class _FakeFrictionSearch:
                 "snippet": "Freelance designers waste hours rebuilding invoices by hand in spreadsheets every month.",
             },
             {
-                "title": "Late paying clients",
+                "title": "Freelancers with late-paying clients",
                 "url": "https://b.example/late",
                 "snippet": "Clients pay late because nobody chases the overdue balance until the quarter ends.",
             },
@@ -52,7 +52,7 @@ class _FakeSearch:
                 "snippet": "Marketing blurb about pricing.",
             },
             {
-                "title": "Late paying clients",
+                "title": "Freelancers with late-paying clients",
                 "url": "https://b.example/late",
                 "snippet": "More marketing.",
             },

@@ -7,13 +7,14 @@ expose a public, keyless API:
 
 * **Hacker News** (Algolia) — comments, where founders say "invoicing was
   always such a pain".
-* **Stack Exchange** (api.stackexchange.com) — questions on the freelancing
-  and workplace sites, written by the person in the situation.
-* **GitHub issues** — users describing what their workflow does to them.
+* **Stack Exchange** (api.stackexchange.com) — questions on the *freelancing*
+  site, written by the person in the situation.
 
-Every channel returns the page's own text plus a link, so a quote can always
-be traced back. No API key is needed for any of them, and a dead channel
-returns nothing rather than failing the draft.
+GitHub issue search and the *workplace* Stack Exchange site were dropped: in
+practice they returned changelogs, Portuguese release notes and employees
+complaining about their employer, which is a different customer entirely.
+Every channel returns the page's own text plus a link, so a quote can always be
+traced back, and a dead channel returns nothing rather than failing the draft.
 """
 from __future__ import annotations
 
@@ -82,7 +83,7 @@ async def search_hackernews(query: str, limit: int = 4) -> List[Dict[str, str]]:
 async def search_stackexchange(query: str, limit: int = 4) -> List[Dict[str, str]]:
     """Questions asked by the person living the problem."""
     found: List[Dict[str, str]] = []
-    for site in ("freelancing", "workplace"):
+    for site in ("freelancing",):
         try:
             payload = await _get_json(
                 "https://api.stackexchange.com/2.3/search/advanced",
@@ -154,7 +155,6 @@ async def search_complaints(query: str, limit: int = 4) -> List[Dict[str, str]]:
     channels = (
         search_hackernews(query, limit),
         search_stackexchange(query, limit),
-        search_github_issues(query, max(1, limit // 2)),
     )
     results = await asyncio.gather(*channels, return_exceptions=True)
     found: List[Dict[str, str]] = []

@@ -1,5 +1,5 @@
 """Query and user constraint models."""
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 from src.models.product import ProductCategory, PricingModel
 
@@ -13,6 +13,12 @@ class UserQuery(BaseModel):
     preferred_tech_stack: List[str] = Field(default_factory=list)
     must_have_open_source: bool = False
     include_web_search: bool = True
+    # Which ranker to use: "auto" keeps the cost-aware router, "deterministic"
+    # never invokes the model, "lora" insists on the adapter (and says so when
+    # it is unreachable instead of silently falling back).
+    ranker: Literal["auto", "deterministic", "lora"] = Field(
+        default="auto", description="auto | deterministic | lora"
+    )
     top_k: int = Field(default=5, ge=1, le=20)
     # Projected team size for seat-based products (default 1 = solo engineer).
     team_size: int = Field(default=1, ge=1)

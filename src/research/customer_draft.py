@@ -112,7 +112,8 @@ _ADVICE_START = re.compile(
     r"follow these|follow up|follow\b|treat\b|send\b|state\b|present\b|document\b|"
     r"agree\b|set\b|confirm\b|add\b|include\b|put\b|pick\b|choose\b|wait\b|"
     r"escalate\b|charge\b|be\b|keep\b|don't\b|never\b|always\b|write\b|"
-    r"review\b|require\b|look\b|invoice\b)",
+    r"review\b|require\b|look\b|invoice\b|e\.g\.|you\s+(?:still\s+)?(?:need|have)\s+to|"
+    r"a\s+(?:gentle|firm|good|simple|standard))",
     re.IGNORECASE,
 )
 # Long sentences carry the most friction (scope creep, dread before a call),
@@ -149,6 +150,12 @@ _ADVICE_PHRASES = (
     "will help you",
     "friendly reminder",
     "quick reminder",
+    "here's what",
+    "what typically happens",
+    "encourages clients",
+    "be sure to include",
+    "late fee policy",
+    "late fee policies",
 )
 
 _STOPWORDS = {
@@ -284,6 +291,7 @@ _MARKETING_MARKERS = (
     "will remind you",
     "copy-paste",
     "responses for",
+    "automatically apply",
 )
 
 
@@ -386,6 +394,47 @@ def _segment(subject: str) -> str:
     if not label:
         return "your target customer"
     return label[0].upper() + label[1:]
+
+
+def _persona_terms(subject: str) -> List[str]:
+    """Who the customer is, from the segment: "Freelance designers" -> both.
+
+    These are the anchors a source has to mention before its sentences may be
+    quoted. A workplace question about itemising an employer's invoices is
+    real friction, for a different customer, so it must not become evidence.
+    """
+    segment = _segment(subject)
+    anchors: List[str] = []
+    for word in _WORD.findall(segment.lower()):
+        if word in _STOPWORDS or word in _SENTIMENT_WORDS:
+            continue
+        if word not in anchors:
+            anchors.append(word)
+    return anchors
+
+
+def _persona_match(text: str, anchors: List[str]) -> bool:
+    """True when the text mentions the persona (prefix match handles plurals)."""
+    if not anchors:
+        return True
+    words = {word.lower() for word in _WORD.findall((text or "").lower())}
+    return any(
+        any(word.startswith(anchor[:6]) for word in words) for anchor in anchors
+    )
+
+
+def _problem_match(text: str, keywords: List[str]) -> bool:
+    """True when the text is about the persona's problem, not just the persona.
+
+    A Hacker News comment about how much tax a freelancer owes mentions the
+    persona, so the persona gate alone would let it through.
+    """
+    if not keywords:
+        return True
+    words = {word.lower() for word in _WORD.findall((text or "").lower())}
+    return any(
+        any(word.startswith(keyword[:6]) for word in words) for keyword in keywords
+    )
 
 
 def _hint_hits(lower: str, hints: tuple[str, ...]) -> int:
@@ -746,21 +795,26 @@ def research_plan(subject: str) -> List[Dict[str, List[str]]]:
     """
     segment = _segment(subject)
     keywords = _keywords(subject)
+    anchors = _persona_terms(subject)
     core = " ".join(keywords[:4]) or subject
+    # A persona word in the complaint query finds the right speakers; without
+    # it the channels return employees and tool chatter.
+    persona_hint = anchors[0] if anchors else ""
+    complaint_core = f"{persona_hint} {core}".strip() if persona_hint else core
+
     return [
         {
             "web": [
                 f"{subject} customer pain points problems",
                 f"{segment} complaints frustrating manual workarounds",
             ],
-            "complaints": [_clean(core), f"{core} late payment chasing clients"],
+            "complaints": [_clean(complaint_core), f"{complaint_core} late payment"],
         },
         {
             "web": [f"{core} frustrating manual tedious workarounds"],
             "complaints": [
-                f"{core} I hate",
-                f"{core} I waste hours",
-                f"{core} nightmare clients",
+                f"{complaint_core} I hate",
+                f"{complaint_core} I waste hours",
             ],
         },
     ]
@@ -791,6 +845,9 @@ async def draft_customer_profile(
     pages_crawled = 0
     pages_failed = 0
     complaints_read = 0
+    persona_filtered = 0
+    anchors = _persona_terms(subject)
+    problem_terms = _keywords(subject)
     vector_store = "none"
     embedder_name = "none"
     dimension = 0
@@ -865,6 +922,16 @@ async def draft_customer_profile(
                             for text in snippet_candidates
                         )
                     continue
+                # Persona gate: a page has to be about this customer before any
+                # of its sentences can be quoted as theirs.
+                if not _persona_match(
+                    f"{item.get('title') or ''} {page.get('title') or ''} {markdown[:4000]}",
+                    anchors,
+                ):
+                    persona_filtered += 1
+                    if item in evidence:
+                        evidence.remove(item)
+                    continue
                 pages_crawled += 1
                 method = str(page.get("method") or "http_fetch")
                 if method not in methods:
@@ -888,19 +955,32 @@ async def draft_customer_profile(
                     if url in seen_urls:
                         continue
                     seen_urls.add(url)
+                    if not _persona_match(
+                        f"{item.get('title') or ''} {item.get('text') or ''}", anchors
+                    ):
+                        # First-person, but someone else's job.
+                        persona_filtered += 1
+                        continue
                     complaints_read += 1
                     round_complaints += 1
                     if item["method"] not in methods:
                         methods.append(item["method"])
-                    quotes_found = _passages_from_text(item.pop("text"), subject, limit=3)
+                    quotes_found = [
+                        text
+                        for text in _passages_from_text(item.pop("text"), subject, limit=3)
+                        if _problem_match(text, problem_terms)
+                    ]
+                    if not quotes_found:
+                        # A post that yields no usable sentence is noise in the
+                        # artifact; it was read, and the trace still counts it.
+                        continue
                     entry = {**item, "crawled": True}
                     evidence.append(entry)
-                    if quotes_found:
-                        per_source[url] = quotes_found
-                        candidates.extend(
-                            {"text": text, "url": url, "source": entry["source"]}
-                            for text in quotes_found
-                        )
+                    per_source[url] = quotes_found
+                    candidates.extend(
+                        {"text": text, "url": url, "source": entry["source"]}
+                        for text in quotes_found
+                    )
 
             first_person_passages = sum(
                 1 for candidate in candidates if _is_first_person(candidate["text"])
@@ -1022,6 +1102,8 @@ async def draft_customer_profile(
             "pages_crawled": pages_crawled,
             "pages_failed": pages_failed,
             "complaints_read": complaints_read,
+            "persona_anchors": anchors,
+            "persona_filtered": persona_filtered,
             "quotes": len(quotes),
             "first_person_quotes": first_person_quotes,
             "crawl_methods": methods,

@@ -50,11 +50,25 @@ class RankingAgent(BaseAgent):
         state.model_tier = decision.tier.value
         state.model_routing_reason = decision.reason
 
-        if state.deterministic_path:
+        requested_ranker = str(getattr(state.query, "ranker", "auto") or "auto").lower()
+
+        if requested_ranker == "deterministic":
+            # The caller chose this: no model, whatever the router would prefer.
+            state.model_adapter_used = "deterministic-requested"
+            state.audit_notes.append(
+                "Ranker choice: deterministic — the model was not invoked."
+            )
+        elif state.deterministic_path:
             # Layer 1: a deterministic request never invokes the model.
             state.model_adapter_used = "deterministic-no-model"
             state.audit_notes.append(
                 "Deterministic path: model reranking skipped; catalog order retained."
+            )
+        elif requested_ranker == "lora" and not self.vllm_client.enabled:
+            state.model_adapter_used = "lora-not-configured"
+            state.audit_notes.append(
+                "Ranker choice: LoRA requested, but no VLLM_BASE_URL or adapter is "
+                "configured; the deterministic ranking is shown instead."
             )
         elif self.vllm_client.enabled and eligible_candidates:
             # The local LoRA adapter is CPU-only and far slower than a GPU vLLM
@@ -91,9 +105,15 @@ class RankingAgent(BaseAgent):
                     "vLLM LoRA reranking timed out after %ss; retaining deterministic ranking: %s",
                     settings.agent_step_timeout_seconds, exc,
                 )
-                state.model_adapter_used = "deterministic-fallback-ranker-timeout"
+                state.model_adapter_used = (
+                    "lora-timeout"
+                    if requested_ranker == "lora"
+                    else "deterministic-fallback-ranker-timeout"
+                )
                 state.audit_notes.append(
-                    "vLLM LoRA adapter timed out; deterministic ranking retained."
+                    f"vLLM LoRA adapter timed out after "
+                    f"{settings.agent_step_timeout_seconds}s; deterministic ranking retained. "
+                    "Start the vLLM server or choose the deterministic ranker to silence this."
                 )
         else:
             state.model_adapter_used = "heuristic-only"

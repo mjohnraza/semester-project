@@ -94,6 +94,45 @@ async def test_vllm_failure_falls_back_to_heuristic_ranking():
 
 
 @pytest.mark.asyncio
+async def test_explicit_deterministic_choice_skips_the_model():
+    agent = RankingAgent()
+    agent.vllm_client = _ReverseClient()
+    query = UserQuery(
+        raw_query="open-source vector db", include_web_search=False, ranker="deterministic"
+    )
+    candidates = [(_product("first"), 0.9), (_product("second"), 0.5)]
+
+    state = await agent.process(_state(query, candidates))
+
+    assert [item.product.id for item in state.ranked_items] == ["first", "second"]
+    assert state.model_adapter_used == "deterministic-requested"
+
+
+@pytest.mark.asyncio
+async def test_explicit_lora_choice_without_an_adapter_says_so():
+    agent = RankingAgent()
+    agent.vllm_client = _DisabledClient()
+    query = UserQuery(raw_query="open-source vector db", include_web_search=False, ranker="lora")
+
+    state = await agent.process(_state(query, [(_product("first"), 0.9)]))
+
+    assert state.model_adapter_used == "lora-not-configured"
+    assert any("LoRA requested" in note for note in state.audit_notes)
+
+
+@pytest.mark.asyncio
+async def test_explicit_lora_failure_is_labelled_lora_not_auto():
+    agent = RankingAgent()
+    agent.vllm_client = _FailingClient()
+    query = UserQuery(raw_query="open-source vector db", include_web_search=False, ranker="lora")
+
+    state = await agent.process(_state(query, [(_product("first"), 0.9)]))
+
+    assert state.model_adapter_used == "lora-timeout"
+    assert any("Start the vLLM server" in note for note in state.audit_notes)
+
+
+@pytest.mark.asyncio
 async def test_ineligible_candidates_are_dropped_before_ranking():
     agent = RankingAgent()
     agent.vllm_client = _DisabledClient()
