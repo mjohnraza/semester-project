@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 const HIGHLIGHT_NAME = 'word-hover';
 const WORD_CHAR = /[\p{L}\p{N}’'-]/u;
+const LIFT_PX = 2;
 
 type CaretDocument = Document & {
   caretPositionFromPoint?: (
@@ -13,8 +14,14 @@ type CaretDocument = Document & {
 
 type HighlightCtor = new (...ranges: Range[]) => unknown;
 
+interface WordHit {
+  range: Range;
+  rect: DOMRect;
+  text: string;
+}
+
 /** The single word under (x, y), resolved from the caret position. */
-function wordRangeAt(x: number, y: number): Range | null {
+function wordAt(x: number, y: number): WordHit | null {
   const doc = document as CaretDocument;
   let node: Node | null = null;
   let offset = 0;
@@ -53,13 +60,16 @@ function wordRangeAt(x: number, y: number): Range | null {
   const range = document.createRange();
   range.setStart(node, left);
   range.setEnd(node, right);
-  return range;
+  return { range, rect: range.getBoundingClientRect(), text: text.slice(left, right) };
 }
 
 /**
- * Tints the word under the pointer, anywhere in the app. Uses the CSS Custom
- * Highlight API, so React's DOM is never rewritten with per-word spans; in a
- * browser without `CSS.highlights` this is simply a no-op.
+ * Tints and lifts the word under the pointer, anywhere in the app.
+ *
+ * The CSS Custom Highlight API can tint a word but cannot move it, so the
+ * hovered word is re-rendered in a fixed overlay and the original glyphs are
+ * made transparent through ::highlight. Nothing is injected into React's DOM:
+ * the overlay is one element this component owns.
  */
 export const WordHoverHighlight: React.FC = () => {
   useEffect(() => {
@@ -67,39 +77,65 @@ export const WordHoverHighlight: React.FC = () => {
     const HighlightCtor = (window as unknown as { Highlight?: HighlightCtor }).Highlight;
     if (!highlights || !HighlightCtor) return undefined;
 
-    let point: { x: number; y: number } | null = null;
+    const overlay = document.createElement('span');
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.style.cssText = [
+      'position:fixed',
+      'pointer-events:none',
+      'z-index:2147483000',
+      'white-space:pre',
+      'display:none',
+      'transform-origin:bottom center',
+      `transform:translateY(-${LIFT_PX}px) scale(1.04)`,
+      'text-shadow:0 1px 2px rgba(20,20,19,0.18)',
+    ].join(';');
+    document.body.appendChild(overlay);
 
-    const apply = () => {
-      if (!point) return;
-      const range = wordRangeAt(point.x, point.y);
-      if (range) highlights.set(HIGHLIGHT_NAME, new HighlightCtor(range));
-      else highlights.delete(HIGHLIGHT_NAME);
+    const hide = () => {
+      highlights.delete(HIGHLIGHT_NAME);
+      overlay.style.display = 'none';
+      overlay.textContent = '';
+    };
+
+    const paint = (hit: WordHit) => {
+      const parent = hit.range.startContainer.parentElement;
+      const style = parent ? getComputedStyle(parent) : null;
+
+      highlights.set(HIGHLIGHT_NAME, new HighlightCtor(hit.range));
+
+      overlay.textContent = hit.text;
+      if (style) {
+        overlay.style.fontFamily = style.fontFamily;
+        overlay.style.fontSize = style.fontSize;
+        overlay.style.fontWeight = style.fontWeight;
+        overlay.style.fontStyle = style.fontStyle;
+        overlay.style.letterSpacing = style.letterSpacing;
+        overlay.style.color = style.color;
+      }
+      overlay.style.lineHeight = `${hit.rect.height}px`;
+      overlay.style.left = `${hit.rect.left}px`;
+      overlay.style.top = `${hit.rect.top}px`;
+      overlay.style.display = 'block';
     };
 
     const onMove = (event: PointerEvent) => {
-      // Applied straight away rather than on an animation frame: a hidden or
-      // backgrounded tab pauses frames, which would leave the highlight stale.
-      // Resolving one word per move is a cheap hit test, so no throttling.
-      point = { x: event.clientX, y: event.clientY };
-      apply();
-    };
-
-    const clear = () => {
-      point = null;
-      highlights.delete(HIGHLIGHT_NAME);
+      const hit = wordAt(event.clientX, event.clientY);
+      if (hit) paint(hit);
+      else hide();
     };
 
     window.addEventListener('pointermove', onMove, { passive: true });
-    window.addEventListener('pointerleave', clear);
-    window.addEventListener('blur', clear);
-    window.addEventListener('scroll', clear, true);
+    window.addEventListener('pointerleave', hide);
+    window.addEventListener('blur', hide);
+    window.addEventListener('scroll', hide, true);
 
     return () => {
       window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerleave', clear);
-      window.removeEventListener('blur', clear);
-      window.removeEventListener('scroll', clear, true);
-      highlights.delete(HIGHLIGHT_NAME);
+      window.removeEventListener('pointerleave', hide);
+      window.removeEventListener('blur', hide);
+      window.removeEventListener('scroll', hide, true);
+      hide();
+      overlay.remove();
     };
   }, []);
 

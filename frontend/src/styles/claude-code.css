@@ -1099,6 +1099,8 @@ table.editorial-table tbody tr,
 /* Word-level hover highlight (CSS Custom Highlight API): the word under the
    pointer is tinted anywhere in the app, without rewriting React's DOM. */
 ::highlight(word-hover) {
-  background-color: var(--accent-glow);
-  color: var(--ink);
+  /* The raised copy is drawn by WordHoverHighlight; the original glyphs step
+     out of the way so the word is never doubled. */
+  background-color: var(--accent-wash);
+  color: transparent;
 }
