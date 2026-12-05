@@ -157,10 +157,6 @@ class PuterClient:
         url = f"{self.base_url}/chat/completions"
         async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
             response = await client.post(url, headers=headers, json=payload)
-            if response.status_code == 400:
-                fallback_payload = dict(payload)
-                fallback_payload.pop("response_format", None)
-                response = await client.post(url, headers=headers, json=fallback_payload)
             response.raise_for_status()
 
         body = response.json()
@@ -178,21 +174,30 @@ class PuterClient:
 
     async def list_models(self) -> list[dict[str, Any]]:
         """Fetch available models from Puter's model catalog endpoint."""
-        url = f"{self.base_url.replace('/openai/v1', '')}/models"
-        # Puter lists models via its OpenAI-compatible /models endpoint
+        # Puter exposes the model catalog at /puterai/chat/models (not the
+        # OpenAI-compatible /models path, which returns 404).
+        catalog_url = self.base_url.split("/puterai/")[0] + "/puterai/chat/models"
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 headers = {}
                 if self.auth_token:
                     headers["Authorization"] = f"Bearer {self.auth_token}"
-                response = await client.get(f"{self.base_url}/models", headers=headers)
+                response = await client.get(catalog_url, headers=headers)
                 response.raise_for_status()
                 body = response.json()
-                if isinstance(body, dict) and "data" in body:
-                    return body["data"]
-                if isinstance(body, list):
-                    return body
-                return []
+                raw_models = []
+                if isinstance(body, dict) and "models" in body:
+                    raw_models = body["models"]
+                elif isinstance(body, list):
+                    raw_models = body
+                # Normalize string IDs to {id, name} dicts for the frontend.
+                result = []
+                for m in raw_models:
+                    if isinstance(m, str):
+                        result.append({"id": m, "name": m})
+                    elif isinstance(m, dict):
+                        result.append(m)
+                return result
         except Exception as exc:
             logger.warning("Failed to list Puter models: %s", exc)
             return []
