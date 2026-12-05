@@ -7,8 +7,8 @@ The loop has four stages and can repeat the retrieval stage once:
 2. **retrieve** — run those queries in parallel against two kinds of source:
    web search (Firecrawl when a key is configured, otherwise DuckDuckGo) whose
    pages are then crawled, and the keyless first-person channels in
-   :mod:`src.research.complaint_sources` (Hacker News, Stack Exchange, GitHub
-   issues) whose text is already the page's own words.
+   :mod:`src.research.complaint_sources` (Hacker News, Stack Exchange) whose
+   text is already the page's own words.
 3. **index + retrieve again** — every friction sentence from every source is
    embedded with the project's embedder (sentence-transformers, else TF-IDF)
    and queried through Qdrant against the brief. If the scan still has fewer
@@ -103,18 +103,70 @@ _FIRST_PERSON_BONUS = 10
 _SECOND_PERSON_BONUS = 5
 _SIMILARITY_WEIGHT = 6
 
-# Sentences that start like a how-to or a command are advice, not friction:
-# "Treat it like any other invoice: follow up at regular intervals…" is
-# instructions, however many invoice words it contains.
-_ADVICE_START = re.compile(
-    r"^(?:how to|learn how|want me to|here's how|try\b|use\b|consider\b|avoid\b|"
-    r"make sure|you should|you can|you'll|ask for|ask\b|check\b|remember to|"
-    r"follow these|follow up|follow\b|treat\b|send\b|state\b|present\b|document\b|"
-    r"agree\b|set\b|confirm\b|add\b|include\b|put\b|pick\b|choose\b|wait\b|"
-    r"escalate\b|charge\b|be\b|keep\b|don't\b|never\b|always\b|write\b|"
-    r"review\b|require\b|look\b|invoice\b|e\.g\.|you\s+(?:still\s+)?(?:need|have)\s+to|"
-    r"a\s+(?:gentle|firm|good|simple|standard))",
+# The filter is four general rules, read off the grammar of a sentence rather
+# than a growing list of phrases lifted from the last page we happened to crawl.
+#
+# Rule 1  shape — prose with a subject and a verb, not code, a template, a
+#         fragment, a navigation run or a heading (see _broken_quote,
+#         _looks_like_code, _PLACEHOLDER and the shape checks below).
+# Rule 2  voice — a directive is the writer telling the reader what to do:
+#         "Treat it like any other invoice", "Be sure to include a late fee",
+#         "You still need to communicate the deadline". Grammar finds them: a
+#         base-form verb in first position, a lead-in that announces a how-to,
+#         or an obligation aimed at "you".
+# Rule 3  intent — a pitch describes what a product does for you ("so you can",
+#         "helps you", "will remind you", "all-in-one"), which is the vendor's
+#         claim, not the customer's friction.
+# Rule 4  content — the sentence has to describe friction, not just name the
+#         topic: two friction words, or one when the persona is speaking.
+_IMPERATIVE_VERBS = (
+    "add", "agree", "ask", "avoid", "be", "book", "charge", "check", "choose",
+    "confirm", "consider", "contact", "document", "escalate", "follow", "include",
+    "invoice", "keep", "learn", "make", "never", "always", "pick", "present",
+    "put", "remember", "review", "send", "set", "skip", "start", "state", "stop",
+    "treat", "try", "use", "wait", "write",
+)
+_DIRECTIVE = re.compile(
+    r"^(?:e\.g\.,?|i\.e\.,?|(?:"
+    + "|".join(_IMPERATIVE_VERBS)
+    + r")\b|"
+    r"(?:(?:here|that|this)['\u2019]?s (?:how|what|why)|learn how|how to|read more)\b|"
+    r"\byou\s+(?:should|must|need\s+to|have\s+to|ought\s+to|can|may\s+want\s+to|"
+    r"['\u2019]ll\s+want\s+to)\b|"
+    r"\b(?:we|i)\s+recommend\b|\bmake\s+sure\b|\bbe\s+sure\b|"
+    r"\b(?:pro|quick)\s+tip\b|\b(?:don|doesn|didn)['\u2019]?t\s+forget\b|"
+    # The writer talking about the piece, and sample letters inside it, are
+    # both the author's voice rather than the customer's.
+    r"\b(?:in|for)\s+this\s+(?:guide|article|post|section)\b|"
+    r"\bbefore\s+we\b|\bwe(?:['\u2019]ll|\s+will)?\s+(?:cover|delve|walk|look\s+at|address)\b|"
+    r"\b(?:below|next),?\s+(?:we|you)\b|^(?:hi|hello|hey|dear)\b|"
+    r"\bwant\s+me\s+to\b|\bshould\s+i\b|"
+    r"^(?:a|an|the)\s+\w+\s+that\b)",
     re.IGNORECASE,
+)
+# Hero copy and navigation get flattened into one run: "Lightweight Invoicing
+# for freelancers Platform Replace your chaos with a single app". Any clause
+# that opens with an imperative verb is still an instruction.
+_CLAUSE_SPLIT = re.compile(r"[.:;?!]\s+|[\u2014\u2013]")
+_IMPERATIVE_START = re.compile(
+    r"^(?:" + "|".join(_IMPERATIVE_VERBS) + r")\b", re.IGNORECASE
+)
+# "Listabot is an iOS app I've been making" announces a product.
+_PRODUCT_ANNOUNCEMENT = re.compile(
+    r"\b(?:is|are|was)\s+(?:an?|the|my|our|your)\s+[\w-]+\s+"
+    r"(?:app|tool|service|platform|saas|product|startup)\b|"
+    r"\b(?:i|we)['\u2019]?ve\s+been\s+(?:making|building)\b",
+    re.IGNORECASE,
+)
+_PROMISE = re.compile(
+    r"\b(?:helps?|lets?|allows?|enables?|saves?|gives?)\s+(?:you|your)\b|"
+    r"\bso\s+you\s+can\b|\bdesigned\s+(?:to|for)\b|"
+    r"\bwill\s+(?:help|save|let|remind|keep|turn|make)\b|"
+    r"\ball[- ]in[- ]one\b|\breplace\s+your\b|\ba\s+single\s+(?:app|tool|platform)\b|"
+    r"\bget\s+started\b|\bsign\s+up\b|\bbook\s+a\s+demo\b|"
+    r"\bfree\s+(?:tool|trial|account)\b|\bcontact\s+us\b|\ball\s+rights\s+reserved\b|"
+    r"\b(?:follow\s+us|join\s+(?:us|our)|newsletter|pricing|privacy|terms\s+of)\b|"
+    r"\b(?:platform|solution|app|tool|software)\s+(?:that|for|to)\b"
 )
 # Long sentences carry the most friction (scope creep, dread before a call),
 # so the window has to be wide enough to keep them whole.
@@ -129,34 +181,11 @@ def _broken_quote(sentence: str) -> bool:
     """Unpaired or dangling quotation marks mean the text was cut mid-template."""
     if sentence.count('"') % 2:
         return True
+    # A quote that lost its opening mark: "Want me to send a change order?' This…"
+    if re.search(r"[?!.,]'\s", sentence):
+        return True
     stripped = sentence.strip()
-    return stripped[:1] in {'"', "\u201c"} or stripped[-1:] in {'"', "\u201d"}
-
-_ADVICE_PHRASES = (
-    "resolves most",
-    "at this stage",
-    "best practice",
-    "here's how",
-    "pro tip",
-    "quick tip",
-    "learn how",
-    "read more",
-    "you should",
-    "you'll want",
-    "you may want",
-    "we recommend",
-    "i recommend",
-    "make sure you",
-    "will help you",
-    "friendly reminder",
-    "quick reminder",
-    "here's what",
-    "what typically happens",
-    "encourages clients",
-    "be sure to include",
-    "late fee policy",
-    "late fee policies",
-)
+    return stripped[:1] in {'"', "\u201c", "'"} or stripped[-1:] in {'"', "\u201d"}
 
 _STOPWORDS = {
     "the", "and", "for", "with", "that", "this", "their", "they", "have", "has",
@@ -198,9 +227,10 @@ _SYMPTOM_HINTS = (
     "fragmented",
 )
 
-# Search results for a niche are mostly marketplace marketing. A sentence only
-# becomes a profile field when it describes friction, not a product pitch.
-_PAIN_HINTS = (
+# Rule 4's vocabulary: states and consequences of friction, not the topic
+# itself. "Invoice" is a topic word the brief already supplies; "unpaid" and
+# "chasing" are the friction.
+_FRICTION_WORDS = (
     "struggle",
     "waste",
     "spend",
@@ -209,90 +239,44 @@ _PAIN_HINTS = (
     "difficult",
     "hate",
     "frustrat",
-    "lose",
-    "late",
-    "chase",
-    "copy",
-    "spreadsheet",
-    "invoice",
-    "admin",
-    "rework",
-    "repeat",
-    "scattered",
     "overwhelm",
+    "exhaust",
+    "drain",
+    "nightmare",
+    "headache",
+    "resent",
+    "guilt",
     "pain",
     "complain",
-    "cost",
-    "breaks",
+    "rework",
+    "repeat",
+    "chase",
+    "tedious",
+    "annoying",
+    "burden",
+    "stress",
+    "mess",
+    "chaos",
+    "awkward",
+    "scattered",
+    "behind",
     "slow",
-)
-
-# A single pain word is often enough when the sentence also carries a
-# consequence: "invoices get lost" / "the balance went unpaid for 90 days".
-_FRICTION_CUES = (
+    "late",
     "lost",
     "unpaid",
     "overdue",
-    "slow",
-    "forget",
     "forgot",
-    "awkward",
-    "resent",
-    "headache",
-    "nightmare",
-    "exhaust",
-    "drain",
-    "mess",
-    "chaos",
-    "guilt",
-    "delay",
-    "behind",
-    "back and forth",
+    "forget",
+    "mistake",
+    "error",
+    "break",
+    "cost",
 )
 
-_MARKETING_MARKERS = (
-    "contact us",
-    "all rights reserved",
-    "free tools",
-    "newsletter",
-    "follow us",
-    "privacy",
-    "terms of",
-    "want me to",
-    "here's how",
-    "replace your",
-    "single app",
-    "get started",
-    "book a demo",
-    "try free",
-    "all-in-one",
-    "supercharge",
-    "lightweight",
-    "platform",
-    "validated by",
-    "backed by",
-    "what problems are people",
-    "real market demand",
-    "ideas",
-    "opportunities",
-    "sign up",
-    "pricing",
-    "startups",
-    "earn $",
-    "revenue",
-    "analysis of",
-    "reveals",
-    "review sites",
-    "forums",
-    "reddit",
-    "pain points across",
-    "these tools",
-    "professional-looking",
-    "will remind you",
-    "copy-paste",
-    "responses for",
-    "automatically apply",
-)
+# A short comment is a whole turn of speech, not a page: it earns a lower
+# shape bar so "I hate invoicing, it eats my Fridays." can still be quoted.
+_COMMENT_MIN_CHARS = 25
+_COMMENT_MIN_WORDS = 5
 
 
 def _clean(text: str) -> str:
@@ -448,10 +432,15 @@ def _contains_hint(lower: str, hints: tuple[str, ...]) -> bool:
 
 
 def _is_first_person(sentence: str) -> bool:
-    """True when the sentence reads as the customer, not as a writer advising."""
-    return bool(
-        _FIRST_PERSON_ACTION.search(sentence) or _FIRST_PERSON_POSSESSIVE.search(sentence)
-    )
+    """True when the sentence reads as the customer, not as a writer advising.
+
+    The speaking "I" has to open the sentence (or own a problem noun): a "we"
+    eight words in is the author announcing what the article will cover.
+    """
+    if _FIRST_PERSON_POSSESSIVE.search(sentence):
+        return True
+    action = _FIRST_PERSON_ACTION.search(sentence)
+    return bool(action and action.start() < 40)
 
 
 def _is_second_person(sentence: str) -> bool:
@@ -459,51 +448,87 @@ def _is_second_person(sentence: str) -> bool:
     return bool(_SECOND_PERSON_ACTION.search(sentence))
 
 
-def _is_advice(sentence: str) -> bool:
-    """A recommendation to the reader is not a customer's own friction."""
-    lower = sentence.lower()
-    if _ADVICE_START.match(sentence.strip()):
+def _is_directive(sentence: str) -> bool:
+    """Rule 2: the writer is telling the reader what to do."""
+    if _DIRECTIVE.search(sentence.strip()):
         return True
-    return any(phrase in lower for phrase in _ADVICE_PHRASES)
+    return any(
+        _IMPERATIVE_START.match(clause.strip())
+        for clause in _CLAUSE_SPLIT.split(sentence)
+        if clause.strip()
+    )
 
 
-def _is_pain_sentence(sentence: str) -> bool:
-    """Keep friction language; reject marketplace pitches, advice and headings.
+# A benefit verb with an abstract subject is a claim about the world
+# ("a friendly nudge resolves most late payments"), not someone's experience.
+_BENEFIT_VERB = re.compile(
+    r"\b(?:resolves?|prevents?|avoids?|ensures?|reduces?|improves?|eliminates?|"
+    r"guarantees?|maximi[sz]es?|unlocks?|streamlines?)\b",
+    re.IGNORECASE,
+)
 
-    A single hint word is not enough on its own: a hero line like "Replace your
-    spreadsheet chaos with a single app" mentions a spreadsheet but sells a
-    product. A pain word plus a consequence cue, or two pain words, with no
-    sales copy and no advisory framing, are required before a sentence can be
-    quoted as evidence.
+
+def _is_pitch(sentence: str) -> bool:
+    """Rule 3: the sentence sells what a product or a tactic will do."""
+    if _PRODUCT_ANNOUNCEMENT.search(sentence):
+        return True
+    if _is_first_person(sentence):
+        return bool(_PROMISE.search(sentence))
+    return bool(_PROMISE.search(sentence) or _BENEFIT_VERB.search(sentence))
+
+
+def _friction_hits(sentence: str) -> int:
+    """Rule 4: how many distinct friction words the sentence carries."""
+    return _hint_hits(sentence.lower(), _FRICTION_WORDS)
+
+
+def _is_pain_sentence(
+    sentence: str,
+    *,
+    min_words: int = 6,
+    require_ending: bool = True,
+    problem_terms: Optional[List[str]] = None,
+) -> bool:
+    """Apply the four filter rules to one sentence.
+
+    A page sentence has to be a whole sentence and carry two friction words; a
+    first-person sentence from a comment only needs one, because the persona
+    saying "I" about the brief's own problem is the strongest evidence there
+    is.
     """
     lower = sentence.lower()
+    # Rule 1 — shape.
     if _looks_like_code(sentence) or _PLACEHOLDER.search(sentence):
         return False
     if _broken_quote(sentence):
         return False
-    if any(marker in lower for marker in _MARKETING_MARKERS):
-        return False
-    if _is_advice(sentence):
-        return False
-    # Search snippets are full of section headings shaped like questions.
     if re.match(r"^(which|what|how|why|where|who)\b", lower):
         return False
     words = lower.split()
-    if len(words) < 6:
+    if len(words) < min_words:
         return False
-    # Fragments cut out of a page mid-sentence are not evidence.
     if not sentence.lstrip()[:1].isupper():
         return False
-    if not sentence.rstrip().endswith((".", "!", "?")):
+    if require_ending and not sentence.rstrip().endswith((".", "!", "?")):
         return False
-    # Navigation and footers get flattened into sentence-shaped runs; they are
-    # dominated by title-case words, where prose is not.
     title_words = sum(1 for word in sentence.split() if word[:1].isupper())
     if title_words / len(words) > 0.4:
         return False
-    hints = _hint_hits(lower, _PAIN_HINTS)
-    cues = _hint_hits(lower, _FRICTION_CUES)
-    return hints >= 2 or (hints >= 1 and cues >= 1) or cues >= 2
+    # Rules 2 and 3 — voice and intent.
+    if _is_directive(sentence) or _is_pitch(sentence):
+        return False
+    # Rule 4 — content, as two signals. Friction vocabulary is one signal; the
+    # brief's problem word or the persona speaking in the first person is the
+    # other. A sentence needs two, so "the invoice sat unpaid for 30, 60, 90
+    # days" qualifies while "invoicing is important" does not.
+    hits = _friction_hits(sentence)
+    speaks = _is_first_person(sentence)
+    on_problem = bool(problem_terms) and _problem_match(sentence, problem_terms)
+    if hits >= 2:
+        return True
+    if hits == 0:
+        return speaks and on_problem
+    return speaks or on_problem
 
 
 def _brief_terms(brief: str) -> set[str]:
@@ -534,27 +559,45 @@ def _quote_score(sentence: str, terms: set[str]) -> int:
     if not first_person and _is_second_person(sentence):
         first_person = _SECOND_PERSON_BONUS
     overlap = min(4, len(terms & set(_WORD.findall(lower))))
-    pains = min(4, _hint_hits(lower, _PAIN_HINTS))
-    cues = min(3, _hint_hits(lower, _FRICTION_CUES))
-    return first_person + overlap + pains + cues
+    friction = min(5, _friction_hits(sentence))
+    return first_person + overlap + friction * 2
 
 
-def quote_candidates(markdown: str, brief: str, limit: int = QUOTES_PER_PAGE) -> List[str]:
+def quote_candidates(
+    markdown: str,
+    brief: str,
+    limit: int = QUOTES_PER_PAGE,
+    *,
+    min_chars: int = 40,
+    min_words: int = 6,
+    require_ending: bool = True,
+    problem_terms: Optional[List[str]] = None,
+) -> List[str]:
     """Friction sentences from one page, best first.
 
     This is the per-page half of the "select" step: first-person friction is
     promoted, brief overlap breaks the tie, and the page yields several quotes
-    instead of the single one that used to stand in for the whole scan.
+    instead of the single one that used to stand in for the whole scan. The
+    shape thresholds are arguments because a comment is a turn of speech and a
+    page is prose: see :func:`_passages_from_text`.
     """
     terms = _brief_terms(brief)
+    # The brief's problem words let the persona's own "I" count as evidence
+    # ("Invoicing eats my weekends: I rebuild the same invoice every month").
+    problems = problem_terms if problem_terms is not None else _keywords(brief)
     scored: List[tuple[int, int, str]] = []
     for index, sentence in enumerate(_SENTENCE_SPLIT.split(_plain(markdown))):
         sentence = _WHITESPACE.sub(" ", sentence.strip(" -–—|")).strip()
-        if len(sentence) < 40 or len(sentence) > _MAX_SENTENCE_CHARS:
+        if len(sentence) < min_chars or len(sentence) > _MAX_SENTENCE_CHARS:
             continue
         if sentence.lower().startswith(("cookie", "sign in", "log in", "menu")):
             continue
-        if not _is_pain_sentence(sentence):
+        if not _is_pain_sentence(
+            sentence,
+            min_words=min_words,
+            require_ending=require_ending,
+            problem_terms=problems,
+        ):
             continue
         scored.append((-_quote_score(sentence, terms), index, sentence))
 
@@ -821,8 +864,21 @@ def research_plan(subject: str) -> List[Dict[str, List[str]]]:
 
 
 def _passages_from_text(text: str, subject: str, limit: int = QUOTES_PER_PAGE) -> List[str]:
-    """Quotable sentences from text that is already plain (API bodies)."""
-    return quote_candidates(text, subject, limit=limit)
+    """Quotable sentences from text that is already plain (API bodies).
+
+    Hacker News comments and forum posts are short and often unpunctuated, so
+    they get the comment shape thresholds and may lean on the brief's problem
+    words instead of needing two friction words of their own.
+    """
+    return quote_candidates(
+        text,
+        subject,
+        limit=limit,
+        min_chars=_COMMENT_MIN_CHARS,
+        min_words=_COMMENT_MIN_WORDS,
+        require_ending=False,
+        problem_terms=_keywords(subject),
+    )
 
 
 async def draft_customer_profile(
@@ -845,6 +901,7 @@ async def draft_customer_profile(
     pages_crawled = 0
     pages_failed = 0
     complaints_read = 0
+    complaints_quoted = 0
     persona_filtered = 0
     anchors = _persona_terms(subject)
     problem_terms = _keywords(subject)
@@ -912,7 +969,10 @@ async def draft_customer_profile(
                     # A failed crawl still leaves the snippet: keep it only when
                     # it describes friction, and label where it came from.
                     snippet_candidates = quote_candidates(
-                        item.get("snippet", ""), subject, limit=2
+                        item.get("snippet", ""),
+                        subject,
+                        limit=2,
+                        problem_terms=problem_terms,
                     )
                     if snippet_candidates:
                         item["method"] = "search_snippet"
@@ -939,7 +999,9 @@ async def draft_customer_profile(
                 item["crawled"] = True
                 item["method"] = method
                 item["page_chars"] = len(markdown)
-                page_candidates = quote_candidates(markdown, subject)
+                page_candidates = quote_candidates(
+                    markdown, subject, problem_terms=problem_terms
+                )
                 if page_candidates:
                     per_source[item["url"]] = page_candidates
                     candidates.extend(
@@ -976,6 +1038,7 @@ async def draft_customer_profile(
                         continue
                     entry = {**item, "crawled": True}
                     evidence.append(entry)
+                    complaints_quoted += len(quotes_found)
                     per_source[url] = quotes_found
                     candidates.extend(
                         {"text": text, "url": url, "source": entry["source"]}
@@ -1047,9 +1110,14 @@ async def draft_customer_profile(
             if first_person_quotes
             else ""
         )
+        from_posts = (
+            f", {complaints_quoted} straight from comments and posts"
+            if complaints_quoted
+            else ""
+        )
         note = (
             f"Read {' and '.join(read)} and quoted {len(quotes)} friction "
-            f"sentence{'s' if len(quotes) != 1 else ''}{spoken}. "
+            f"sentence{'s' if len(quotes) != 1 else ''}{from_posts}{spoken}. "
             "Nothing is saved until you approve."
         )
     elif quotes:
@@ -1102,6 +1170,7 @@ async def draft_customer_profile(
             "pages_crawled": pages_crawled,
             "pages_failed": pages_failed,
             "complaints_read": complaints_read,
+            "complaints_quoted": complaints_quoted,
             "persona_anchors": anchors,
             "persona_filtered": persona_filtered,
             "quotes": len(quotes),

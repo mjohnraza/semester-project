@@ -39,6 +39,12 @@ def test_advice_about_late_payments_is_not_quoted():
     assert quotes_from_text(ADVICE_PAGE, BRIEF) == []
 
 
+def test_a_described_failure_is_still_quoted():
+    page = "Then the invoice sat unpaid for 30, 60, 90 days."
+
+    assert quotes_from_text(page, BRIEF) == [page]
+
+
 def test_advice_is_dropped_and_first_person_friction_leads():
     quotes = quotes_from_text(FIRST_PERSON_PAGE, BRIEF)
 
@@ -46,6 +52,29 @@ def test_advice_is_dropped_and_first_person_friction_leads():
     assert not any("resolves most" in quote for quote in quotes)
     for quote in quotes:
         assert customer_draft._is_first_person(quote)
+
+
+def test_short_first_person_comment_can_be_quoted():
+    # Hacker News and Stack Exchange comments are one short turn of speech, so
+    # the filter has to accept the persona speaking about the brief's problem.
+    comment = "I hate invoicing, it eats my Fridays."
+
+    assert customer_draft._passages_from_text(comment, BRIEF, limit=1) == [comment]
+
+
+def test_directives_pitches_and_hero_copy_are_rejected_by_the_rules():
+    # These are rejected by grammar and intent (an instruction to the reader, a
+    # claim about a product), not by a phrase remembered from one live run.
+    rejected = (
+        "Treat it like any other invoice: follow up at regular intervals.",
+        "Be sure to include your bank details and a payment deadline.",
+        "A friendly nudge that resolves most late payments at this stage.",
+        "Lightweight Invoicing Platform Replace your spreadsheet with a single app.",
+        "Listabot is an iOS app I've been making for tracking hours and invoicing.",
+    )
+
+    for sentence in rejected:
+        assert quotes_from_text(sentence, BRIEF) == [], sentence
 
 
 def test_a_page_yields_several_quotes():
