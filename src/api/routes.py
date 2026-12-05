@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
@@ -236,6 +236,47 @@ async def get_recommendations(
         return response
     except Exception as exc:  # noqa: BLE001 - translate to a safe HTTP error
         raise _internal_error("Recommendation workflow", exc) from exc
+
+
+@router.post("/recommend/stream")
+async def stream_recommendations(
+    query: UserQuery,
+    request: Request,
+):
+    """Run the workflow while streaming stage progress as Server-Sent Events."""
+    _throttle(_RECOMMEND_LIMITER, request)
+
+    async def event_generator():
+        import asyncio as _asyncio
+        import json as _json
+        queue: _asyncio.Queue = _asyncio.Queue()
+
+        async def on_stage(payload):
+            await queue.put({"type": "stage", **payload})
+
+        async def runner():
+            try:
+                response = await orchestrator.run_workflow(
+                    query, allow_url_fetch=True, on_stage=on_stage
+                )
+                await queue.put({"type": "result", "data": response.model_dump(mode="json")})
+            except Exception as exc:  # noqa: BLE001
+                await queue.put({"type": "error", "message": str(exc)})
+            finally:
+                await queue.put(None)
+
+        task = _asyncio.create_task(runner())
+        try:
+            while True:
+                item = await queue.get()
+                if item is None:
+                    break
+                yield f"data: {_json.dumps(item)}\n\n"
+        finally:
+            if not task.done():
+                task.cancel()
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
 @router.get("/puter/models")

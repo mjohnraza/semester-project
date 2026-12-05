@@ -95,6 +95,7 @@ export interface RecommendationItem {
   key_reasons: string[];
   evidence_links: string[];
   confidence_level: string;
+  proof_links?: { claim: string; verdict: string; source_url: string; source_title: string; passage: string; verification_method: string }[];
   uncertain_claims: string[];
   expected_monthly_cost_usd?: number | null;
   economic_rank?: number | null;

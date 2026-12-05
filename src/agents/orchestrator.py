@@ -84,7 +84,7 @@ class AgenticWorkflowOrchestrator:
 
     @trace_agent_execution(agent_name="Orchestrator", event_type="execute_workflow")
     async def run_workflow(
-        self, query: UserQuery, *, allow_url_fetch: bool = False
+        self, query: UserQuery, *, allow_url_fetch: bool = False, on_stage=None
     ) -> RecommendationResponse:
         """Run the compiled LangGraph workflow for one request."""
         start_time = time.perf_counter()
@@ -134,11 +134,32 @@ class AgenticWorkflowOrchestrator:
         usage_sink: Dict[str, int] = {}
         usage_token = bind_usage_sink(usage_sink)
         try:
-            final = await asyncio.wait_for(
-                self.graph.ainvoke(initial_state, config),
+            accumulated: Dict[str, Any] = {k: (v if not isinstance(v, dict) else dict(v)) for k, v in initial_state.items()}
+            async def _stream() -> None:
+                nonlocal accumulated
+                async for chunk in self.graph.astream(initial_state, config, stream_mode="updates"):
+                    for node, update in (chunk or {}).items():
+                        if node == "__end__":
+                            continue
+                        if on_stage is not None:
+                            try:
+                                await on_stage({"stage": str(node), "status": "ok"})
+                            except Exception:  # noqa: BLE001
+                                pass
+                        if isinstance(update, dict):
+                            for key, value in update.items():
+                                if key == "stage_trace" and isinstance(value, list):
+                                    accumulated[key] = list(accumulated.get(key) or []) + list(value)
+                                elif isinstance(value, dict) and isinstance(accumulated.get(key), dict) and key != "agent_state":
+                                    accumulated[key] = {**accumulated.get(key, {}), **value}
+                                else:
+                                    accumulated[key] = value
+            await asyncio.wait_for(
+                _stream(),
                 timeout=settings.agent_total_timeout_seconds
                 + settings.agent_step_timeout_seconds,
             )
+            final = accumulated  # type: ignore[assignment]
         except asyncio.TimeoutError:
             failure_note = (
                 "Guardrail: workflow graph exceeded the total deadline; "

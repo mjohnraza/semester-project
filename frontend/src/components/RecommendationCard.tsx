@@ -138,6 +138,38 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
         </div>
       )}
 
+      {showDetails && (item.proof_links?.length || item.evidence_links?.length) ? (
+        <div className="stack-sm" style={{ padding: '10px 12px', background: 'var(--bg)', border: '1px solid var(--rule)' }}>
+          <div className="small" style={{ fontWeight: 600 }}>Evidence provenance</div>
+          {item.uncertain_claims?.length ? (
+            <div className="small" style={{ color: 'var(--status-error)' }}>
+              Uncertain: {item.uncertain_claims.join('; ')}
+            </div>
+          ) : null}
+          {item.proof_links?.length ? (
+            <ul className="editorial-list small" style={{ margin: 0 }}>
+              {item.proof_links.slice(0, 4).map((p, idx) => (
+                <li key={idx}>
+                  <span className="tag" style={{ marginRight: 6 }}>{p.verification_method}</span>
+                  <a href={p.source_url} target="_blank" rel="noreferrer" style={{ color: 'var(--ink)' }}>
+                    {p.source_title || p.source_url}
+                  </a>
+                  {p.passage ? <div className="small" style={{ color: 'var(--ink-soft)', marginTop: 2 }}>“{p.passage.slice(0, 140)}{p.passage.length > 140 ? '…' : ''}”</div> : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="row-wrap small">
+              {item.evidence_links?.slice(0, 4).map((u, idx) => (
+                <a key={idx} href={u} target="_blank" rel="noreferrer" className="tag" style={{ textDecoration: 'none' }}>
+                  source {idx + 1}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
+
       {comparisonOpen && (
         <div className="stack-md" style={{ padding: '12px 16px', background: 'var(--bg)' }}>
           <div className="row-between" style={{ marginBottom: 8 }}>

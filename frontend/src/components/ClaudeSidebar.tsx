@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  BarChart3,
   Bookmark,
   Eye,
   EyeOff,
@@ -56,6 +57,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/serve', label: 'Serve Your Customers', icon: ShinyHeart },
   { to: '/tuning', label: 'Fine-Tuning', icon: Wand2 },
   { to: '/history', label: 'History', icon: History },
+  { to: '/dashboard', label: 'Observability Dashboard', icon: BarChart3 },
 ];
 
 export const ROUTE_TITLES: Record<string, string> = {
@@ -190,6 +192,25 @@ export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
             {!collapsed && <div className="claude-section-label">Workspace</div>}
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
+              if (item.to === '/dashboard') {
+                const href =
+                  typeof window !== 'undefined' && window.location.port === '5173'
+                    ? 'http://127.0.0.1:8000/dashboard'
+                    : '/dashboard';
+                return (
+                  <a
+                    key={item.to}
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={collapsed ? item.label : undefined}
+                    className="claude-nav-item"
+                  >
+                    <Icon size={16} />
+                    {!collapsed && <span>{item.label}</span>}
+                  </a>
+                );
+              }
               return (
                 <NavLink
                   key={item.to}
