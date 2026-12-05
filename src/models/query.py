@@ -19,6 +19,11 @@ class UserQuery(BaseModel):
     ranker: Literal["auto", "deterministic", "lora"] = Field(
         default="auto", description="auto | deterministic | lora"
     )
+    # Selected Puter.js model for AI reranking (e.g. "gpt-5.4-nano", "claude-sonnet-5-5").
+    # When set, overrides the default puter_model in settings.
+    puter_model: Optional[str] = Field(
+        default=None, description="Puter.js model ID for AI reranking"
+    )
     top_k: int = Field(default=5, ge=1, le=20)
     # Projected team size for seat-based products (default 1 = solo engineer).
     team_size: int = Field(default=1, ge=1)

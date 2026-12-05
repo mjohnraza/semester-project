@@ -17,10 +17,13 @@ os.environ["AGENT_RUN_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "agent_runs.jso
 os.environ["CUSTOMER_DATA_FILE"] = os.path.join(_TEST_DATA_DIR, "customer_profiles.json")
 os.environ["APPSTORE_DB_FILE"] = os.path.join(_TEST_DATA_DIR, "appstore.sqlite3")
 os.environ["OTEL_AUDIT_LOG_FILE"] = os.path.join(_TEST_DATA_DIR, "audit_telemetry.log")
-# Keep the ranking agent offline: no vLLM server is available during tests.
-os.environ["VLLM_BASE_URL"] = ""
+# Keep the ranking agent offline: no Puter auth token or vLLM server is available during tests.
+os.environ["PUTER_BASE_URL"] = ""
+os.environ["PUTER_AUTH_TOKEN"] = ""
 # Keep the model alias hermetic so a developer's local choice (e.g. an Ollama
 # model) cannot change the deterministic test expectations.
+os.environ["PUTER_MODEL"] = "gpt-5.4-nano"
+os.environ["VLLM_BASE_URL"] = ""
 os.environ["VLLM_MODEL"] = "semester-lora"
 # PydanticAI agents use the same vLLM endpoint; disable them explicitly so a
 # developer's local server cannot change deterministic test outcomes.

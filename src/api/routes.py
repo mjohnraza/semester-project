@@ -238,6 +238,16 @@ async def get_recommendations(
         raise _internal_error("Recommendation workflow", exc) from exc
 
 
+@router.get("/puter/models")
+async def list_puter_models():
+    """List available AI models from Puter.js for the model selector."""
+    from src.lora.puter_client import PuterClient
+
+    client = PuterClient()
+    models = await client.list_models()
+    return {"count": len(models), "models": models, "default_model": settings.puter_model}
+
+
 @router.get("/products", response_model=List[DigitalProduct])
 async def list_products(
     category: Optional[ProductCategory] = None,

@@ -270,6 +270,8 @@ export const RecommenderPage: React.FC = () => {
   // Which ranker the request asks for; changing it changes the server cache key,
   // so the next run is a fresh one rather than the stored response.
   const [ranker, setRanker] = useState<'auto' | 'deterministic' | 'lora'>('auto');
+  const [puterModel, setPuterModel] = useState<string>('');
+  const [puterModels, setPuterModels] = useState<{ id: string; name?: string }[]>([]);
   const [showTrace, setShowTrace] = useState<boolean>(false);
 
   const [pipelineStatus, setPipelineStatus] = useState<'idle' | 'running' | 'completed' | 'error'>('idle');
@@ -355,6 +357,18 @@ export const RecommenderPage: React.FC = () => {
   useEffect(() => {
     apiFetch<{ items: VaultItemRecord[] }>('/api/vault')
       .then((res) => setSavedIds(new Set(res.items.map((e) => e.product_id))))
+      .catch(() => {});
+  }, []);
+
+  // Fetch available Puter.js models for the model selector.
+  useEffect(() => {
+    apiFetch<{ count: number; models: { id: string; name?: string }[]; default_model: string }>(
+      '/api/puter/models',
+    )
+      .then((res) => {
+        setPuterModels(res.models || []);
+        if (!puterModel && res.default_model) setPuterModel(res.default_model);
+      })
       .catch(() => {});
   }, []);
 
@@ -463,6 +477,7 @@ export const RecommenderPage: React.FC = () => {
           must_have_open_source: activeOss,
           include_web_search: includeWeb,
           ranker: activeRanker,
+          puter_model: puterModel || undefined,
           top_k: 5,
         }),
       });
@@ -977,6 +992,24 @@ export const RecommenderPage: React.FC = () => {
             <option value="lora">Ranker: LoRA</option>
             <option value="deterministic">Ranker: deterministic</option>
           </select>
+
+          {puterModels.length > 0 && (
+            <select
+              aria-label="Puter model"
+              className={`claude-pill-control ${puterModel ? 'active' : ''}`}
+              value={puterModel}
+              onChange={(e) => setPuterModel(e.target.value)}
+              title="Select which AI model to use for reranking (via Puter.js)"
+              style={{ fontFamily: 'var(--font-sans)' }}
+            >
+              <option value="">Model: default</option>
+              {puterModels.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name || m.id}
+                </option>
+              ))}
+            </select>
+          )}
         </>
       }
     />

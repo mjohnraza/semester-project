@@ -118,7 +118,7 @@ def test_client_strips_trailing_slash_from_base_url():
 def test_default_vllm_base_url_uses_the_vllm_port_not_the_api_port():
     from src.config import Settings
 
-    assert Settings.model_fields["vllm_base_url"].default == "http://127.0.0.1:8001/v1"
+    assert Settings.model_fields["vllm_base_url"].default == ""
     assert Settings.model_fields["port"].default == 8000
 
 

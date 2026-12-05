@@ -71,10 +71,16 @@ class Settings(BaseSettings):
     tuning_max_iterations: int = 5
     lora_gradient_accumulation_steps: int = 1
 
-    # vLLM OpenAI-compatible serving of the trained LoRA adapter.
-    # vLLM runs on its own port: PORT (8000) is the FastAPI app, so do not
-    # point VLLM_BASE_URL at it, or ranking requests hit the SPA instead.
-    vllm_base_url: str = "http://127.0.0.1:8001/v1"
+    # Puter.js OpenAI-compatible AI endpoint (replaces vLLM).
+    # Puter provides 500+ models via https://api.puter.com/puterai/openai/v1/
+    # with a user auth token. No local GPU/server required.
+    puter_base_url: str = "https://api.puter.com/puterai/openai/v1"
+    puter_auth_token: Optional[str] = None
+    puter_model: str = "gpt-5.4-nano"
+    puter_timeout_seconds: float = 45.0
+
+    # Legacy vLLM (optional, for local LoRA adapter serving).
+    vllm_base_url: str = ""
     vllm_model: str = "semester-lora"
     vllm_api_key: Optional[str] = None
     vllm_timeout_seconds: float = 45.0

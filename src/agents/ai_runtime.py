@@ -72,8 +72,8 @@ shared_circuit = ProviderCircuitBreaker()
 
 
 async def provider_reachable() -> bool:
-    """Fast TCP probe; avoids a full HTTP timeout for an absent vLLM."""
-    base_url = (settings.vllm_base_url or "").strip()
+    """Fast TCP probe; avoids a full HTTP timeout for an absent Puter endpoint."""
+    base_url = (settings.puter_base_url or "").strip()
     if not base_url:
         return False
     parsed = urlparse(base_url if "//" in base_url else f"//{base_url}")
@@ -184,10 +184,10 @@ def resolve_output_spec(model: type):
 
 
 def build_default_model() -> Optional[Model]:
-    """Build the configured vLLM/OpenAI-compatible model, or ``None`` when off."""
+    """Build the configured Puter/OpenAI-compatible model, or ``None`` when off."""
     if not settings.ai_agent_enabled:
         return None
-    base_url = (settings.vllm_base_url or "").strip()
+    base_url = (settings.puter_base_url or "").strip()
     if not base_url:
         return None
     # No hidden SDK retries: an unreachable vLLM must fail fast and trip the
@@ -200,12 +200,12 @@ def build_default_model() -> Optional[Model]:
     )
     client = AsyncOpenAI(
         base_url=base_url,
-        api_key=settings.vllm_api_key or "local-vllm",
+        api_key=settings.puter_auth_token or "puter",
         max_retries=0,
         http_client=http_client,
     )
     return OpenAIChatModel(
-        settings.ai_agent_model or settings.vllm_model,
+        settings.ai_agent_model or settings.puter_model,
         provider=OpenAIProvider(openai_client=client),
     )
 
@@ -299,7 +299,7 @@ class StructuredAdvisor:
         if self._model is None and not await provider_reachable():
             self.circuit.trip()
             logger.warning(
-                "%s skipped: %s is not reachable.", self.name, settings.vllm_base_url
+                "%s skipped: %s is not reachable.", self.name, settings.puter_base_url
             )
             return None
         agent = self.agent()
@@ -308,7 +308,7 @@ class StructuredAdvisor:
         cache_key = make_cache_key(
             "advisor",
             self.name,
-            settings.ai_agent_model or settings.vllm_model,
+            settings.ai_agent_model or settings.puter_model,
             self.output_type.__name__,
             prompt,
         )

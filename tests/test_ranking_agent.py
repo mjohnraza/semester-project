@@ -129,7 +129,7 @@ async def test_explicit_lora_failure_is_labelled_lora_not_auto():
     state = await agent.process(_state(query, [(_product("first"), 0.9)]))
 
     assert state.model_adapter_used == "lora-timeout"
-    assert any("Start the vLLM server" in note for note in state.audit_notes)
+    assert any("Model reranking timed out" in note for note in state.audit_notes)
 
 
 @pytest.mark.asyncio
