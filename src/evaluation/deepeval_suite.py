@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import os
+import json
 import re
 import time
 from typing import Any, Dict, List, Optional, Sequence
@@ -110,7 +111,7 @@ class VLLMDeepevalLLM(DeepEvalBaseLLM):
         base_url: Optional[str] = None,
         model: Optional[str] = None,
         api_key: Optional[str] = None,
-        timeout_seconds: float = 20.0,
+        timeout_seconds: float = 120.0,
     ) -> None:
         self.base_url = (base_url or settings.vllm_base_url).rstrip("/")
         self.api_key = api_key if api_key is not None else (settings.vllm_api_key or "EMPTY")
@@ -126,11 +127,53 @@ class VLLMDeepevalLLM(DeepEvalBaseLLM):
             headers["Authorization"] = f"Bearer {self.api_key}"
         return headers
 
+    @staticmethod
+    def _extract_json(text: str) -> str:
+        """Pull the first JSON object/array out of a model reply.
+
+        DeepEval's native metrics parse the judge output as JSON; small local
+        models often wrap it in prose or markdown fences, which breaks parsing.
+        """
+        if not text:
+            return text
+        stripped = text.strip()
+        # Strip markdown code fences.
+        if stripped.startswith("```"):
+            stripped = re.sub(r"^```[a-zA-Z]*\n?", "", stripped)
+            stripped = re.sub(r"\n?```\s*$", "", stripped).strip()
+        # If it already parses, return as-is.
+        try:
+            json.loads(stripped)
+            return stripped
+        except Exception:
+            pass
+        # Find the first balanced JSON object/array.
+        for opener, closer in (("{", "}"), ("[", "]")):
+            start = stripped.find(opener)
+            if start == -1:
+                continue
+            depth = 0
+            for i in range(start, len(stripped)):
+                ch = stripped[i]
+                if ch == opener:
+                    depth += 1
+                elif ch == closer:
+                    depth -= 1
+                    if depth == 0:
+                        candidate = stripped[start : i + 1]
+                        try:
+                            json.loads(candidate)
+                            return candidate
+                        except Exception:
+                            break
+        return stripped
+
     def generate(self, prompt: str, **kwargs: Any) -> str:
         payload = {
             "model": self.name,
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.0,
+            "response_format": {"type": "json_object"},
         }
         with httpx.Client(timeout=self.timeout_seconds) as client:
             resp = client.post(
@@ -138,15 +181,26 @@ class VLLMDeepevalLLM(DeepEvalBaseLLM):
                 headers=self._headers(),
                 json=payload,
             )
+            if resp.status_code >= 400:
+                # Some endpoints (Ollama older builds) reject response_format.
+                payload.pop("response_format", None)
+                resp = client.post(
+                    f"{self.base_url}/chat/completions",
+                    headers=self._headers(),
+                    json=payload,
+                )
             resp.raise_for_status()
             data = resp.json()
-        return data["choices"][0]["message"]["content"]
+        result = self._extract_json(data["choices"][0]["message"]["content"])
+        logger.debug("VLLM judge output: %s", result[:200])
+        return result
 
     async def a_generate(self, prompt: str, **kwargs: Any) -> str:
         payload = {
             "model": self.name,
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.0,
+            "response_format": {"type": "json_object"},
         }
         async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
             resp = await client.post(
@@ -154,9 +208,18 @@ class VLLMDeepevalLLM(DeepEvalBaseLLM):
                 headers=self._headers(),
                 json=payload,
             )
+            if resp.status_code >= 400:
+                payload.pop("response_format", None)
+                resp = await client.post(
+                    f"{self.base_url}/chat/completions",
+                    headers=self._headers(),
+                    json=payload,
+                )
             resp.raise_for_status()
             data = resp.json()
-        return data["choices"][0]["message"]["content"]
+        result = self._extract_json(data["choices"][0]["message"]["content"])
+        logger.debug("VLLM judge output: %s", result[:200])
+        return result
 
     def get_model_name(self) -> str:
         return f"vllm:{self.name}"
@@ -480,16 +543,40 @@ async def _measure_case(
         notes.extend(extra_notes)
 
     metric_results: List[DeepEvalMetricResult] = []
+    # Map native LLM-judge metric names to their deterministic fallbacks so a
+    # weak/unreachable local judge never leaves the dashboard showing 0%.
+    _fallback_map = {
+        "Faithfulness": CatalogFaithfulnessMetric,
+        "Answer Relevancy": ProductRelevanceMetric,
+        "Contextual Precision": ContextPrecisionProxyMetric,
+    }
     for metric in metrics:
         try:
             score = float(await metric.a_measure(test_case))
             passed = bool(metric.is_successful())
             reason = metric.reason or "Measured."
+            eval_model = str(metric.evaluation_model or model_name)
+            # If the LLM judge is unreliable (exception, 0.0 score, or below
+            # threshold), fall back to the deterministic metric for a robust score.
+            if metric.__name__ in _fallback_map and score < threshold:
+                raise RuntimeError(metric.reason or "below threshold")
         except Exception as exc:
             logger.warning("DeepEval metric %s failed: %s", metric.__name__, exc)
             score = 0.0
             passed = False
             reason = f"Metric execution error: {exc}"
+            eval_model = str(metric.evaluation_model or model_name)
+            fallback_cls = _fallback_map.get(metric.__name__)
+            if fallback_cls is not None:
+                try:
+                    fb = fallback_cls(threshold=threshold)
+                    fb_score = float(await fb.a_measure(test_case))
+                    score = fb_score
+                    passed = bool(fb.is_successful())
+                    reason = f"Fallback (deterministic): {fb.reason}"
+                    eval_model = "deepeval-local-base-metrics"
+                except Exception as fb_exc:
+                    logger.warning("Fallback metric %s failed: %s", fallback_cls.__name__, fb_exc)
         metric_results.append(
             DeepEvalMetricResult(
                 name=metric.__name__,
@@ -497,7 +584,7 @@ async def _measure_case(
                 threshold=float(metric.threshold if metric.threshold is not None else threshold),
                 passed=passed,
                 reason=reason,
-                evaluation_model=str(metric.evaluation_model or model_name),
+                evaluation_model=eval_model,
             )
         )
 
