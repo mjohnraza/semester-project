@@ -559,9 +559,11 @@ export const RecommenderPage: React.FC = () => {
         runId,
         'research',
         'completed',
-        data.web_search_used
-          ? `Found ${data.evidence.length} live web result${data.evidence.length === 1 ? '' : 's'}.`
-          : 'No usable live results; draft inferred from the prompt.',
+        data.retrieval?.quotes
+          ? `Crawled ${data.retrieval.pages_crawled} page${data.retrieval.pages_crawled === 1 ? '' : 's'} and quoted ${data.retrieval.quotes} friction sentence${data.retrieval.quotes === 1 ? '' : 's'}.`
+          : data.web_search_used
+            ? `Read ${data.retrieval?.pages_crawled ?? 0} crawled page${(data.retrieval?.pages_crawled ?? 0) === 1 ? '' : 's'} from ${data.evidence.length} results; no friction quotes found.`
+            : 'No usable live results; draft inferred from the prompt.',
       );
     } catch (err) {
       if (token !== runToken.current) return;
@@ -581,7 +583,7 @@ export const RecommenderPage: React.FC = () => {
     try {
       const res = await apiFetch<CustomerResponse>('/api/customers', {
         method: 'POST',
-        body: JSON.stringify(active.data.draft),
+        body: JSON.stringify({ ...active.data.draft, evidence: active.data.evidence }),
       });
       if (token !== runToken.current) return;
       setCustomer((prev) =>

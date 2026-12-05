@@ -148,6 +148,20 @@ export interface CustomerDraftEvidence {
   url: string;
   snippet: string;
   source: string;
+  /** Sentence quoted from the crawled page, when the page described friction. */
+  quote?: string;
+  crawled?: boolean;
+  /** How the page was fetched: firecrawl_live or http_fetch. */
+  method?: string;
+}
+
+export interface CustomerRetrievalTrace {
+  queries: string[];
+  pages_attempted: number;
+  pages_crawled: number;
+  pages_failed: number;
+  quotes: number;
+  crawl_methods: string[];
 }
 
 export interface CustomerProfileDraft {
@@ -169,6 +183,8 @@ export interface CustomerDraftResponse {
   web_search_available: boolean;
   inspiration: string;
   note: string;
+  /** The agentic RAG trace: retrieve → crawl → select → verify. */
+  retrieval?: CustomerRetrievalTrace;
 }
 
 export interface RecommendationResponse {

@@ -1060,6 +1060,14 @@ table.editorial-table tbody tr,
   color: var(--ink-soft);
 }
 
+.artifact-evidence-item .small.artifact-evidence-quote {
+  color: var(--ink);
+  border-left: 2px solid var(--accent);
+  padding-left: 8px;
+  font-style: italic;
+  line-height: 1.45;
+}
+
 .artifact-disclaimer {
   padding-left: 10px;
   border-left: 2px solid var(--rule-strong);

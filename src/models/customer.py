@@ -5,10 +5,21 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
+class CustomerEvidence(BaseModel):
+    """One crawled source behind a profile field, with the sentence it quotes."""
+
+    url: str = Field(..., min_length=4, max_length=1000)
+    title: Optional[str] = Field(default=None, max_length=300)
+    quote: Optional[str] = Field(default=None, max_length=1200)
+    source: Optional[str] = Field(default=None, max_length=200)
+    method: Optional[str] = Field(default=None, max_length=40)
+
+
 class CustomerProfileCreate(BaseModel):
     """Intake submitted from the Serve You page."""
 
     name: str = Field(..., min_length=1, max_length=120)
+    evidence: List[CustomerEvidence] = Field(default_factory=list)
     segment: Optional[str] = Field(default=None, max_length=160)
     contact: Optional[str] = Field(default=None, max_length=200)
     pain_points: List[str] = Field(default_factory=list)
@@ -23,6 +34,7 @@ class CustomerProfile(BaseModel):
     id: str
     user_id: str
     name: str
+    evidence: List[CustomerEvidence] = Field(default_factory=list)
     segment: Optional[str] = None
     contact: Optional[str] = None
     pain_points: List[str] = Field(default_factory=list)

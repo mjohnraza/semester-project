@@ -62,6 +62,7 @@ class CustomerProfileStore:
                 id=f"cust_{secrets.token_hex(6)}",
                 user_id=user_id,
                 name=payload.name.strip(),
+                evidence=list(payload.evidence),
                 segment=(payload.segment or "").strip() or None,
                 contact=(payload.contact or "").strip() or None,
                 pain_points=_clean_list(payload.pain_points),
@@ -81,6 +82,7 @@ class CustomerProfileStore:
             if profile is None:
                 return None
             profile.name = payload.name.strip()
+            profile.evidence = list(payload.evidence)
             profile.segment = (payload.segment or "").strip() or None
             profile.contact = (payload.contact or "").strip() or None
             profile.pain_points = _clean_list(payload.pain_points)

@@ -181,6 +181,11 @@ class Settings(BaseSettings):
     switch_webhook_url: Optional[str] = None
     switch_webhook_token: Optional[str] = None
     insforge_base_url: Optional[str] = None
+    # Firebase (Firestore REST) mirror for captured profiles and their evidence.
+    # Nothing is written unless both the project id and an API key are set.
+    firebase_project_id: Optional[str] = None
+    firebase_api_key: Optional[str] = None
+    firebase_customer_collection: str = "customer_profiles"
     insforge_anon_key: Optional[str] = None
     insforge_customer_table: str = "customer_profiles"
     asymptote_api_key: Optional[str] = None

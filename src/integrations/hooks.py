@@ -9,12 +9,14 @@ whether each integration is configured, idle, or failing.
 
 Wired here:
 - InsForge mirrors captured customer profiles into Postgres (records API).
+- Firebase mirrors the same profiles, with their evidence, into Firestore.
 - Switch receives room notifications for captured profiles and drafts.
 - Agent Beacon receives OpenTelemetry spans for the same events.
 """
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import threading
 from datetime import datetime, timezone
@@ -158,6 +160,69 @@ async def _mirror_customer(record: Dict[str, Any], brief: str) -> None:
     record_event("insforge", True, f"Profile mirrored to '{table}'.")
 
 
+def firebase_fields(record: Dict[str, Any], brief: str) -> Dict[str, Any]:
+    """Firestore REST field map for one captured profile (pure, so it is testable)."""
+
+    def string(value: Any) -> Dict[str, str]:
+        return {"stringValue": "" if value is None else str(value)}
+
+    def strings(values: Any) -> Dict[str, Any]:
+        return {
+            "arrayValue": {
+                "values": [string(item) for item in (values or []) if item is not None]
+            }
+        }
+
+    return {
+        "profile_id": string(record.get("id")),
+        "name": string(record.get("name")),
+        "segment": string(record.get("segment")),
+        "contact": string(record.get("contact")),
+        "pain_points": strings(record.get("pain_points")),
+        "symptoms": strings(record.get("symptoms")),
+        "root_cause": string(record.get("root_cause")),
+        "notes": string(record.get("notes")),
+        "brief": string(brief),
+        "evidence": strings(
+            json.dumps(item, ensure_ascii=False) for item in record.get("evidence") or []
+        ),
+        "updated_at": string(record.get("updated_at")),
+    }
+
+
+async def _mirror_firebase(record: Dict[str, Any], brief: str) -> None:
+    """Write a captured profile and its evidence into Firestore."""
+    project = (settings.firebase_project_id or "").strip()
+    api_key = (settings.firebase_api_key or "").strip()
+    doc_id = str(record.get("id") or "").strip()
+    if not project or not api_key or not doc_id:
+        return
+
+    collection = (settings.firebase_customer_collection or "customer_profiles").strip()
+    url = (
+        f"https://firestore.googleapis.com/v1/projects/{project}"
+        f"/databases/(default)/documents/{collection}/{doc_id}?key={api_key}"
+    )
+
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=3.0)) as client:
+            response = await client.patch(
+                url, json={"fields": firebase_fields(record, brief)}
+            )
+    except httpx.HTTPError as exc:
+        record_event("firebase", False, f"Mirror request failed: {exc.__class__.__name__}")
+        raise
+
+    if response.status_code >= 400:
+        record_event(
+            "firebase", False, f"Firestore rejected HTTP {response.status_code}."
+        )
+        logger.info("Firebase profile mirror rejected: HTTP %s", response.status_code)
+        return
+
+    record_event("firebase", True, f"Profile written to Firestore '{collection}'.")
+
+
 async def _notify_switch(text: str, title: str) -> None:
     url = (settings.switch_webhook_url or "").strip()
     if not url:
@@ -193,6 +258,11 @@ def after_customer_profile(record: Dict[str, Any], brief: str) -> None:
     """Mirror, announce and trace a captured customer profile."""
     if _is_configured("insforge"):
         _schedule(_mirror_customer(record, brief))
+
+    if (settings.firebase_project_id or "").strip() and (
+        settings.firebase_api_key or ""
+    ).strip():
+        _schedule(_mirror_firebase(record, brief))
 
     if _is_configured("switch"):
         summary = f"New customer profile: {record.get('name') or 'unnamed'}"

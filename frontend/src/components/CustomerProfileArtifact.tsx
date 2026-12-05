@@ -86,13 +86,28 @@ export const CustomerProfileArtifact: React.FC<CustomerProfileArtifactProps> = (
             <span className={`tag ${data?.grounded ? 'tag-success' : 'tag-gold'}`}>
               <Globe size={11} />
               {data?.grounded
-                ? 'grounded in web evidence'
+                ? data.retrieval?.pages_crawled
+                  ? 'grounded in crawled evidence'
+                  : 'grounded in web evidence'
                 : data?.web_search_used
                   ? 'searched · no usable friction found'
                   : 'brief-only draft'}
             </span>
-            {data?.web_search_used && (
-              <span className="tag tag-muted">{data.evidence.length} results read</span>
+            {data?.retrieval?.pages_crawled ? (
+              <span className="tag tag-muted">
+                {data.retrieval.pages_crawled} page
+                {data.retrieval.pages_crawled === 1 ? '' : 's'} crawled
+              </span>
+            ) : (
+              data?.web_search_used && (
+                <span className="tag tag-muted">{data.evidence.length} results read</span>
+              )
+            )}
+            {!!data?.retrieval?.quotes && (
+              <span className="tag tag-muted">
+                {data.retrieval.quotes} quoted friction sentence
+                {data.retrieval.quotes === 1 ? '' : 's'}
+              </span>
             )}
             <a
               className="tag"
@@ -110,10 +125,11 @@ export const CustomerProfileArtifact: React.FC<CustomerProfileArtifactProps> = (
             <div className="artifact-researching">
               <Loader2 size={18} className="spin" />
               <div>
-                <strong>Searching the web for the customer’s pain</strong>
+                <strong>Searching, crawling and quoting the customer’s pain</strong>
                 <p className="small" style={{ margin: '4px 0 0' }}>
-                  Reading public result snippets and problem-first idea listings, then turning them
-                  into a profile you can approve. Nothing is saved yet.
+                  Retrieving public results, crawling the top pages with Firecrawl (guarded HTTP
+                  fetch when unconfigured), then keeping only the sentences that describe friction
+                  so every field can cite its quote. Nothing is saved yet.
                 </p>
               </div>
             </div>
@@ -169,7 +185,7 @@ export const CustomerProfileArtifact: React.FC<CustomerProfileArtifactProps> = (
 
               {data?.evidence && data.evidence.length > 0 && (
                 <section className="stack-sm">
-                  <span className="field-label">Evidence · public search results</span>
+                  <span className="field-label">Evidence · crawled sources</span>
                   <div className="artifact-evidence">
                     {data.evidence.map((item) => (
                       <a
@@ -179,9 +195,24 @@ export const CustomerProfileArtifact: React.FC<CustomerProfileArtifactProps> = (
                         target="_blank"
                         rel="noreferrer"
                       >
-                        <span className="mono small">{item.source}</span>
+                        <span className="mono small">
+                          {item.source}
+                          {item.method
+                            ? ` · ${
+                                item.method === 'firecrawl_live'
+                                  ? 'firecrawl'
+                                  : item.method === 'search_snippet'
+                                    ? 'snippet'
+                                    : 'http'
+                              }`
+                            : ''}
+                        </span>
                         <strong className="small">{item.title}</strong>
-                        {item.snippet && <span className="small">{item.snippet}</span>}
+                        {item.quote ? (
+                          <span className="small artifact-evidence-quote">“{item.quote}”</span>
+                        ) : (
+                          item.snippet && <span className="small">{item.snippet}</span>
+                        )}
                       </a>
                     ))}
                   </div>

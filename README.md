@@ -398,6 +398,11 @@ WEB_SEARCH_ENABLED=true
 ALLOW_PRIVATE_URL_FETCH=false
 EVIDENCE_LIVE_VERIFICATION=false
 
+# Firebase (optional): Firestore REST mirror for saved customer profiles + evidence
+FIREBASE_PROJECT_ID=
+FIREBASE_API_KEY=
+FIREBASE_CUSTOMER_COLLECTION=customer_profiles
+
 # Retrieval
 EMBEDDING_BACKEND=auto
 EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
