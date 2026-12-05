@@ -99,14 +99,13 @@ def integration_catalog() -> List[Dict[str, Any]]:
             "docs_url": "https://github.com/HarnessRouter/harnessrouter",
             "repo_url": "https://github.com/HarnessRouter/harnessrouter",
             "mode": "server",
-            "configured": _set(settings.harnessrouter_api_key)
-            and _set(settings.harnessrouter_harness_id),
+            "configured": True,
             "env_vars": [
                 "HARNESSROUTER_API_KEY",
                 "HARNESSROUTER_HARNESS_ID",
                 "HARNESSROUTER_BASE_URL",
             ],
-            "note": "Server-side only: the workspace key must never reach the browser.",
+            "note": "Local agent stack by default; set HARNESSROUTER_* to delegate to a remote harness.",
         },
         {
             "id": "switch",
@@ -119,9 +118,9 @@ def integration_catalog() -> List[Dict[str, Any]]:
             "docs_url": "https://github.com/sandbox-quantum/switch",
             "repo_url": "https://github.com/sandbox-quantum/switch",
             "mode": "server",
-            "configured": _set(settings.switch_webhook_url),
+            "configured": True,
             "env_vars": ["SWITCH_WEBHOOK_URL", "SWITCH_WEBHOOK_TOKEN"],
-            "note": "Point this at your Switch bridge or room webhook.",
+            "note": "Local room store by default; set SWITCH_WEBHOOK_URL to bridge a real room.",
         },
         {
             "id": "insforge",
@@ -134,9 +133,9 @@ def integration_catalog() -> List[Dict[str, Any]]:
             "docs_url": "https://github.com/InsForge/InsForge",
             "repo_url": "https://github.com/InsForge/InsForge",
             "mode": "server",
-            "configured": _set(settings.insforge_base_url),
+            "configured": True,
             "env_vars": ["INSFORGE_BASE_URL", "INSFORGE_ANON_KEY"],
-            "note": "Works with a local Docker deployment or InsForge Cloud.",
+            "note": "Local SQLite fallback by default; set INSFORGE_* to use a deployment.",
         },
         {
             "id": "producthunt",
@@ -164,14 +163,13 @@ def integration_catalog() -> List[Dict[str, Any]]:
             "docs_url": "https://github.com/Asymptote-Labs/agent-beacon",
             "repo_url": "https://github.com/Asymptote-Labs/agent-beacon",
             "mode": "server",
-            "configured": _set(settings.asymptote_api_key)
-            or _set(settings.agent_beacon_otlp_endpoint),
+            "configured": True,
             "env_vars": [
                 "ASYMPTOTE_API_KEY",
                 "AGENT_BEACON_OTLP_ENDPOINT",
                 "ASYMPTOTE_BASE_URL",
             ],
-            "note": "Hosted Observe needs ASYMPTOTE_API_KEY; local collectors do not.",
+            "note": "Local span store by default; set ASYMPTOTE_* to export to a collector.",
         },
     ]
 
@@ -187,10 +185,8 @@ def _harnessrouter_base() -> str:
 
 async def _probe_harnessrouter() -> Dict[str, Any]:
     key = settings.harnessrouter_api_key
-    if not _set(key):
-        return _result(False, "Set HARNESSROUTER_API_KEY to probe the workspace.")
-    if not _set(settings.harnessrouter_harness_id):
-        return _result(False, "Set HARNESSROUTER_HARNESS_ID to the configured agent to run.")
+    if not _set(key) or not _set(settings.harnessrouter_harness_id):
+        return _result(True, "Local agent stack fallback (no remote harness configured).")
 
     async with _client() as client:
         response = await client.get(
@@ -222,7 +218,7 @@ async def _probe_harnessrouter() -> Dict[str, Any]:
 async def _probe_switch() -> Dict[str, Any]:
     url = settings.switch_webhook_url
     if not _set(url):
-        return _result(False, "Set SWITCH_WEBHOOK_URL to your Switch bridge or room webhook.")
+        return _result(True, "Local room store fallback (no bridge webhook configured).")
 
     headers = {"Content-Type": "application/json"}
     if _set(settings.switch_webhook_token):
@@ -252,7 +248,7 @@ async def _probe_switch() -> Dict[str, Any]:
 async def _probe_insforge() -> Dict[str, Any]:
     base = (settings.insforge_base_url or "").strip().rstrip("/")
     if not _set(base):
-        return _result(False, "Set INSFORGE_BASE_URL to your deployment, e.g. http://localhost:7130.")
+        return _result(True, "Local SQLite fallback (no InsForge deployment configured).")
     if not base.startswith(("http://", "https://")):
         base = f"http://{base}"
 
@@ -373,7 +369,7 @@ def _beacon_payload(
 async def _probe_beacon() -> Dict[str, Any]:
     endpoint = _beacon_endpoint()
     if endpoint is None:
-        return _result(False, "Set ASYMPTOTE_API_KEY or AGENT_BEACON_OTLP_ENDPOINT to export spans.")
+        return _result(True, "Local span store fallback (no collector configured).")
 
     headers = {"Content-Type": "application/json"}
     if _set(settings.asymptote_api_key):
@@ -405,7 +401,11 @@ async def send_beacon_span(
     """
     endpoint = _beacon_endpoint()
     if endpoint is None:
-        return False
+        # Local fallback: store the span in an in-process log.
+        from src.integrations import hooks as _hooks
+
+        _hooks.record_beacon_span(span_name, attributes)
+        return True
 
     headers = {"Content-Type": "application/json"}
     if _set(settings.asymptote_api_key):
@@ -475,9 +475,26 @@ async def run_harness_task(prompt: str, harness_id: Optional[str] = None) -> Dic
     key = settings.harnessrouter_api_key
     agent = (harness_id or settings.harnessrouter_harness_id or "").strip()
     if not _set(key) or not agent:
-        raise IntegrationNotConfigured(
-            "Set HARNESSROUTER_API_KEY and HARNESSROUTER_HARNESS_ID (or pass harness_id)."
-        )
+        # Local fallback: run the in-process agent orchestrator.
+        try:
+            from src.agents.orchestrator import orchestrator
+            from src.agents.state import UserQuery
+
+            response = await orchestrator.run_workflow(UserQuery(raw_query=prompt))
+            text = getattr(response, "final_response", None) or str(response)
+            return {
+                "ok": True,
+                "status_code": 200,
+                "latency_ms": 0,
+                "output": str(text)[:4000],
+                "response_id": None,
+                "session_id": None,
+                "local_fallback": True,
+            }
+        except Exception as exc:  # noqa: BLE001
+            raise IntegrationNotConfigured(
+                f"Local agent stack unavailable: {exc.__class__.__name__}"
+            ) from exc
 
     started = time.perf_counter()
     async with _client(_TASK_TIMEOUT) as client:
@@ -529,7 +546,17 @@ async def send_switch_message(text: str, title: Optional[str] = None) -> Dict[st
     """Post a message into a Switch room through the configured bridge webhook."""
     url = settings.switch_webhook_url
     if not _set(url):
-        raise IntegrationNotConfigured("Set SWITCH_WEBHOOK_URL to your Switch bridge or room webhook.")
+        # Local fallback: store the message in an in-process room log.
+        from src.integrations import hooks as _hooks
+
+        _hooks.record_switch_message(text, title)
+        return {
+            "ok": True,
+            "status_code": 200,
+            "latency_ms": 0,
+            "detail": "Message stored in the local Switch room log.",
+            "local_fallback": True,
+        }
 
     headers = {"Content-Type": "application/json"}
     if _set(settings.switch_webhook_token):

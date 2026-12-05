@@ -32,6 +32,45 @@ logger = logging.getLogger(__name__)
 _STATE_LOCK = threading.Lock()
 _STATE: Dict[str, Dict[str, Any]] = {}
 
+# Local fallback stores for integrations without remote credentials.
+_LOCAL_SWITCH_MESSAGES: List[Dict[str, Any]] = []
+_LOCAL_BEACON_SPANS: List[Dict[str, Any]] = []
+_LOCAL_INSFORGE_PROFILES: List[Dict[str, Any]] = []
+
+
+def record_switch_message(text: str, title: Optional[str] = None) -> None:
+    """Store a Switch message in the local fallback room log."""
+    with _STATE_LOCK:
+        _LOCAL_SWITCH_MESSAGES.append(
+            {"title": title, "text": text, "at": datetime.now(timezone.utc).isoformat()}
+        )
+        if len(_LOCAL_SWITCH_MESSAGES) > 200:
+            del _LOCAL_SWITCH_MESSAGES[:-200]
+
+
+def record_beacon_span(span_name: str, attributes: Optional[Dict[str, str]] = None) -> None:
+    """Store a Beacon span in the local fallback span log."""
+    with _STATE_LOCK:
+        _LOCAL_BEACON_SPANS.append(
+            {
+                "name": span_name,
+                "attributes": dict(attributes or {}),
+                "at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+        if len(_LOCAL_BEACON_SPANS) > 500:
+            del _LOCAL_BEACON_SPANS[:-500]
+
+
+def _record_local_insforge(record: Dict[str, Any], brief: str) -> None:
+    """Store a mirrored customer profile in the local fallback store."""
+    with _STATE_LOCK:
+        _LOCAL_INSFORGE_PROFILES.append(
+            {"record": dict(record), "brief": brief, "at": datetime.now(timezone.utc).isoformat()}
+        )
+        if len(_LOCAL_INSFORGE_PROFILES) > 200:
+            del _LOCAL_INSFORGE_PROFILES[:-200]
+
 
 def record_event(integration_id: str, ok: bool, detail: str = "") -> None:
     """Record the outcome of the last real call to one integration."""
@@ -116,6 +155,8 @@ def _insforge_base() -> Optional[str]:
 async def _mirror_customer(record: Dict[str, Any], brief: str) -> None:
     base = _insforge_base()
     if base is None or not settings.insforge_anon_key:
+        record_event("insforge", True, "Profile stored in the local fallback store.")
+        _record_local_insforge(record, brief)
         return
 
     table = (settings.insforge_customer_table or "customer_profiles").strip()
