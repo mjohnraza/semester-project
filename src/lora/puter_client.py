@@ -153,23 +153,53 @@ class PuterClient:
         return parse_ranked_ids(content, valid_ids)
 
     async def _chat_completion(self, payload: dict[str, Any], headers: dict[str, str]) -> str:
-        """POST /chat/completions and return the assistant message text."""
-        url = f"{self.base_url}/chat/completions"
-        async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-            response = await client.post(url, headers=headers, json=payload)
-            response.raise_for_status()
+        """Call Puter's free /drivers/call endpoint and return the assistant text.
 
-        body = response.json()
-        try:
-            content = body["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise ValueError("Unexpected Puter chat-completions response shape") from exc
-        if isinstance(content, list):
-            content = "".join(
-                part.get("text", "") for part in content if isinstance(part, dict)
+        The OpenAI-compatible /puterai/openai/v1/chat/completions endpoint
+        requires a paid plan (402 for free accounts).  The /drivers/call
+        endpoint works for every account, so we use it for free access.
+        """
+        drivers_url = self.base_url.split("/puterai/")[0] + "/drivers/call"
+        model = payload.get("model", self.model_name)
+        messages = payload.get("messages", [])
+        puter_args = {k: v for k, v in payload.items() if k not in ("model", "messages")}
+        puter_args["model"] = model
+        puter_args["messages"] = messages
+        puter_args["stream"] = True
+
+        request_body = {
+            "interface": "puter-chat-completion",
+            "driver": "ai-chat",
+            "method": "complete",
+            "test_mode": False,
+            "auth_token": self.auth_token,
+            "args": puter_args,
+        }
+
+        content_parts: list[str] = []
+        async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+            response = await client.post(
+                drivers_url,
+                json=request_body,
+                headers={"Content-Type": "text/plain;actually=json"},
             )
-        if not isinstance(content, str):
-            raise ValueError("Puter message content is not text")
+            response.raise_for_status()
+            for line in response.text.splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except (json.JSONDecodeError, ValueError):
+                    continue
+                if obj.get("type") == "text":
+                    content_parts.append(obj.get("text", ""))
+                elif obj.get("type") in ("error",):
+                    raise ValueError(f"Puter driver error: {obj}")
+
+        content = "".join(content_parts)
+        if not content:
+            raise ValueError("Puter driver returned no text content")
         return content
 
     async def list_models(self) -> list[dict[str, Any]]:
