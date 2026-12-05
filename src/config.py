@@ -192,6 +192,9 @@ class Settings(BaseSettings):
     # friction sentences against the brief. With no URL set the client runs
     # Qdrant's local :memory: mode, so this works with no server at all.
     qdrant_enabled: bool = True
+    # Keyless first-person sources (Hacker News, Stack Exchange, GitHub issues)
+    # so research is not limited to third-person advice blogs.
+    complaint_sources_enabled: bool = True
     qdrant_url: Optional[str] = None
     qdrant_api_key: Optional[str] = None
     qdrant_collection: str = "customer_evidence_quotes"

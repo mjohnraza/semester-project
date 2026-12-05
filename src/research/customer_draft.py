@@ -1,17 +1,24 @@
-"""Draft a customer profile from a chat prompt using crawled web evidence.
+"""Draft a customer profile from a chat prompt with an agentic RAG loop.
 
-The pipeline is a small agentic RAG loop:
+The loop has four stages and can repeat the retrieval stage once:
 
-1. retrieve — two live searches for the persona;
-2. crawl    — fetch the result pages (Firecrawl when a key is configured,
-   otherwise the guarded HTTP fetch) instead of trusting search snippets;
-3. select   — collect every friction sentence on those pages and rank them,
-   first person first, by similarity to the brief through Qdrant
-   (``:memory:`` when no cluster is configured) plus word overlap;
-4. verify   — only sentences that pass the friction filter become profile
-   fields, and each one travels back as a quote on its evidence entry.
+1. **plan** — derive two rounds of queries from the brief: a general pain query,
+   a complaint query, and first-person phrasings for the complaint channels.
+2. **retrieve** — run those queries in parallel against two kinds of source:
+   web search (Firecrawl when a key is configured, otherwise DuckDuckGo) whose
+   pages are then crawled, and the keyless first-person channels in
+   :mod:`src.research.complaint_sources` (Hacker News, Stack Exchange, GitHub
+   issues) whose text is already the page's own words.
+3. **index + retrieve again** — every friction sentence from every source is
+   embedded with the project's embedder (sentence-transformers, else TF-IDF)
+   and queried through Qdrant against the brief. If the scan still has fewer
+   than :data:`MIN_FIRST_PERSON` first-person passages, the agent reformulates
+   and runs one more round instead of returning blog advice.
+4. **verify** — only sentences that pass the friction filter become profile
+   fields, first-person friction is ranked first, each one travels back as a
+   quote on its evidence entry, and the trace records every round.
 
-Nothing is invented to fill a gap: when the crawl yields no friction the draft
+Nothing is invented to fill a gap: when the scan yields no friction the draft
 says the fields are hypotheses and the response reports how many pages were
 actually read, so a human can approve or decline on the evidence itself.
 
@@ -31,7 +38,8 @@ from urllib.parse import urlparse
 from src.agents.web_researcher import WebResearchAgent
 from src.config import settings
 from src.data.crawler import crawler
-from src.research.evidence_index import brief_similarity
+from src.research.complaint_sources import search_complaints
+from src.research.evidence_index import rank_passages
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +53,10 @@ CRAWL_CONCURRENCY = 3
 QUOTES_PER_PAGE = 4
 QUOTES_PER_SOURCE = 3
 QUOTE_LIMIT = 12
+# The loop asks for more evidence while first-person passages are this scarce.
+MIN_FIRST_PERSON = 2
+MAX_ROUNDS = 2
+COMPLAINTS_PER_QUERY = 4
 
 _COMMAND_PREFIX = re.compile(
     r"^(?:please\s+)?(?:make|create|draft|build|write|generate|give\s+me)\s+"
@@ -109,7 +121,15 @@ _MAX_SENTENCE_CHARS = 300
 
 # "Hi [Client Name], Invoice [NUMBER] was due on [DUE DATE]" is an email
 # template, not a description of anyone's pain.
-_PLACEHOLDER = re.compile(r"\[[A-Z][A-Z ]{2,}\]")
+_PLACEHOLDER = re.compile(r"\[[A-Za-z][A-Za-z ]{1,}\]")
+
+
+def _broken_quote(sentence: str) -> bool:
+    """Unpaired or dangling quotation marks mean the text was cut mid-template."""
+    if sentence.count('"') % 2:
+        return True
+    stripped = sentence.strip()
+    return stripped[:1] in {'"', "\u201c"} or stripped[-1:] in {'"', "\u201d"}
 
 _ADVICE_PHRASES = (
     "resolves most",
@@ -126,6 +146,9 @@ _ADVICE_PHRASES = (
     "we recommend",
     "i recommend",
     "make sure you",
+    "will help you",
+    "friendly reminder",
+    "quick reminder",
 )
 
 _STOPWORDS = {
@@ -133,6 +156,22 @@ _STOPWORDS = {
     "who", "what", "when", "where", "which", "from", "into", "about", "your",
     "you", "are", "was", "were", "but", "not", "can", "will", "would", "should",
     "make", "customer", "profile", "persona", "people", "users", "user", "more",
+}
+
+# Words that only restate the request ("freelance designers") or the feeling
+# ("hate"), not the problem itself: a complaint channel searches better for
+# "invoicing" than for "hate invoicing".
+_PERSONA_GENERIC = {"freelance", "freelancer", "freelancers", "designer", "designers"}
+_SENTIMENT_WORDS = {
+    "hate",
+    "hates",
+    "love",
+    "loves",
+    "struggle",
+    "struggles",
+    "frustrated",
+    "annoyed",
+    "tired",
 }
 
 _SYMPTOM_HINTS = (
@@ -243,6 +282,8 @@ _MARKETING_MARKERS = (
     "these tools",
     "professional-looking",
     "will remind you",
+    "copy-paste",
+    "responses for",
 )
 
 
@@ -284,7 +325,7 @@ _CODE_MARKERS = (
     "window.",
     "catch{",
     "}};",
-    '\"',
+    '\\"',
 )
 
 
@@ -380,13 +421,16 @@ def _is_advice(sentence: str) -> bool:
 def _is_pain_sentence(sentence: str) -> bool:
     """Keep friction language; reject marketplace pitches, advice and headings.
 
-    A single hint word is not enough: a hero line like "Replace your
+    A single hint word is not enough on its own: a hero line like "Replace your
     spreadsheet chaos with a single app" mentions a spreadsheet but sells a
-    product. Two distinct friction signals, no sales phrasing and no advisory
-    framing are required before a sentence can be quoted as evidence.
+    product. A pain word plus a consequence cue, or two pain words, with no
+    sales copy and no advisory framing, are required before a sentence can be
+    quoted as evidence.
     """
     lower = sentence.lower()
     if _looks_like_code(sentence) or _PLACEHOLDER.search(sentence):
+        return False
+    if _broken_quote(sentence):
         return False
     if any(marker in lower for marker in _MARKETING_MARKERS):
         return False
@@ -416,6 +460,22 @@ def _is_pain_sentence(sentence: str) -> bool:
 def _brief_terms(brief: str) -> set[str]:
     """Content words of the brief, used to rank retrieved sentences."""
     return {word for word in _WORD.findall(_clean(brief).lower()) if word not in _STOPWORDS}
+
+
+def _keywords(subject: str) -> List[str]:
+    """Problem words from the brief, ordered, for complaint-channel queries."""
+    words = [
+        word
+        for word in _WORD.findall(_clean(subject).lower())
+        if word not in _STOPWORDS
+        and word not in _PERSONA_GENERIC
+        and word not in _SENTIMENT_WORDS
+    ]
+    ordered: List[str] = []
+    for word in words:
+        if word not in ordered:
+            ordered.append(word)
+    return ordered
 
 
 def _quote_score(sentence: str, terms: set[str]) -> int:
@@ -578,6 +638,7 @@ def build_draft(
     *,
     quotes: Optional[List[str]] = None,
     pages_crawled: int = 0,
+    first_person_quotes: int = 0,
 ) -> Dict[str, Any]:
     """Build the deterministic draft profile from the prompt and evidence."""
     subject = _subject(brief)
@@ -615,11 +676,12 @@ def build_draft(
 
     grounded = bool(sentences or symptom_evidence)
     if page_quotes and pages_crawled:
+        speaker = f", {first_person_quotes} in their own words" if first_person_quotes else ""
         provenance = (
-            f"Draft grounded in {pages_crawled} crawled page"
+            f"Draft grounded in {pages_crawled} read page"
             f"{'s' if pages_crawled != 1 else ''} with {len(page_quotes)} quoted "
             "friction sentence"
-            f"{'s' if len(page_quotes) != 1 else ''}. "
+            f"{'s' if len(page_quotes) != 1 else ''}{speaker}. "
         )
     elif page_quotes:
         provenance = (
@@ -675,6 +737,40 @@ def _sentences(snippets: List[str], limit: int = 4) -> List[str]:
     return found
 
 
+def research_plan(subject: str) -> List[Dict[str, List[str]]]:
+    """Two rounds of queries: the pain, then first-person phrasings of it.
+
+    Round one asks the web and the complaint channels for the persona's pain.
+    Round two only runs when round one produced too little first-person
+    evidence, and switches to the words people use about their own work.
+    """
+    segment = _segment(subject)
+    keywords = _keywords(subject)
+    core = " ".join(keywords[:4]) or subject
+    return [
+        {
+            "web": [
+                f"{subject} customer pain points problems",
+                f"{segment} complaints frustrating manual workarounds",
+            ],
+            "complaints": [_clean(core), f"{core} late payment chasing clients"],
+        },
+        {
+            "web": [f"{core} frustrating manual tedious workarounds"],
+            "complaints": [
+                f"{core} I hate",
+                f"{core} I waste hours",
+                f"{core} nightmare clients",
+            ],
+        },
+    ]
+
+
+def _passages_from_text(text: str, subject: str, limit: int = QUOTES_PER_PAGE) -> List[str]:
+    """Quotable sentences from text that is already plain (API bodies)."""
+    return quote_candidates(text, subject, limit=limit)
+
+
 async def draft_customer_profile(
     brief: str,
     use_web_search: bool = True,
@@ -687,90 +783,156 @@ async def draft_customer_profile(
     quotes: List[str] = []
     queries: List[str] = []
     methods: List[str] = []
+    rounds: List[Dict[str, Any]] = []
+    candidates: List[Dict[str, str]] = []
+    per_source: Dict[str, List[str]] = {}
+    seen_urls: set[str] = set()
     pages_attempted = 0
     pages_crawled = 0
     pages_failed = 0
+    complaints_read = 0
     vector_store = "none"
+    embedder_name = "none"
+    dimension = 0
+    index_info: Dict[str, Any] = {}
     web_search_available = bool(settings.web_search_enabled)
+    complaints_available = bool(settings.complaint_sources_enabled)
 
     if use_web_search and web_search_available:
         agent = WebResearchAgent()
-        # Two angles: the pain itself, then the complaints people post. The
-        # marketplace site is cited as inspiration instead of being crawled —
-        # it answers HTTP 429 and used to eat the whole page budget.
-        queries = [
-            f"{subject} customer pain points problems",
-            f"{_segment(subject)} complaints frustrating manual workarounds",
-        ]
-        seen: set[str] = set()
-        for query in queries:
-            try:
-                results = await agent.search(query, limit=6)
-            except Exception:  # noqa: BLE001 - the draft still works without the web
-                results = []
-            for result in results:
-                url = (result.get("url") or "").strip()
-                if not url or url in seen:
-                    continue
-                seen.add(url)
-                evidence.append(
-                    {
+        plan = research_plan(subject)
+
+        for round_index, step in enumerate(plan[:MAX_ROUNDS]):
+            round_queries = list(step["web"]) + list(step["complaints"])
+            queries.extend(round_queries)
+
+            # Retrieve: web search and first-person channels in parallel.
+            web_tasks = [agent.search(query, limit=6) for query in step["web"]]
+            complaint_tasks = [
+                search_complaints(query, COMPLAINTS_PER_QUERY)
+                for query in (step["complaints"] if complaints_available else [])
+            ]
+            results = await asyncio.gather(
+                *web_tasks, *complaint_tasks, return_exceptions=True
+            )
+            web_results = [
+                result for result in results[: len(web_tasks)] if isinstance(result, list)
+            ]
+            complaint_results = [
+                result for result in results[len(web_tasks) :] if isinstance(result, list)
+            ]
+
+            # Web results become pages to crawl.
+            fresh: List[Dict[str, str]] = []
+            for items in web_results:
+                for result in items:
+                    url = (result.get("url") or "").strip()
+                    if not url or url in seen_urls:
+                        continue
+                    seen_urls.add(url)
+                    item = {
                         "title": _clean(result.get("title") or _domain(url))[:200],
                         "url": url,
                         "snippet": _clean(result.get("snippet") or "")[:400],
                         "source": _domain(url),
                     }
-                )
-                if len(evidence) >= MAX_RESULTS:
-                    break
-            if len(evidence) >= MAX_RESULTS:
-                break
+                    evidence.append(item)
+                    fresh.append(item)
+                    if len(evidence) >= MAX_RESULTS * (round_index + 1):
+                        break
 
-        # Crawl step: read the pages, collect the friction sentences on each.
-        pages = await _crawl_pages(crawl_targets(evidence))
-        pages_attempted = len(pages)
-        crawled_by_url = {page["url"]: page for page in pages}
-        per_source: Dict[str, List[str]] = {}
-        candidates: List[Dict[str, str]] = []
-        for item in evidence:
-            page = crawled_by_url.get(item["url"])
-            if page is None:
-                continue
-            markdown = page.get("markdown") or ""
-            source = item.get("source") or _domain(item["url"])
-            if page.get("error") or not markdown.strip():
-                pages_failed += 1
-                # A failed crawl still leaves the snippet: keep it only when it
-                # describes friction, and label where it came from.
-                snippet_candidates = quote_candidates(item.get("snippet", ""), subject, limit=2)
-                if snippet_candidates:
-                    item["method"] = "search_snippet"
-                    per_source[item["url"]] = snippet_candidates
+            pages = await _crawl_pages(crawl_targets(fresh, MAX_PAGES))
+            pages_attempted += len(pages)
+            crawled_by_url = {page["url"]: page for page in pages}
+            for item in fresh:
+                page = crawled_by_url.get(item["url"])
+                if page is None:
+                    continue
+                markdown = page.get("markdown") or ""
+                source = item.get("source") or _domain(item["url"])
+                if page.get("error") or not markdown.strip():
+                    pages_failed += 1
+                    # A failed crawl still leaves the snippet: keep it only when
+                    # it describes friction, and label where it came from.
+                    snippet_candidates = quote_candidates(
+                        item.get("snippet", ""), subject, limit=2
+                    )
+                    if snippet_candidates:
+                        item["method"] = "search_snippet"
+                        per_source[item["url"]] = snippet_candidates
+                        candidates.extend(
+                            {"text": text, "url": item["url"], "source": source}
+                            for text in snippet_candidates
+                        )
+                    continue
+                pages_crawled += 1
+                method = str(page.get("method") or "http_fetch")
+                if method not in methods:
+                    methods.append(method)
+                item["crawled"] = True
+                item["method"] = method
+                item["page_chars"] = len(markdown)
+                page_candidates = quote_candidates(markdown, subject)
+                if page_candidates:
+                    per_source[item["url"]] = page_candidates
                     candidates.extend(
                         {"text": text, "url": item["url"], "source": source}
-                        for text in snippet_candidates
+                        for text in page_candidates
                     )
-                continue
-            pages_crawled += 1
-            method = str(page.get("method") or "http_fetch")
-            if method not in methods:
-                methods.append(method)
-            item["crawled"] = True
-            item["method"] = method
-            item["page_chars"] = len(markdown)
-            page_candidates = quote_candidates(markdown, subject)
-            if page_candidates:
-                per_source[item["url"]] = page_candidates
-                candidates.extend(
-                    {"text": text, "url": item["url"], "source": source}
-                    for text in page_candidates
-                )
 
-        # Select step: Qdrant ranks the whole scan's passages against the brief,
-        # then first-person friction wins the top of the list.
+            # First-person channels hand back the page's own words.
+            round_complaints = 0
+            for items in complaint_results:
+                for item in items:
+                    url = item["url"]
+                    if url in seen_urls:
+                        continue
+                    seen_urls.add(url)
+                    complaints_read += 1
+                    round_complaints += 1
+                    if item["method"] not in methods:
+                        methods.append(item["method"])
+                    quotes_found = _passages_from_text(item.pop("text"), subject, limit=3)
+                    entry = {**item, "crawled": True}
+                    evidence.append(entry)
+                    if quotes_found:
+                        per_source[url] = quotes_found
+                        candidates.extend(
+                            {"text": text, "url": url, "source": entry["source"]}
+                            for text in quotes_found
+                        )
+
+            first_person_passages = sum(
+                1 for candidate in candidates if _is_first_person(candidate["text"])
+            )
+            enough = first_person_passages >= MIN_FIRST_PERSON
+            last_round = round_index == min(len(plan), MAX_ROUNDS) - 1
+            rounds.append(
+                {
+                    "round": round_index + 1,
+                    "web_queries": list(step["web"]),
+                    "complaint_queries": list(step["complaints"])
+                    if complaints_available
+                    else [],
+                    "web_results": len(fresh),
+                    "complaints_read": round_complaints,
+                    "passages": len(candidates),
+                    "first_person_passages": first_person_passages,
+                    "decision": "enough first-person evidence"
+                    if enough
+                    else ("reformulated" if not last_round else "stopped: round limit"),
+                }
+            )
+            if enough or last_round:
+                break
+
+        # Index + retrieve: Qdrant ranks every passage against the brief, with
+        # the project's embedder, then first-person friction wins the top.
         if candidates:
-            similarities = brief_similarity(candidates, subject)
-            vector_store = "qdrant" if similarities else "lexical"
+            similarities, index_info = rank_passages(candidates, subject)
+            vector_store = str(index_info.get("vector_store") or "lexical")
+            embedder_name = str(index_info.get("embedder") or "none")
+            dimension = int(index_info.get("dimension") or 0)
             ranked = rank_quotes(candidates, subject, similarities)
             quotes = [candidate["text"] for candidate in ranked]
             for item in evidence:
@@ -778,21 +940,36 @@ async def draft_customer_profile(
                 if own:
                     item["quotes"] = own[:QUOTES_PER_SOURCE]
                     item["quote"] = own[0]
+                    item["first_person"] = any(_is_first_person(text) for text in own)
 
+    first_person_quotes = sum(1 for quote in quotes if _is_first_person(quote))
     draft = build_draft(
         brief,
         evidence,
         web_search_available,
         quotes=quotes,
         pages_crawled=pages_crawled,
+        first_person_quotes=first_person_quotes,
     )
     grounded = bool(draft.pop("grounded", False))
     used_web = bool(evidence)
 
-    if quotes and pages_crawled:
+    if quotes and (pages_crawled or complaints_read):
+        read: List[str] = []
+        if pages_crawled:
+            read.append(f"{pages_crawled} crawled page{'s' if pages_crawled != 1 else ''}")
+        if complaints_read:
+            read.append(
+                f"{complaints_read} first-person post{'s' if complaints_read != 1 else ''}"
+            )
+        spoken = (
+            f", {first_person_quotes} in the customer's own words"
+            if first_person_quotes
+            else ""
+        )
         note = (
-            f"Read {pages_crawled} crawled page{'s' if pages_crawled != 1 else ''} and "
-            f"quoted {len(quotes)} friction sentence{'s' if len(quotes) != 1 else ''}. "
+            f"Read {' and '.join(read)} and quoted {len(quotes)} friction "
+            f"sentence{'s' if len(quotes) != 1 else ''}{spoken}. "
             "Nothing is saved until you approve."
         )
     elif quotes:
@@ -838,14 +1015,20 @@ async def draft_customer_profile(
         "web_search_available": web_search_available,
         "inspiration": INSPIRATION_URL,
         "note": note,
-        # The agentic RAG trace: what was retrieved, crawled and quoted.
+        # The agentic RAG trace: what was planned, retrieved, embedded and quoted.
         "retrieval": {
             "queries": queries,
             "pages_attempted": pages_attempted,
             "pages_crawled": pages_crawled,
             "pages_failed": pages_failed,
+            "complaints_read": complaints_read,
             "quotes": len(quotes),
+            "first_person_quotes": first_person_quotes,
             "crawl_methods": methods,
             "vector_store": vector_store,
+            "embedder": embedder_name,
+            "dimension": dimension,
+            "passages": len(candidates),
+            "rounds": rounds,
         },
     }

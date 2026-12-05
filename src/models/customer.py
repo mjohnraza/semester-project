@@ -16,6 +16,8 @@ class CustomerEvidence(BaseModel):
     quotes: List[str] = Field(default_factory=list)
     source: Optional[str] = Field(default=None, max_length=200)
     method: Optional[str] = Field(default=None, max_length=40)
+    # True when the quote is the customer speaking, not a writer about them.
+    first_person: bool = False
 
 
 class CustomerProfileCreate(BaseModel):

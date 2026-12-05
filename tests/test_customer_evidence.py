@@ -9,6 +9,11 @@ from src.research.customer_draft import quotes_from_text
 
 BRIEF = "Make a customer profile for freelance designers who hate invoicing"
 
+
+async def _no_complaints(query: str, limit: int = 4):
+    """These tests are about crawled pages, not the first-person channels."""
+    return []
+
 # A page with real friction, one marketing pitch and one heading-shaped question.
 PAGE = """
 # Invoicing for freelancers
@@ -87,6 +92,7 @@ def test_crawl_budget_spreads_across_domains():
 async def test_a_blocked_page_falls_back_to_a_labelled_snippet_quote(monkeypatch):
     monkeypatch.setattr(customer_draft.settings, "web_search_enabled", True)
     monkeypatch.setattr(customer_draft, "WebResearchAgent", lambda: _FakeFrictionSearch())
+    monkeypatch.setattr(customer_draft, "search_complaints", _no_complaints)
 
     async def rate_limited(url: str):
         raise RuntimeError("HTTP 429")
@@ -173,6 +179,7 @@ def test_quotes_skip_pitches_and_headings():
 async def test_crawl_grounds_the_profile_in_quotes(monkeypatch):
     monkeypatch.setattr(customer_draft.settings, "web_search_enabled", True)
     monkeypatch.setattr(customer_draft, "WebResearchAgent", lambda: _FakeSearch())
+    monkeypatch.setattr(customer_draft, "search_complaints", _no_complaints)
 
     async def fake_scrape(url: str):
         return {
@@ -208,6 +215,7 @@ async def test_crawl_grounds_the_profile_in_quotes(monkeypatch):
 async def test_unreadable_pages_are_reported_honestly(monkeypatch):
     monkeypatch.setattr(customer_draft.settings, "web_search_enabled", True)
     monkeypatch.setattr(customer_draft, "WebResearchAgent", lambda: _FakeSearch())
+    monkeypatch.setattr(customer_draft, "search_complaints", _no_complaints)
 
     async def failing(url: str):
         raise RuntimeError("HTTP 403")

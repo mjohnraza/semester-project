@@ -467,10 +467,10 @@ CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,h
 
 Asking the chat for a *customer profile* runs four steps, and nothing becomes a profile field without a quote behind it:
 
-1. **Retrieve** — two live searches for the persona (DuckDuckGo, or Firecrawl when `FIRECRAWL_API_KEY` is set).
-2. **Crawl** — up to six result pages across distinct domains are fetched (Firecrawl `/v1/scrape`, otherwise the guarded HTTP fetcher), so one rate-limited host cannot eat the budget.
-3. **Select** — every friction sentence on those pages goes into **Qdrant**, which ranks each passage against the brief; first-person complaints are then promoted, because *“I waste hours chasing invoices”* is the customer, while *“a friendly nudge resolves most late payments”* is a blog advising them.
-4. **Verify** — a sentence must carry two friction signals, no sales copy and no how-to framing to be quoted; each source shows its quotes and how it was fetched. When the crawl yields nothing usable the artifact says the fields are hypotheses instead of dressing them up as evidence.
+1. **Plan** — two rounds of queries are derived from the brief: the pain itself, plus a complaint query and first-person phrasings of it.
+2. **Retrieve** — those queries run in parallel against two kinds of source. Web search (DuckDuckGo, or Firecrawl when `FIRECRAWL_API_KEY` is set) returns pages that are then crawled — up to eight across distinct domains, so one rate-limited host cannot eat the budget. Alongside it, the keyless first-person channels in `src/research/complaint_sources.py` return text written by the person in the situation: **Hacker News** comments (Algolia), **Stack Exchange** questions (freelancing, workplace) and **GitHub issues**.
+3. **Index and retrieve again** — every friction sentence from every source is embedded with the project's own backend (`EMBEDDING_BACKEND` / `EMBEDDING_MODEL`: sentence-transformers, 384 dense dimensions for all-MiniLM-L6-v2, or the TF-IDF vectorizer fitted on the scan), stored in **Qdrant** in a collection named per dimension, and queried against the brief. If fewer than two passages are first-person, the agent *reformulates and runs a second round* instead of returning blog advice. The trace lists every round, its queries and its decision.
+4. **Verify** — a sentence must carry friction language, no sales copy, no how-to framing and no template placeholders to be quoted; first-person friction is ranked first, second person next, and each source shows its quotes, whether they are the customer's own words, and how it was fetched. When the scan yields nothing usable the artifact says the fields are hypotheses instead of dressing them up as evidence.
 
 ### Qdrant setup ([qdrant.tech](https://qdrant.tech/), [llms.txt](https://qdrant.tech/llms.txt))
 
@@ -488,7 +488,7 @@ qcloud auth login
 qcloud cluster list
 ```
 
-Signing up for Cloud needs a human; everything after it is scriptable. Check a key with `curl -H "api-key: $QDRANT_API_KEY" "$QDRANT_URL"`. The stack only needs the two variables: the collection (`customer_evidence_quotes`) is created on the first scan, and points are keyed by a stable id so re-scanning the same sentence updates it instead of duplicating. If the cluster is unreachable the draft still returns, reports `retrieval.vector_store = "lexical"` and ranks by word overlap.
+Signing up for Cloud needs a human; everything after it is scriptable. Check a key with `curl -H "api-key: $QDRANT_API_KEY" "$QDRANT_URL"`. The stack only needs the two variables: a collection (`customer_evidence_quotes_<dimension>`) is created on the first scan so switching embedders never mixes vector spaces, and points are keyed by a stable id so re-scanning the same sentence updates it instead of duplicating. If the cluster or the model is unavailable the draft still returns, reports `retrieval.vector_store = "lexical"` with `embedder: "none"`, and ranks by word overlap.
 
 ### What is open source here
 

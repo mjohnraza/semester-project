@@ -152,9 +152,23 @@ export interface CustomerDraftEvidence {
   quote?: string;
   /** Every friction sentence this source contributed, best first. */
   quotes?: string[];
+  /** True when the quote is the customer speaking, not a writer about them. */
+  first_person?: boolean;
   crawled?: boolean;
   /** How the page was fetched: firecrawl_live or http_fetch. */
   method?: string;
+}
+
+export interface CustomerRetrievalRound {
+  round: number;
+  web_queries: string[];
+  complaint_queries: string[];
+  web_results: number;
+  complaints_read: number;
+  passages: number;
+  first_person_passages: number;
+  /** Why the agent stopped or went round again. */
+  decision: string;
 }
 
 export interface CustomerRetrievalTrace {
@@ -164,8 +178,17 @@ export interface CustomerRetrievalTrace {
   pages_failed: number;
   quotes: number;
   crawl_methods: string[];
+  /** First-person posts read from Hacker News, Stack Exchange and GitHub. */
+  complaints_read?: number;
+  /** Quotes that are the customer's own words. */
+  first_person_quotes?: number;
   /** How passages were ranked: qdrant (vector search) or lexical (fallback). */
   vector_store?: 'qdrant' | 'lexical' | 'none';
+  /** Which embedder produced the vectors. */
+  embedder?: string;
+  dimension?: number;
+  passages?: number;
+  rounds?: CustomerRetrievalRound[];
 }
 
 export interface CustomerProfileDraft {

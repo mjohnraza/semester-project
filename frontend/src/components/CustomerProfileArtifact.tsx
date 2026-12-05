@@ -14,6 +14,15 @@ import { Link } from 'react-router-dom';
 import { ShinyHeart } from './ShinyHeart';
 import type { CustomerDraftResponse } from '../types/api';
 
+const METHOD_LABELS: Record<string, string> = {
+  firecrawl_live: 'firecrawl',
+  http_fetch: 'http',
+  search_snippet: 'snippet',
+  hn_comment: 'hacker news',
+  stackexchange_question: 'stackexchange',
+  github_issue: 'github',
+};
+
 export type CustomerArtifactState =
   | 'researching'
   | 'ready'
@@ -109,16 +118,26 @@ export const CustomerProfileArtifact: React.FC<CustomerProfileArtifactProps> = (
                 {data.retrieval.quotes === 1 ? '' : 's'}
               </span>
             )}
+            {!!data?.retrieval?.first_person_quotes && (
+              <span
+                className="tag tag-success"
+                title="Quotes written by the customer, not about them"
+              >
+                {data.retrieval.first_person_quotes} in their words
+              </span>
+            )}
             {data?.retrieval?.vector_store && data.retrieval.vector_store !== 'none' && (
               <span
                 className="tag tag-muted"
                 title={
                   data.retrieval.vector_store === 'qdrant'
-                    ? 'Sentences ranked by Qdrant vector search, open source'
+                    ? `Sentences embedded with ${data.retrieval.embedder || 'the project embedder'} and ranked by Qdrant`
                     : 'Qdrant unavailable — ranked lexically instead'
                 }
               >
-                {data.retrieval.vector_store === 'qdrant' ? 'qdrant ranked' : 'lexical rank'}
+                {data.retrieval.vector_store === 'qdrant'
+                  ? `qdrant · ${data.retrieval.embedder || 'dense'}`
+                  : 'lexical rank'}
               </span>
             )}
             <a
@@ -139,10 +158,10 @@ export const CustomerProfileArtifact: React.FC<CustomerProfileArtifactProps> = (
               <div>
                 <strong>Searching, crawling and quoting the customer’s pain</strong>
                 <p className="small" style={{ margin: '4px 0 0' }}>
-                  Retrieving public results, crawling the top pages with Firecrawl (guarded HTTP
-                  fetch when unconfigured), then ranking every friction sentence through Qdrant
-                  (open source, in-process when no cluster is set) so first-person complaints
-                  come first. Nothing is saved yet.
+                  Planning two rounds of queries, reading Hacker News, Stack Exchange and GitHub
+                  posts (first-person) alongside crawled pages, then embedding every friction
+                  sentence with the project’s model and ranking them in Qdrant so the customer’s
+                  own words come first. Nothing is saved yet.
                 </p>
               </div>
             </div>
@@ -210,18 +229,18 @@ export const CustomerProfileArtifact: React.FC<CustomerProfileArtifactProps> = (
                       >
                         <span className="mono small">
                           {item.source}
-                          {item.method
-                            ? ` · ${
-                                item.method === 'firecrawl_live'
-                                  ? 'firecrawl'
-                                  : item.method === 'search_snippet'
-                                    ? 'snippet'
-                                    : 'http'
-                              }`
+                          {item.method ? ` · ${METHOD_LABELS[item.method] ?? item.method}` : ''}
+                          {/* Say which text is shown: a quote, the search snippet
+                              when a crawled page yielded none, or the post body
+                              for the first-person channels. */}
+                          {!item.quotes?.length && !item.quote
+                            ? item.method === 'hn_comment' ||
+                              item.method === 'stackexchange_question' ||
+                              item.method === 'github_issue'
+                              ? ' · post'
+                              : ' · snippet'
                             : ''}
-                          {/* Say which text is shown: a quote from the page, or
-                              the search snippet when the page yielded none. */}
-                          {!item.quotes?.length && !item.quote ? ' · snippet' : ''}
+                          {item.first_person ? ' · their words' : ''}
                         </span>
                         <strong className="small">{item.title}</strong>
                         {(() => {

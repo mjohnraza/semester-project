@@ -1,4 +1,4 @@
-"""Quote selection prefers the customer's own words, and Qdrant ranks the scan."""
+"""Quote selection prefers the customer's own words; the loop is agentic."""
 from __future__ import annotations
 
 import pytest
@@ -26,6 +26,12 @@ Clients pay late because nobody chases the overdue balance until the quarter end
 I copy the same client details into three tools and rebuild them by hand each month.
 We waste hours reconciling payments at the end of every month.
 My reminders go out late because the spreadsheet is out of date by then.
+"""
+
+SECOND_PAGE = """
+I hate asking clients for money, so my invoices sit unsent for weeks.
+The admin around invoicing costs me a whole day every month.
+Clients pay late and I spend hours chasing them over email.
 """
 
 
@@ -60,9 +66,39 @@ def test_rank_quotes_puts_first_person_first():
     assert ranked[0]["text"].startswith("I chase late invoices")
 
 
-def test_qdrant_ranks_passages_against_the_brief():
+def test_embedder_uses_the_project_backend():
+    from src.research import evidence_index
+
+    embedder = evidence_index.build_embedder(
+        ["I hate invoicing clients who pay late.", "Late payment chasing is tiresome."]
+    )
+
+    if evidence_index.SentenceTransformer is not None and embedder.name == "sentence-transformers":
+        assert embedder.dimension == 384
+        vector = embedder.encode_one("invoice")
+        assert len(vector) == 384
+        assert abs(sum(value * value for value in vector) - 1.0) < 1e-3
+    else:
+        # No dense model on this machine: TF-IDF over the scan, still a real
+        # vector space and still reported honestly.
+        assert embedder.name == "tfidf"
+        assert embedder.dimension > 0
+
+
+def test_embedder_falls_back_to_tfidf_when_dense_is_unavailable(monkeypatch):
+    from src.research import evidence_index
+
+    monkeypatch.setattr(evidence_index, "SentenceTransformer", None)
+    embedder = evidence_index.build_embedder(["one passage about invoices", "another about clients"])
+
+    assert embedder.name == "tfidf"
+    assert embedder.dimension > 0
+    assert len(embedder.encode_one("invoice")) == embedder.dimension
+
+
+def test_rank_passages_scores_through_qdrant():
     pytest.importorskip("qdrant_client")
-    from src.research.evidence_index import brief_similarity
+    from src.research.evidence_index import rank_passages
 
     passages = [
         {
@@ -77,13 +113,17 @@ def test_qdrant_ranks_passages_against_the_brief():
         },
     ]
 
-    scores = brief_similarity(passages, "freelance designers who hate invoicing")
+    scores, info = rank_passages(passages, "freelance designers who hate invoicing")
 
+    assert info["vector_store"] == "qdrant"
+    assert info["embedder"] in {"sentence-transformers", "tfidf"}
+    assert info["dimension"] > 0
     assert scores
-    assert (
-        scores["I waste hours chasing late invoices every month."]
-        > scores["Our office plant needs watering on Tuesdays."]
-    )
+    if info["embedder"] == "sentence-transformers":
+        assert (
+            scores["I waste hours chasing late invoices every month."]
+            > scores["Our office plant needs watering on Tuesdays."]
+        )
 
 
 class _Search:
@@ -94,11 +134,22 @@ class _Search:
         ]
 
 
-SECOND_PAGE = """
-I hate asking clients for money, so my invoices sit unsent for weeks.
-The admin around invoicing costs me a whole day every month.
-Clients pay late and I spend hours chasing them over email.
+# Third-person prose only: nothing here is the customer speaking, so the agent
+# has to go round again looking for first-person complaints.
+THIRD_PERSON_PAGE = """
+Freelance designers waste six hours every month rebuilding the same invoice in spreadsheets.
+Clients pay late because nobody chases the overdue balance until the quarter ends.
 """
+
+
+async def _third_scrape(url: str):
+    return {
+        "url": url,
+        "markdown": THIRD_PERSON_PAGE,
+        "metadata": {"title": "Invoicing for freelancers"},
+        "source": "http_fetch",
+        "timestamp": "2026-12-05T00:00:00+00:00",
+    }
 
 
 async def _scrape(url: str):
@@ -111,20 +162,95 @@ async def _scrape(url: str):
     }
 
 
+async def _no_complaints(query: str, limit: int = 4):
+    return []
+
+
+def _complaints(*texts: str):
+    """A fake first-person channel: Hacker News comments written by the customer."""
+
+    async def search(query: str, limit: int = 4):
+        return [
+            {
+                "title": "Ask HN: how do you handle invoicing?",
+                "url": f"https://news.ycombinator.com/item?id={index}",
+                "snippet": text[:400],
+                "text": text,
+                "source": "news.ycombinator.com",
+                "method": "hn_comment",
+            }
+            for index, text in enumerate(texts)
+        ]
+
+    return search
+
+
 @pytest.mark.asyncio
 async def test_scan_reports_qdrant_and_quotes_more_than_one_sentence(monkeypatch):
     pytest.importorskip("qdrant_client")
     monkeypatch.setattr(customer_draft.settings, "web_search_enabled", True)
     monkeypatch.setattr(customer_draft, "WebResearchAgent", lambda: _Search())
     monkeypatch.setattr(customer_draft.crawler, "scrape_url", _scrape)
+    monkeypatch.setattr(customer_draft, "search_complaints", _no_complaints)
 
     result = await customer_draft.draft_customer_profile(BRIEF, use_web_search=True)
 
-    assert result["retrieval"]["vector_store"] == "qdrant"
-    assert result["retrieval"]["quotes"] > 2
+    retrieval = result["retrieval"]
+    assert retrieval["vector_store"] == "qdrant"
+    assert retrieval["embedder"] in {"sentence-transformers", "tfidf"}
+    assert retrieval["dimension"] > 0
+    assert retrieval["passages"] > 0
+    assert retrieval["quotes"] > 2
     quoted = [quote for item in result["evidence"] for quote in item.get("quotes") or []]
     assert len(quoted) > 2
     assert all(item.get("quote") for item in result["evidence"])
+
+
+@pytest.mark.asyncio
+async def test_first_person_complaints_lead_the_profile(monkeypatch):
+    monkeypatch.setattr(customer_draft.settings, "web_search_enabled", True)
+    monkeypatch.setattr(customer_draft, "WebResearchAgent", lambda: _Search())
+    monkeypatch.setattr(customer_draft.crawler, "scrape_url", _scrape)
+    monkeypatch.setattr(
+        customer_draft,
+        "search_complaints",
+        _complaints(
+            "I hate invoicing clients who pay late, and I waste hours chasing them every month.",
+            "I spend every Friday rebuilding invoices in a spreadsheet instead of designing.",
+        ),
+    )
+
+    result = await customer_draft.draft_customer_profile(BRIEF, use_web_search=True)
+
+    retrieval = result["retrieval"]
+    assert retrieval["complaints_read"] == 2
+    assert retrieval["first_person_quotes"] >= 2
+    assert result["draft"]["pain_points"][0].startswith("I hate invoicing")
+    assert any(item.get("method") == "hn_comment" for item in result["evidence"])
+    assert all(
+        item.get("first_person")
+        for item in result["evidence"]
+        if item.get("method") == "hn_comment" and item.get("quotes")
+    )
+    # Enough first-person evidence means no second round.
+    assert len(retrieval["rounds"]) == 1
+    assert retrieval["rounds"][0]["decision"] == "enough first-person evidence"
+
+
+@pytest.mark.asyncio
+async def test_agent_reformulates_when_first_person_evidence_is_thin(monkeypatch):
+    monkeypatch.setattr(customer_draft.settings, "web_search_enabled", True)
+    monkeypatch.setattr(customer_draft, "WebResearchAgent", lambda: _Search())
+    monkeypatch.setattr(customer_draft.crawler, "scrape_url", _third_scrape)
+    monkeypatch.setattr(customer_draft, "search_complaints", _no_complaints)
+
+    result = await customer_draft.draft_customer_profile(BRIEF, use_web_search=True)
+
+    rounds = result["retrieval"]["rounds"]
+    assert len(rounds) == customer_draft.MAX_ROUNDS
+    assert rounds[0]["decision"] == "reformulated"
+    assert rounds[0]["complaint_queries"]
+    assert rounds[1]["decision"] in {"enough first-person evidence", "stopped: round limit"}
 
 
 @pytest.mark.asyncio
@@ -132,7 +258,8 @@ async def test_missing_vector_store_falls_back_to_lexical_ranking(monkeypatch):
     monkeypatch.setattr(customer_draft.settings, "web_search_enabled", True)
     monkeypatch.setattr(customer_draft, "WebResearchAgent", lambda: _Search())
     monkeypatch.setattr(customer_draft.crawler, "scrape_url", _scrape)
-    monkeypatch.setattr(customer_draft, "brief_similarity", lambda passages, brief: {})
+    monkeypatch.setattr(customer_draft, "search_complaints", _no_complaints)
+    monkeypatch.setattr(customer_draft, "rank_passages", lambda passages, query: ({}, {}))
 
     result = await customer_draft.draft_customer_profile(BRIEF, use_web_search=True)
 

@@ -1,59 +1,105 @@
-"""Qdrant-backed passage retrieval for the customer-research loop.
+"""Dense passage retrieval over crawled evidence, served by Qdrant.
 
-Qdrant (https://qdrant.tech/) is the open-source vector search engine used here
-to rank the sentences collected from crawled pages *against the brief* before
-any of them can become a profile field. Setup follows https://qdrant.tech/llms.txt:
+Embeddings are the project's own, not a bespoke hash: the same backends as
+catalog retrieval (``src/retrieval/vector_store.py``) are used here —
+``sentence-transformers`` (``EMBEDDING_MODEL``, 384 dense dimensions for
+all-MiniLM-L6-v2) when it is installed, otherwise the TF-IDF vectorizer fitted
+on the scan's passages. The chosen backend and dimension travel back in the
+trace so the UI never claims dense semantics it did not get.
 
-* ``QDRANT_URL`` + ``QDRANT_API_KEY`` point at a Qdrant cluster (REST/gRPC over
-  HTTPS with the ``api-key`` header) or a self-hosted instance;
-* with neither variable set the client runs Qdrant's local mode (``:memory:``),
-  the same engine embedded in the Python process — no Docker, no server and no
-  network call, so the retrieval step works on a laptop and in tests.
-
-Vectors come from a deterministic feature-hashing embedder (no model download),
-so the ranking is reproducible offline. Every failure — missing client, dead
-cluster, bad key — degrades to the lexical ranking the draft already had
-instead of failing the research.
+Qdrant (https://qdrant.tech/, Apache-2.0, setup per https://qdrant.tech/llms.txt)
+stores those vectors: ``QDRANT_URL`` + ``QDRANT_API_KEY`` for a cluster, and
+Qdrant's in-process ``:memory:`` mode when neither is set. A collection is
+created per vector dimension, so switching embedders never mixes spaces. Any
+failure degrades to the lexical ranking and reports itself.
 """
 from __future__ import annotations
 
-import hashlib
 import logging
-import math
-import re
 import uuid
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
 
 from src.config import settings
 
 logger = logging.getLogger(__name__)
 
-# Small on purpose: the hashing embedder trades vocabulary size for zero setup.
-VECTOR_SIZE = 256
-_WORD = re.compile(r"[a-z][a-z'-]{2,}")
-_SUFFIXES = ("ing", "ed", "es", "s")
+try:  # pragma: no cover - optional dependency
+    from sentence_transformers import SentenceTransformer  # type: ignore
+except Exception:  # noqa: BLE001 - optional import
+    SentenceTransformer = None  # type: ignore
+
+_MODEL_CACHE: Dict[str, Any] = {}
 
 
-def _stem(token: str) -> str:
-    """Crude suffix strip so invoice/invoices/invoicing share one bucket."""
-    if token.endswith("'s"):
-        token = token[:-2]
-    for suffix in _SUFFIXES:
-        if token.endswith(suffix) and len(token) - len(suffix) >= 4:
-            return token[: -len(suffix)]
-    return token
+class Embedder:
+    """A fitted text embedder: sentence-transformers, else TF-IDF."""
+
+    def __init__(self, name: str, dimension: int, encoder: Any = None, vectorizer: Any = None):
+        self.name = name
+        self.dimension = dimension
+        self._encoder = encoder
+        self._vectorizer = vectorizer
+
+    def encode(self, texts: Iterable[str]) -> List[List[float]]:
+        items = [text or "" for text in texts]
+        if not items:
+            return []
+        if self._encoder is not None:
+            vectors = self._encoder.encode(items, normalize_embeddings=True)
+            return [list(map(float, vector)) for vector in np.asarray(vectors)]
+        matrix = self._vectorizer.transform(items)
+        return [list(map(float, row)) for row in matrix.toarray()]
+
+    def encode_one(self, text: str) -> List[float]:
+        return self.encode([text])[0]
 
 
-def embed(text: str) -> List[float]:
-    """Deterministic hashing vector; the same text always embeds identically."""
-    vector = [0.0] * VECTOR_SIZE
-    for token in (_stem(word) for word in _WORD.findall((text or "").lower())):
-        digest = hashlib.blake2b(token.encode("utf-8"), digest_size=8).digest()
-        bucket = int.from_bytes(digest[:4], "big") % VECTOR_SIZE
-        sign = 1.0 if digest[4] % 2 else -1.0
-        vector[bucket] += sign
-    norm = math.sqrt(sum(value * value for value in vector)) or 1.0
-    return [value / norm for value in vector]
+def _dense_encoder() -> Optional[Any]:
+    """Load ``EMBEDDING_MODEL`` once per process, offline first."""
+    if SentenceTransformer is None:
+        return None
+    model_name = settings.embedding_model
+    if model_name in _MODEL_CACHE:
+        return _MODEL_CACHE[model_name]
+    try:
+        try:
+            encoder = SentenceTransformer(model_name, local_files_only=True)
+        except Exception:  # noqa: BLE001 - not cached yet, allow a download
+            encoder = SentenceTransformer(model_name)
+    except Exception as exc:  # noqa: BLE001 - no model on this machine
+        logger.warning("Embedding model '%s' unavailable (%s); using TF-IDF.", model_name, exc)
+        return None
+    _MODEL_CACHE[model_name] = encoder
+    return encoder
+
+
+def build_embedder(corpus: List[str]) -> Embedder:
+    """Fit the configured embedding backend on the scan's own passages."""
+    configured = (settings.embedding_backend or "auto").strip().lower()
+    if configured not in {"tfidf", "auto", "sentence-transformers", "dense"}:
+        logger.warning("Unknown EMBEDDING_BACKEND '%s'; using tfidf.", configured)
+        configured = "tfidf"
+
+    if configured != "tfidf":
+        encoder = _dense_encoder()
+        if encoder is not None:
+            getter = getattr(encoder, "get_embedding_dimension", None) or (
+                encoder.get_sentence_embedding_dimension
+            )
+            dimension = int(getter() or 384)
+            return Embedder("sentence-transformers", dimension, encoder=encoder)
+
+    vectorizer = TfidfVectorizer(
+        ngram_range=(1, 2),
+        sublinear_tf=True,
+        stop_words="english",
+        max_features=5000,
+    )
+    matrix = vectorizer.fit_transform(corpus or [""])
+    return Embedder("tfidf", int(matrix.shape[1]), vectorizer=vectorizer)
 
 
 def _point_id(scan_id: str, text: str) -> int:
@@ -63,12 +109,14 @@ def _point_id(scan_id: str, text: str) -> int:
 
 
 class EvidenceIndex:
-    """A scan-scoped Qdrant collection of candidate friction passages."""
+    """A scan-scoped Qdrant collection of candidate passages."""
 
-    def __init__(self, collection: Optional[str] = None) -> None:
+    def __init__(self, dimension: int, collection: Optional[str] = None) -> None:
         from qdrant_client import QdrantClient  # lazy: optional dependency
 
-        self.collection = collection or settings.qdrant_collection
+        self.dimension = dimension
+        base = collection or settings.qdrant_collection
+        self.collection = f"{base}_{dimension}"
         self.mode = "cloud" if settings.qdrant_url else "local"
         if settings.qdrant_url:
             self._client = QdrantClient(
@@ -91,11 +139,10 @@ class EvidenceIndex:
             self._client.create_collection(
                 collection_name=self.collection,
                 vectors_config=models.VectorParams(
-                    size=VECTOR_SIZE, distance=models.Distance.COSINE
+                    size=self.dimension, distance=models.Distance.COSINE
                 ),
             )
         if self.mode == "cloud":
-            # Filtering per scan needs the payload index on a live cluster.
             try:
                 self._client.create_payload_index(
                     self.collection, field_name="scan_id", field_schema="keyword"
@@ -104,42 +151,52 @@ class EvidenceIndex:
                 pass
         self._ready = True
 
-    def index(self, passages: Iterable[Dict[str, Any]], scan_id: str) -> int:
-        """Upsert one scan's passages. Returns how many points were written."""
+    def index(
+        self, passages: List[Dict[str, str]], scan_id: str, embedder: Embedder
+    ) -> int:
         from qdrant_client import models
 
         self._ensure()
-        points: List[Any] = []
+        texts: List[str] = []
         seen: set[str] = set()
         for passage in passages:
             text = (passage.get("text") or "").strip()
             if not text or text in seen:
                 continue
             seen.add(text)
-            points.append(
-                models.PointStruct(
-                    id=_point_id(scan_id, text),
-                    vector=embed(text),
-                    payload={
-                        "text": text[:1000],
-                        "url": (passage.get("url") or "")[:1000],
-                        "source": (passage.get("source") or "")[:200],
-                        "scan_id": scan_id,
-                    },
-                )
+            texts.append(text)
+        if not texts:
+            return 0
+        vectors = embedder.encode(texts)
+        points = [
+            models.PointStruct(
+                id=_point_id(scan_id, text),
+                vector=vector,
+                payload={
+                    "text": text[:1200],
+                    "url": (passage.get("url") or "")[:1000],
+                    "source": (passage.get("source") or "")[:200],
+                    "method": (passage.get("method") or "")[:40],
+                    "scan_id": scan_id,
+                },
             )
-        if points:
-            self._client.upsert(self.collection, points=points)
+            for text, vector, passage in zip(
+                texts,
+                vectors,
+                [p for p in passages if (p.get("text") or "").strip()],
+            )
+        ]
+        self._client.upsert(self.collection, points=points)
         return len(points)
 
-    def search(self, query: str, scan_id: str, limit: int) -> Dict[str, float]:
-        """Return ``{passage text: similarity}`` for the passages nearest the query."""
+    def search(self, query: str, scan_id: str, limit: int, embedder: Embedder) -> Dict[str, float]:
+        """Return ``{passage text: cosine similarity}`` for the nearest passages."""
         from qdrant_client import models
 
         self._ensure()
         response = self._client.query_points(
             self.collection,
-            query=embed(query),
+            query=embedder.encode_one(query),
             query_filter=models.Filter(
                 must=[models.FieldCondition(key="scan_id", match=models.MatchValue(value=scan_id))]
             ),
@@ -153,19 +210,39 @@ class EvidenceIndex:
         }
 
 
-def brief_similarity(passages: List[Dict[str, str]], brief: str) -> Dict[str, float]:
-    """Score every passage against the brief through Qdrant.
+def rank_passages(
+    passages: List[Dict[str, str]], query: str
+) -> Tuple[Dict[str, float], Dict[str, Any]]:
+    """Score every passage against the query through Qdrant.
 
-    Empty dict means "no vector store available": the caller keeps its lexical
-    ordering and the draft reports ``vector_store: "lexical"``.
+    Returns ``(scores, info)``. Empty scores mean "no vector store available":
+    the caller keeps its lexical ordering and reports ``vector_store: lexical``.
     """
+    info: Dict[str, Any] = {
+        "vector_store": "lexical",
+        "embedder": "none",
+        "dimension": 0,
+        "passages": len(passages),
+        "mode": "none",
+    }
     if not settings.qdrant_enabled or not passages:
-        return {}
+        return {}, info
     try:
-        index = EvidenceIndex()
+        embedder = build_embedder([p.get("text") or "" for p in passages])
+        info.update(
+            {
+                "embedder": embedder.name,
+                "dimension": embedder.dimension,
+                "mode": "cloud" if settings.qdrant_url else "local",
+            }
+        )
+        index = EvidenceIndex(embedder.dimension)
         scan_id = uuid.uuid4().hex
-        index.index(passages, scan_id)
-        return index.search(brief, scan_id, limit=max(1, len(passages)))
+        info["indexed"] = index.index(passages, scan_id, embedder)
+        scores = index.search(query, scan_id, limit=max(1, len(passages)), embedder=embedder)
+        if scores:
+            info["vector_store"] = "qdrant"
+        return scores, info
     except Exception as exc:  # noqa: BLE001 - retrieval is an enhancement, not a dependency
         logger.info("Qdrant evidence retrieval unavailable, ranking lexically: %s", exc)
-        return {}
+        return {}, info
