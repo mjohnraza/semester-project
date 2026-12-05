@@ -35,7 +35,13 @@ import re
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
-from src.agents.web_researcher import WebResearchAgent
+from src.agents.customer_research_agent import CustomerResearchAgent
+from src.agents.draft_writer_agent import DraftWriterAgent
+
+# Backwards-compatible alias: existing tests and callers patch
+# ``customer_draft.WebResearchAgent``; the customer research specialist now
+# owns that role.
+WebResearchAgent = CustomerResearchAgent
 from src.config import settings
 from src.data.crawler import crawler
 from src.research.complaint_sources import search_complaints
@@ -1172,7 +1178,7 @@ async def draft_customer_profile(
                     item["first_person"] = any(_is_first_person(text) for text in own)
 
     first_person_quotes = sum(1 for quote in quotes if _is_first_person(quote))
-    draft = build_draft(
+    draft = DraftWriterAgent().write_draft(
         brief,
         evidence,
         web_search_available,

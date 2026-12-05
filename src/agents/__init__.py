@@ -3,6 +3,8 @@ from src.agents.state import AgentState
 from src.agents.base import BaseAgent
 from src.agents.requirement_analyzer import RequirementAnalysisAgent
 from src.agents.web_researcher import WebResearchAgent
+from src.agents.customer_research_agent import CustomerResearchAgent
+from src.agents.draft_writer_agent import DraftWriterAgent
 from src.agents.retrieval_agent import RetrievalAgent
 from src.agents.ranking_agent import RankingAgent
 from src.agents.verifier_agent import EvidenceVerificationAgent
@@ -14,6 +16,8 @@ __all__ = [
     "BaseAgent",
     "RequirementAnalysisAgent",
     "WebResearchAgent",
+    "CustomerResearchAgent",
+    "DraftWriterAgent",
     "RetrievalAgent",
     "RankingAgent",
     "EvidenceVerificationAgent",
