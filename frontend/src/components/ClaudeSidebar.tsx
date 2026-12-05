@@ -143,7 +143,7 @@ export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
     return () => window.clearInterval(timer);
   }, []);
 
-  const activeTitle = ROUTE_TITLES[location.pathname] || 'Agentic Studio';
+  const activeTitle = ROUTE_TITLES[location.pathname] || 'Your Next Digital Product';
   const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
 
   return (
@@ -156,11 +156,11 @@ export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
       <aside className={`claude-sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
         <div className="claude-sidebar-top">
           <div className="claude-brand-row">
-            <NavLink to="/" end className="claude-brand" title="Agentic Studio">
+            <NavLink to="/" end className="claude-brand" title="Your Next Digital Product">
               <span className="claude-mark">
                 <ClaudeMark size={16} />
               </span>
-              {!collapsed && <span className="claude-brand-name">Agentic Studio</span>}
+              {!collapsed && <span className="claude-brand-name">Your Next Digital Product</span>}
             </NavLink>
             <button
               type="button"
