@@ -253,10 +253,10 @@ export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
               </span>
             </div>
           )}
-          {!collapsed && health?.integrations && health.integrations.length > 0 && (
+          {!collapsed && health?.integrations && health.integrations.filter((item) => item.state !== 'idle').length > 0 && (
             <div className="claude-stack-card" aria-label="Agent stack status">
               <span className="claude-section-label">Agent stack</span>
-              {health.integrations.map((item) => (
+              {health.integrations.filter((item) => item.state !== 'idle').map((item) => (
                 <span
                   key={item.id}
                   className="claude-stack-row"
