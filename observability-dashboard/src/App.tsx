@@ -126,7 +126,7 @@ const DashboardShell: React.FC<{ children: React.ReactNode }> = ({ children }) =
 };
 
 export const App: React.FC = () => (
-  <BrowserRouter basename={import.meta.env.BASE_URL}>
+  <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
     <DashboardShell>
       <Routes>
         <Route path="/" element={<OverviewPage />} />
