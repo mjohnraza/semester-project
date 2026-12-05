@@ -556,10 +556,10 @@ async def _measure_case(
             passed = bool(metric.is_successful())
             reason = metric.reason or "Measured."
             eval_model = str(metric.evaluation_model or model_name)
-            # If the LLM judge is unreliable (exception, 0.0 score, or below
-            # threshold), fall back to the deterministic metric for a robust score.
-            if metric.__name__ in _fallback_map and score < threshold:
-                raise RuntimeError(metric.reason or "below threshold")
+            # Fallback to the deterministic metric only when the LLM judge
+            # raises (e.g. invalid JSON, timeout, unreachable endpoint). A
+            # below-threshold score is reported as-is so the dashboard reflects
+            # real judge quality.
         except Exception as exc:
             logger.warning("DeepEval metric %s failed: %s", metric.__name__, exc)
             score = 0.0
