@@ -159,12 +159,25 @@ export interface CustomerDraftEvidence {
   method?: string;
 }
 
+export interface CustomerChannelStats {
+  /** Posts (or pages) this channel handed back for inspection. */
+  posts_read: number;
+  /** Posts that yielded at least one sentence passing the filter. */
+  posts_quoted: number;
+  /** Sentences that passed the filter. */
+  quotes_kept: number;
+  /** Sentences that survived ranking into the draft. */
+  quotes_in_draft: number;
+}
+
 export interface CustomerRetrievalRound {
   round: number;
   web_queries: string[];
   complaint_queries: string[];
   web_results: number;
   complaints_read: number;
+  /** What this round read and kept, per channel. */
+  channels?: Record<string, Partial<CustomerChannelStats>>;
   passages: number;
   first_person_passages: number;
   /** Why the agent stopped or went round again. */
@@ -180,6 +193,8 @@ export interface CustomerRetrievalTrace {
   crawl_methods: string[];
   /** First-person posts read from Hacker News, Stack Exchange and GitHub. */
   complaints_read?: number;
+  /** Per-channel tally: posts read, quotes kept, quotes used in the draft. */
+  channels?: Record<string, CustomerChannelStats>;
   /** Quotes that are the customer's own words. */
   first_person_quotes?: number;
   /** How passages were ranked: qdrant (vector search) or lexical (fallback). */

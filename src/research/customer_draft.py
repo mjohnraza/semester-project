@@ -278,6 +278,55 @@ _FRICTION_WORDS = (
 _COMMENT_MIN_CHARS = 25
 _COMMENT_MIN_WORDS = 5
 
+# Per-channel accounting, so a scan can say which source earned a quote. Web
+# pages are grouped as one channel rather than per domain: the decision this
+# supports is "did this channel pay off", and a scan reads a dozen blogs.
+_CHANNEL_OF_METHOD = {
+    "hn_comment": "hacker_news",
+    "stackexchange_question": "stack_exchange",
+    "github_issue": "github",
+}
+_CHANNEL_COUNTERS = ("posts_read", "posts_quoted", "quotes_kept", "quotes_in_draft")
+_CHANNEL_ROUND_COUNTERS = ("posts_read", "posts_quoted", "quotes_kept")
+
+
+def _channel_of(method: str) -> str:
+    """Which channel a source belongs to: one of the complaint feeds or web."""
+    return _CHANNEL_OF_METHOD.get((method or "").strip(), "web")
+
+
+def _new_channel_stats() -> Dict[str, Dict[str, int]]:
+    return {
+        name: {counter: 0 for counter in _CHANNEL_COUNTERS}
+        for name in ("web", "hacker_news", "stack_exchange")
+    }
+
+
+def _bump_channel(
+    stats: Dict[str, Dict[str, int]], channel: str, counter: str, amount: int = 1
+) -> None:
+    bucket = stats.setdefault(channel, {name: 0 for name in _CHANNEL_COUNTERS})
+    bucket[counter] = bucket.get(counter, 0) + amount
+
+
+def _snapshot_channels(stats: Dict[str, Dict[str, int]]) -> Dict[str, Dict[str, int]]:
+    return {name: dict(values) for name, values in stats.items()}
+
+
+def _channel_delta(
+    stats: Dict[str, Dict[str, int]], before: Dict[str, Dict[str, int]]
+) -> Dict[str, Dict[str, int]]:
+    """What one round contributed, so a second round cannot hide a dead channel."""
+    delta: Dict[str, Dict[str, int]] = {}
+    for name, values in stats.items():
+        change = {
+            counter: values.get(counter, 0) - before.get(name, {}).get(counter, 0)
+            for counter in _CHANNEL_ROUND_COUNTERS
+        }
+        if any(change.values()):
+            delta[name] = change
+    return delta
+
 
 def _clean(text: str) -> str:
     return _WHITESPACE.sub(" ", (text or "").replace("\u2019", "'")).strip()
@@ -903,6 +952,7 @@ async def draft_customer_profile(
     complaints_read = 0
     complaints_quoted = 0
     persona_filtered = 0
+    channel_stats = _new_channel_stats()
     anchors = _persona_terms(subject)
     problem_terms = _keywords(subject)
     vector_store = "none"
@@ -919,6 +969,7 @@ async def draft_customer_profile(
         for round_index, step in enumerate(plan[:MAX_ROUNDS]):
             round_queries = list(step["web"]) + list(step["complaints"])
             queries.extend(round_queries)
+            round_start = _snapshot_channels(channel_stats)
 
             # Retrieve: web search and first-person channels in parallel.
             web_tasks = [agent.search(query, limit=6) for query in step["web"]]
@@ -974,11 +1025,21 @@ async def draft_customer_profile(
                         limit=2,
                         problem_terms=problem_terms,
                     )
+                    _bump_channel(channel_stats, "web", "posts_read")
                     if snippet_candidates:
                         item["method"] = "search_snippet"
                         per_source[item["url"]] = snippet_candidates
+                        _bump_channel(channel_stats, "web", "posts_quoted")
+                        _bump_channel(
+                            channel_stats, "web", "quotes_kept", len(snippet_candidates)
+                        )
                         candidates.extend(
-                            {"text": text, "url": item["url"], "source": source}
+                            {
+                                "text": text,
+                                "url": item["url"],
+                                "source": source,
+                                "channel": "web",
+                            }
                             for text in snippet_candidates
                         )
                     continue
@@ -993,6 +1054,7 @@ async def draft_customer_profile(
                         evidence.remove(item)
                     continue
                 pages_crawled += 1
+                _bump_channel(channel_stats, "web", "posts_read")
                 method = str(page.get("method") or "http_fetch")
                 if method not in methods:
                     methods.append(method)
@@ -1004,8 +1066,17 @@ async def draft_customer_profile(
                 )
                 if page_candidates:
                     per_source[item["url"]] = page_candidates
+                    _bump_channel(channel_stats, "web", "posts_quoted")
+                    _bump_channel(
+                        channel_stats, "web", "quotes_kept", len(page_candidates)
+                    )
                     candidates.extend(
-                        {"text": text, "url": item["url"], "source": source}
+                        {
+                            "text": text,
+                            "url": item["url"],
+                            "source": source,
+                            "channel": "web",
+                        }
                         for text in page_candidates
                     )
 
@@ -1025,6 +1096,8 @@ async def draft_customer_profile(
                         continue
                     complaints_read += 1
                     round_complaints += 1
+                    channel = _channel_of(item["method"])
+                    _bump_channel(channel_stats, channel, "posts_read")
                     if item["method"] not in methods:
                         methods.append(item["method"])
                     quotes_found = [
@@ -1040,8 +1113,15 @@ async def draft_customer_profile(
                     evidence.append(entry)
                     complaints_quoted += len(quotes_found)
                     per_source[url] = quotes_found
+                    _bump_channel(channel_stats, channel, "posts_quoted")
+                    _bump_channel(channel_stats, channel, "quotes_kept", len(quotes_found))
                     candidates.extend(
-                        {"text": text, "url": url, "source": entry["source"]}
+                        {
+                            "text": text,
+                            "url": url,
+                            "source": entry["source"],
+                            "channel": channel,
+                        }
                         for text in quotes_found
                     )
 
@@ -1059,6 +1139,7 @@ async def draft_customer_profile(
                     else [],
                     "web_results": len(fresh),
                     "complaints_read": round_complaints,
+                    "channels": _channel_delta(channel_stats, round_start),
                     "passages": len(candidates),
                     "first_person_passages": first_person_passages,
                     "decision": "enough first-person evidence"
@@ -1078,6 +1159,11 @@ async def draft_customer_profile(
             dimension = int(index_info.get("dimension") or 0)
             ranked = rank_quotes(candidates, subject, similarities)
             quotes = [candidate["text"] for candidate in ranked]
+            # Which channel actually survived the filter and the quote cap.
+            for candidate in ranked:
+                _bump_channel(
+                    channel_stats, str(candidate.get("channel") or "web"), "quotes_in_draft"
+                )
             for item in evidence:
                 own = [text for text in quotes if text in per_source.get(item["url"], [])]
                 if own:
@@ -1171,6 +1257,13 @@ async def draft_customer_profile(
             "pages_failed": pages_failed,
             "complaints_read": complaints_read,
             "complaints_quoted": complaints_quoted,
+            # Per-channel read/kept/used counts: the numbers that decide whether
+            # a channel earns its place in the scan.
+            "channels": {
+                name: values
+                for name, values in channel_stats.items()
+                if any(values.values())
+            },
             "persona_anchors": anchors,
             "persona_filtered": persona_filtered,
             "quotes": len(quotes),

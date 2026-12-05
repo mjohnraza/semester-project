@@ -150,6 +150,17 @@ export const CustomerProfileArtifact: React.FC<CustomerProfileArtifactProps> = (
             </a>
           </div>
 
+          {data?.retrieval?.channels && Object.keys(data.retrieval.channels).length > 0 && (
+            <div className="row-wrap small mono" style={{ gap: 12, opacity: 0.85 }}>
+              {Object.entries(data.retrieval.channels).map(([name, stats]) => (
+                <span key={name}>
+                  {name.replace(/_/g, ' ')}: {stats.posts_read} read ·{' '}
+                  {stats.quotes_kept} kept · {stats.quotes_in_draft} in draft
+                </span>
+              ))}
+            </div>
+          )}
+
           <pre className="artifact-prompt">{prompt}</pre>
 
           {state === 'researching' && (
@@ -158,8 +169,8 @@ export const CustomerProfileArtifact: React.FC<CustomerProfileArtifactProps> = (
               <div>
                 <strong>Searching, crawling and quoting the customer’s pain</strong>
                 <p className="small" style={{ margin: '4px 0 0' }}>
-                  Planning two rounds of queries, reading Hacker News, Stack Exchange and GitHub
-                  posts (first-person) alongside crawled pages, then embedding every friction
+                  Planning two rounds of queries, reading Hacker News comments and Stack Exchange
+                  questions (first-person) alongside crawled pages, then embedding every friction
                   sentence with the project’s model and ranking them in Qdrant so the customer’s
                   own words come first. Nothing is saved yet.
                 </p>
