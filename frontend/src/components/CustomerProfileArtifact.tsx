@@ -109,6 +109,18 @@ export const CustomerProfileArtifact: React.FC<CustomerProfileArtifactProps> = (
                 {data.retrieval.quotes === 1 ? '' : 's'}
               </span>
             )}
+            {data?.retrieval?.vector_store && data.retrieval.vector_store !== 'none' && (
+              <span
+                className="tag tag-muted"
+                title={
+                  data.retrieval.vector_store === 'qdrant'
+                    ? 'Sentences ranked by Qdrant vector search, open source'
+                    : 'Qdrant unavailable — ranked lexically instead'
+                }
+              >
+                {data.retrieval.vector_store === 'qdrant' ? 'qdrant ranked' : 'lexical rank'}
+              </span>
+            )}
             <a
               className="tag"
               href={data?.inspiration || 'https://bigideasdb.com/'}
@@ -128,8 +140,9 @@ export const CustomerProfileArtifact: React.FC<CustomerProfileArtifactProps> = (
                 <strong>Searching, crawling and quoting the customer’s pain</strong>
                 <p className="small" style={{ margin: '4px 0 0' }}>
                   Retrieving public results, crawling the top pages with Firecrawl (guarded HTTP
-                  fetch when unconfigured), then keeping only the sentences that describe friction
-                  so every field can cite its quote. Nothing is saved yet.
+                  fetch when unconfigured), then ranking every friction sentence through Qdrant
+                  (open source, in-process when no cluster is set) so first-person complaints
+                  come first. Nothing is saved yet.
                 </p>
               </div>
             </div>
@@ -206,13 +219,32 @@ export const CustomerProfileArtifact: React.FC<CustomerProfileArtifactProps> = (
                                     : 'http'
                               }`
                             : ''}
+                          {/* Say which text is shown: a quote from the page, or
+                              the search snippet when the page yielded none. */}
+                          {!item.quotes?.length && !item.quote ? ' · snippet' : ''}
                         </span>
                         <strong className="small">{item.title}</strong>
-                        {item.quote ? (
-                          <span className="small artifact-evidence-quote">“{item.quote}”</span>
-                        ) : (
-                          item.snippet && <span className="small">{item.snippet}</span>
-                        )}
+                        {(() => {
+                          const quotes = item.quotes?.length
+                            ? item.quotes
+                            : item.quote
+                              ? [item.quote]
+                              : [];
+                          if (quotes.length === 0) {
+                            return item.snippet ? (
+                              <span className="small">{item.snippet}</span>
+                            ) : null;
+                          }
+                          return (
+                            <span className="artifact-evidence-quotes">
+                              {quotes.map((sentence) => (
+                                <span key={sentence} className="small artifact-evidence-quote">
+                                  “{sentence}”
+                                </span>
+                              ))}
+                            </span>
+                          );
+                        })()}
                       </a>
                     ))}
                   </div>

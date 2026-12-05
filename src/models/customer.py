@@ -6,11 +6,14 @@ from pydantic import BaseModel, Field
 
 
 class CustomerEvidence(BaseModel):
-    """One crawled source behind a profile field, with the sentence it quotes."""
+    """One crawled source behind a profile field, with the sentences it quotes."""
 
     url: str = Field(..., min_length=4, max_length=1000)
     title: Optional[str] = Field(default=None, max_length=300)
     quote: Optional[str] = Field(default=None, max_length=1200)
+    # Every sentence this source contributed, best first. `quote` stays the
+    # primary one so older records and clients keep working.
+    quotes: List[str] = Field(default_factory=list)
     source: Optional[str] = Field(default=None, max_length=200)
     method: Optional[str] = Field(default=None, max_length=40)
 

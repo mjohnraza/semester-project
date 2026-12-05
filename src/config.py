@@ -188,6 +188,13 @@ class Settings(BaseSettings):
     firebase_customer_collection: str = "customer_profiles"
     insforge_anon_key: Optional[str] = None
     insforge_customer_table: str = "customer_profiles"
+    # Qdrant (open-source vector search, https://qdrant.tech/) ranks the crawled
+    # friction sentences against the brief. With no URL set the client runs
+    # Qdrant's local :memory: mode, so this works with no server at all.
+    qdrant_enabled: bool = True
+    qdrant_url: Optional[str] = None
+    qdrant_api_key: Optional[str] = None
+    qdrant_collection: str = "customer_evidence_quotes"
     asymptote_api_key: Optional[str] = None
     asymptote_base_url: str = "https://api.asymptotelabs.ai"
     agent_beacon_otlp_endpoint: Optional[str] = None

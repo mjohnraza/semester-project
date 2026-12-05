@@ -150,6 +150,8 @@ export interface CustomerDraftEvidence {
   source: string;
   /** Sentence quoted from the crawled page, when the page described friction. */
   quote?: string;
+  /** Every friction sentence this source contributed, best first. */
+  quotes?: string[];
   crawled?: boolean;
   /** How the page was fetched: firecrawl_live or http_fetch. */
   method?: string;
@@ -162,6 +164,8 @@ export interface CustomerRetrievalTrace {
   pages_failed: number;
   quotes: number;
   crawl_methods: string[];
+  /** How passages were ranked: qdrant (vector search) or lexical (fallback). */
+  vector_store?: 'qdrant' | 'lexical' | 'none';
 }
 
 export interface CustomerProfileDraft {

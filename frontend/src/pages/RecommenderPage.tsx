@@ -560,7 +560,7 @@ export const RecommenderPage: React.FC = () => {
         'research',
         'completed',
         data.retrieval?.quotes
-          ? `Crawled ${data.retrieval.pages_crawled} page${data.retrieval.pages_crawled === 1 ? '' : 's'} and quoted ${data.retrieval.quotes} friction sentence${data.retrieval.quotes === 1 ? '' : 's'}.`
+          ? `Crawled ${data.retrieval.pages_crawled} page${data.retrieval.pages_crawled === 1 ? '' : 's'} and quoted ${data.retrieval.quotes} friction sentence${data.retrieval.quotes === 1 ? '' : 's'} (${data.retrieval.vector_store === 'qdrant' ? 'qdrant ranked' : 'lexical rank'}).`
           : data.web_search_used
             ? `Read ${data.retrieval?.pages_crawled ?? 0} crawled page${(data.retrieval?.pages_crawled ?? 0) === 1 ? '' : 's'} from ${data.evidence.length} results; no friction quotes found.`
             : 'No usable live results; draft inferred from the prompt.',

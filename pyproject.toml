@@ -36,6 +36,7 @@ dependencies = [
     "langgraph>=1.0,<2",
     "langgraph-checkpoint-sqlite>=2,<4",
     "deepeval>=2.0.0",
+    "qdrant-client>=1.12",
 ]
 
 [project.optional-dependencies]

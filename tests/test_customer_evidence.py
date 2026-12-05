@@ -80,7 +80,7 @@ def test_crawl_budget_spreads_across_domains():
         "https://bigideasdb.com/0",
         "https://other.example/pain",
     ]
-    assert len(targets) == 4
+    assert len(targets) == min(len(items), customer_draft.MAX_PAGES)
 
 
 @pytest.mark.asyncio
@@ -136,6 +136,7 @@ def test_saved_profile_keeps_its_evidence():
                     "url": "https://a.example/invoicing",
                     "title": "Invoicing for freelancers",
                     "quote": "Clients pay late.",
+                    "quotes": ["Clients pay late."],
                     "source": "a.example",
                     "method": "http_fetch",
                 }
@@ -146,6 +147,7 @@ def test_saved_profile_keeps_its_evidence():
     profile = saved.json()["profile"]
     assert profile["evidence"][0]["quote"] == "Clients pay late."
     assert profile["evidence"][0]["url"] == "https://a.example/invoicing"
+    assert profile["evidence"][0]["quotes"] == ["Clients pay late."]
     client.delete(f"/api/customers/{profile['id']}")
 
 

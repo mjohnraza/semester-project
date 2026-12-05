@@ -403,6 +403,13 @@ FIREBASE_PROJECT_ID=
 FIREBASE_API_KEY=
 FIREBASE_CUSTOMER_COLLECTION=customer_profiles
 
+# Qdrant (open source): ranks crawled friction sentences by similarity to the brief.
+# Unset QDRANT_URL runs Qdrant in-process (:memory:), so no server is required.
+QDRANT_ENABLED=true
+QDRANT_URL=
+QDRANT_API_KEY=
+QDRANT_COLLECTION=customer_evidence_quotes
+
 # Retrieval
 EMBEDDING_BACKEND=auto
 EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
@@ -453,6 +460,49 @@ CRAWL_RATE_LIMIT_PER_MINUTE=10
 # CORS
 CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000
 ```
+
+---
+
+## 🧩 Customer evidence: an agentic RAG loop on Qdrant
+
+Asking the chat for a *customer profile* runs four steps, and nothing becomes a profile field without a quote behind it:
+
+1. **Retrieve** — two live searches for the persona (DuckDuckGo, or Firecrawl when `FIRECRAWL_API_KEY` is set).
+2. **Crawl** — up to six result pages across distinct domains are fetched (Firecrawl `/v1/scrape`, otherwise the guarded HTTP fetcher), so one rate-limited host cannot eat the budget.
+3. **Select** — every friction sentence on those pages goes into **Qdrant**, which ranks each passage against the brief; first-person complaints are then promoted, because *“I waste hours chasing invoices”* is the customer, while *“a friendly nudge resolves most late payments”* is a blog advising them.
+4. **Verify** — a sentence must carry two friction signals, no sales copy and no how-to framing to be quoted; each source shows its quotes and how it was fetched. When the crawl yields nothing usable the artifact says the fields are hypotheses instead of dressing them up as evidence.
+
+### Qdrant setup ([qdrant.tech](https://qdrant.tech/), [llms.txt](https://qdrant.tech/llms.txt))
+
+Qdrant is open source (Apache-2.0) and is used here as the vector store for those passages. Nothing is required to try it — the client runs Qdrant's own **local mode in-process** (`:memory:`) when `QDRANT_URL` is unset:
+
+```bash
+# 1. Self-hosted (no account): the same engine as a server
+docker run -p 6333:6333 -v "$(pwd)/data/qdrant:/qdrant/storage" qdrant/qdrant
+#    .env: QDRANT_URL=http://127.0.0.1:6333
+
+# 2. Qdrant Cloud: install the qcloud CLI, log in once in a browser, let it
+#    create the cluster and write QDRANT_URL + QDRANT_API_KEY into .env
+curl -fsSL https://raw.githubusercontent.com/qdrant/qcloud-cli/main/install.sh | sh
+qcloud auth login
+qcloud cluster list
+```
+
+Signing up for Cloud needs a human; everything after it is scriptable. Check a key with `curl -H "api-key: $QDRANT_API_KEY" "$QDRANT_URL"`. The stack only needs the two variables: the collection (`customer_evidence_quotes`) is created on the first scan, and points are keyed by a stable id so re-scanning the same sentence updates it instead of duplicating. If the cluster is unreachable the draft still returns, reports `retrieval.vector_store = "lexical"` and ranks by word overlap.
+
+### What is open source here
+
+| Component | Role | License |
+| --- | --- | --- |
+| This project | FastAPI + React recommendation app | MIT |
+| [Qdrant](https://qdrant.tech/) | Vector search over crawled evidence | Apache-2.0 |
+| FastAPI, Pydantic, uvicorn | API and models | MIT |
+| LangGraph / OpenTelemetry | Workflow engine, tracing | MIT / Apache-2.0 |
+| React, Vite | Front end | MIT |
+| scikit-learn, rank-bm25, numpy | Retrieval scoring | BSD-3-Clause / BSD / BSD |
+| sentence-transformers | Optional dense embeddings | Apache-2.0 |
+
+**Not** open source, and optional: Firecrawl (crawl/search API), Firebase/Firestore (profile mirror), InsForge, Harness Router, Asymptote, Sentry. Each is gated behind its own environment variable and the app works without all of them — the guarded local HTTP fetcher replaces Firecrawl, and the JSON store in `data/` is the source of truth.
 
 ---
 
