@@ -6,7 +6,9 @@ import {
   Cpu,
   ExternalLink,
   FileSearch,
+  HeartPulse,
   FlaskConical,
+  Layers,
   Moon,
   Repeat,
   Sun,
@@ -19,6 +21,8 @@ import { AuditPage } from './pages/AuditPage';
 import { LoraOpsPage } from './pages/LoraOpsPage';
 import { ImprovementLoopPage } from './pages/ImprovementLoopPage';
 import { AgentRunsPage } from './pages/AgentRunsPage';
+import { ChannelFunnelPage } from './pages/ChannelFunnelPage';
+import { IntegrationHealthPage } from './pages/IntegrationHealthPage';
 
 const OPS_LINKS = [
   { to: '/', label: 'Observability & Usage', icon: Activity, end: true },
@@ -28,6 +32,8 @@ const OPS_LINKS = [
   { to: '/lora', label: 'LoRA Telemetry', icon: Cpu },
   { to: '/loop', label: 'Improvement Loop', icon: Repeat },
   { to: '/runs', label: 'Agent Runs', icon: Workflow },
+  { to: '/funnel', label: 'Channel Funnel', icon: Layers },
+  { to: '/health', label: 'Integration Health', icon: HeartPulse },
 ];
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -38,6 +44,8 @@ const ROUTE_TITLES: Record<string, string> = {
   '/lora': 'LoRA Adapter Telemetry',
   '/loop': 'Reranker Improvement Loop',
   '/runs': 'Chat Agent Runs & Approvals',
+  '/funnel': 'Per-Channel Evidence Funnel',
+  '/health': 'Integration Health',
 };
 
 const DashboardShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -128,6 +136,8 @@ export const App: React.FC = () => (
         <Route path="/lora" element={<LoraOpsPage />} />
         <Route path="/loop" element={<ImprovementLoopPage />} />
         <Route path="/runs" element={<AgentRunsPage />} />
+        <Route path="/funnel" element={<ChannelFunnelPage />} />
+        <Route path="/health" element={<IntegrationHealthPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </DashboardShell>

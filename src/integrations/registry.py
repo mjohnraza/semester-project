@@ -478,7 +478,7 @@ async def run_harness_task(prompt: str, harness_id: Optional[str] = None) -> Dic
         # Local fallback: run the in-process agent orchestrator.
         try:
             from src.agents.orchestrator import orchestrator
-            from src.agents.state import UserQuery
+            from src.models.query import UserQuery
 
             response = await orchestrator.run_workflow(UserQuery(raw_query=prompt))
             text = getattr(response, "final_response", None) or str(response)

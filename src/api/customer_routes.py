@@ -61,6 +61,7 @@ async def draft_customer_from_chat(payload: CustomerDraftRequest):
             "evidence_count": len(result["evidence"]),
             "pages_crawled": result["retrieval"]["pages_crawled"],
             "quoted_sentences": result["retrieval"]["quotes"],
+            "channels": result["retrieval"].get("channels", {}),
             "grounded": result["grounded"],
             "inspiration": result["inspiration"],
         },
