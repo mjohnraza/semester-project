@@ -1,0 +1,211 @@
+% IEEE Conference Paper — compile with pdfLaTeX (IEEEtran).
+% Overleaf: New Project -> Upload this file -> Menu -> Compiler: pdfLaTeX.
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{url}
+
+\newcommand{\system}{Auditable Product Discovery System}
+
+\begin{document}
+
+\title{Auditable Agentic Product Discovery: Hybrid Retrieval, LoRA Reranking, and Evidence-Verified Recommendations}
+
+\author{
+\IEEEauthorblockN{Muhammad John Raza, Urooj Baloch, and Zoha Ahmed}
+\IEEEauthorblockA{Department of Computer Science\\
+FAST National University of Computer and Emerging Sciences (FAST NUCES)\\
+Karachi, Pakistan\\
+Email: \{k230069, k230071, k232555\}@nu.edu.pk}
+}
+
+\maketitle
+
+\begin{abstract}
+Choosing a digital product---an AI tool, vector database, API, or SaaS platform---is usually done through affiliate listicles and stale pricing pages, and increasingly through chat assistants that cannot say which page a price came from. This paper presents an auditable agentic recommendation system that treats every shortlist as an evidence-backed audit trail rather than an opaque answer. The system combines sparse BM25 and dense vector retrieval with reciprocal rank fusion, constraint-aware reranking, and maximal marginal relevance; a LangGraph state machine orchestrates requirement analysis, web research, retrieval, ranking, verification, and finalisation with bounded retries and per-stage deadlines; and typed PydanticAI agents supply structured reasoning that degrades deterministically when no model server is available. Every recommendation exposes its source URL, evidence links, verification method, confidence level, and uncertain claims. A Pareto decision studio reports four trade-off profiles, and an isolated observability console surfaces audit traces, retrieval metrics, and DeepEval results. On a four-query fixture benchmark, hybrid RAG improves nDCG@5 from 0.315 (no-retrieval baseline) to 1.000 and MRR from 0.250 to 1.000, while a LoRA adapter trained on the project's own data reduced nDCG@5 to 0.908---a negative result we report rather than hide. All 256 offline tests pass, and a deterministic DeepEval suite passes four of four cases. We discuss why fixture-based gains are regression evidence, not proof of real-world superiority.
+\end{abstract}
+
+\begin{IEEEkeywords}
+retrieval-augmented generation, recommender systems, multi-agent systems, hybrid retrieval, LoRA, evidence verification, observability, LangGraph
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{E}{ngineers} and students routinely need to choose among hundreds of digital products: vector databases, agent frameworks, scraping APIs, observability platforms, and SaaS tools. The information environment around that choice is adversarial to careful comparison. Review directories rank vendors partly by placement and review volume; pricing pages change without notice; and general-purpose chat assistants produce fluent recommendations whose prices, feature lists, and licence claims cannot be traced to a source. The practical result is hours of tab-hopping followed by a shortlist that no one can defend in review.
+
+This project asks a narrower and more testable question: can a recommendation system produce a shortlist in which \emph{every material claim is attributable}, and can it do so with the retrieval quality of modern RAG while remaining cheap enough to run locally? We built and evaluated a system around three commitments.
+
+\begin{itemize}
+\item \textbf{Evidence before prose.} Each recommended item carries a source URL, evidence links, the verification method used (\emph{catalog record}, \emph{captured page}, \emph{live re-fetch}, \emph{search snippet}, or \emph{record only}), a confidence level, and an explicit list of uncertain claims. Claims that cannot be confirmed are labelled rather than presented as verified.
+\item \textbf{Deterministic first, models second.} Budget ceilings, licence requirements, category filters, and mandatory features are enforced by deterministic code. Language models add planning and narrative quality, but the ranking order, constraints, and verification rules remain reproducible; when no model endpoint is reachable, the pipeline still completes and reports the fallback.
+\item \textbf{Honest evaluation.} The benchmark queries and gold labels are authored by the project, so the reported figures measure regressions against our own fixtures. We also report a negative LoRA result and a small catalogue instead of presenting fixture scores as evidence of real-world superiority.
+\end{itemize}
+
+The contributions are: (i) an end-to-end, openly inspectable pipeline that couples hybrid retrieval with claim-level evidence verification and confidence labelling; (ii) a LangGraph orchestrator with typed agent contracts, bounded retries, checkpoints, and explicit cost controls; (iii) a Pareto decision studio that converts a ranked list into four trade-off profiles; and (iv) an evaluation and observability stack---fixture benchmark, DeepEval console, audit traces, and 256 offline tests---that makes the system's behaviour inspectable after deployment.
+
+\section{Related Work}
+\subsection{Retrieval-Augmented Generation}
+RAG combines a parametric generator with a non-parametric retriever~\cite{lewis2020rag}. Dense passage retrieval~\cite{karpukhin2020dpr} demonstrated that learned embeddings outperform sparse matching on open-domain questions, while BM25 remains a strong lexical baseline~\cite{robertson2009bm25}. Because sparse and dense retrievers fail differently, hybrid systems fuse their rankings; reciprocal rank fusion (RRF)~\cite{cormack2009rrf} is attractive because it needs no score calibration. Maximal marginal relevance (MMR)~\cite{carbonell1998mmr} reduces near-duplicate results. Our retriever follows this line but adds a relevance gate and constraint-aware reranking before MMR.
+
+\subsection{Verification and Grounding}
+Chain-of-verification~\cite{dhuliawala2023cove} shows that models can check their own claims, and corrective RAG~\cite{yan2024crag} adds retrieval-quality critique. These methods operate on generated text. Our verification stage instead compares structured claims (name, price, licence, URL) against captured catalog records and live pages, which yields a deterministic pass/fail signal and a provenance label per item.
+
+\subsection{Agent Orchestration and Adaptation}
+LangGraph models agent workflows as stateful graphs with conditional edges and checkpoints~\cite{langgraph}. Typed agent frameworks such as PydanticAI constrain model output to validated schemas. Low-rank adaptation (LoRA)~\cite{hu2021lora} fine-tunes a frozen model cheaply; we test whether a small LoRA adapter improves ranking over the deterministic hybrid retriever. Ranking quality is measured with nDCG@k~\cite{jarvelin2002ndcg} and MRR, following standard IR practice.
+
+\section{System Architecture}
+\subsection{Workflow}
+The execution engine is a typed LangGraph \texttt{StateGraph} with six stages (Fig.~\ref{fig:pipeline}). Conditional edges skip web research when the requirement parser can resolve the query deterministically, and terminate early at \texttt{finalize} when retrieval returns no eligible candidates. Verification may loop back to itself within a bounded retry budget when a hard evidence conflict is detected. The graph enforces a maximum step count, per-stage timeouts, and a total deadline; a \texttt{SqliteSaver} checkpoint plus a run store make completed runs inspectable and exportable as Markdown decision memos.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=4.2mm,
+  stage/.style={draw, rounded corners=1.2pt, fill=black!4, minimum width=43mm, minimum height=6.4mm, font=\footnotesize, align=center},
+  decision/.style={draw, diamond, aspect=2.4, fill=black!4, font=\scriptsize, inner sep=1pt, align=center},
+  arrow/.style={-{Stealth[length=1.4mm]}, semithick}
+]
+\node[stage] (req) {1. Requirement analysis};
+\node[stage, below=of req] (res) {2. Web research (conditional)};
+\node[stage, below=of res] (ret) {3. Hybrid retrieval (BM25 + dense)};
+\node[stage, below=of ret] (rank) {4. Constraint ranking + LoRA};
+\node[stage, below=of rank] (ver) {5. Evidence verification};
+\node[stage, below=of ver] (fin) {6. Finalize + provenance};
+\node[decision, right=5mm of ret] (empty) {none?};
+\draw[arrow] (req) -- (res);
+\draw[arrow] (res) -- (ret);
+\draw[arrow] (ret) -- (rank);
+\draw[arrow] (rank) -- (ver);
+\draw[arrow] (ver) -- (fin);
+\draw[arrow] (ret.east) -- (empty.west);
+\draw[arrow] (empty.north) |- (rank.east);
+\draw[arrow] (empty.south) |- (fin.east);
+\draw[arrow, dashed] (ver.east) -- ++(5mm,0) |- (ver.north);
+\end{tikzpicture}
+\caption{The LangGraph workflow. Research is skipped for deterministic lookups; empty retrieval terminates at finalisation; verification retries are bounded.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Typed Agents and Degradation}
+Four PydanticAI advisors refine requirements, plan research, write ranking notes, and review evidence. Each returns a validated Pydantic model, so malformed output fails at the boundary instead of leaking into the response. A short connectivity probe precedes the first model call, and a failure cooldown prevents an absent model server from costing seconds on every stage. When advisors are unavailable, the pipeline records an audit note, uses deterministic parsing, and reports \texttt{model\_adapter\_used} honestly rather than claiming a model ran.
+
+\subsection{Deterministic Intelligence}
+BM25 and dense retrieval run concurrently, are fused with weighted RRF, deduplicated by product name, filtered by a relevance gate, reranked on hard constraints, and diversified with MMR. The recommendation engine computes composite scores with explanations and builds Pareto profiles (best overall, best value, most verified, best open source). Hard constraints---monthly budget ceiling, free-tier or open-source requirement, category, mandatory features---are enforced by deterministic code in both the retrieval and ranking stages, so a model cannot relax them.
+
+\subsection{Cost Controls}
+The system applies seven controls: deterministic-first routing for exact product lookups (no model call), model tiering by query complexity, bounded context engineering, cached and loop-guarded tool calls, parallel retrieval and fetch, bounded caches, and graph-level step/timeout guardrails. These matter because the target deployment is a laptop with an optional local model, not a funded inference budget.
+
+\section{Methodology}
+\subsection{Query Understanding}
+A deterministic parser extracts budget, category, licence preference, and feature keywords, with synonym expansion for technical vocabulary. A typed advisor may refine ambiguous requests, but its output is merged with---not substituted for---the parsed constraints.
+
+\subsection{Hybrid Retrieval}
+The catalogue is indexed twice: a BM25 index over name, tagline, description, features, and tags, and a dense index over the same text using sentence-transformers when installed, otherwise a fitted TF--IDF vectoriser. Scores are fused with weighted RRF. Fusion is followed by a relevance gate that removes candidates below a floor, name deduplication, constraint reranking, and MMR ($\lambda$ tuned toward relevance for short lists). The pipeline exposes per-stage counts so a short list can be explained by retrieval diagnostics rather than intuition.
+
+\subsection{Ranking and Pareto Profiles}
+The reranker combines semantic relevance, constraint satisfaction, evidence quality, pricing fit, and popularity into a composite score with per-component explanations. Rather than presenting a single order, the Pareto studio reports four profiles computed across price, evidence, openness, and feature coverage, letting a user choose the trade-off that matches their context.
+
+\subsection{Evidence Verification}
+Each candidate claim is checked against the catalog record and, when enabled, a captured or live page. Verification produces one of five method labels and a confidence level. Snippet-only support is downgraded to \emph{Low} and listed in \texttt{uncertain\_claims}; a hard conflict (missing or invalid URL, name or price absent from the captured page) triggers a bounded re-verification pass. Soft concerns, such as a stale freshness note, are reported without retrying.
+
+\subsection{Optional LoRA Reranking}
+An open-weight instruction adapter can replace the deterministic ranker for generation. The adapter is served behind an OpenAI-compatible endpoint; on Windows without vLLM, a CPU shim exposes the same contract. If the adapter is missing or times out, ranking falls back to the heuristic engine and the response records the fallback.
+
+\subsection{Evaluation Protocol}
+We use four fixture queries spanning vector databases, scraping tools, agent frameworks, and observability standards. Gold labels are the product IDs the team judged correct. We report binary-relevance nDCG@5, MRR, Precision@$k$, constraint satisfaction, hallucination rate (returned IDs absent from the catalogue), and wall-clock latency. A separate DeepEval suite wraps the same retrieval outputs in \texttt{LLMTestCase} objects and scores faithfulness, answer relevancy, contextual precision, and constraint compliance. Because the labels are self-authored, all figures are regression indicators.
+
+\section{Implementation and Interfaces}
+The backend is FastAPI with Pydantic v2 models; the front end is a React 19 single-page application served from the same origin, and a separate React console provides observability. Persistence uses SQLite for workflow checkpoints, runs, the App Store store, and the saved/vault/history stores, with JSONL files for evaluation data. The system runs as a single local user without accounts, and the API is protected by per-IP throttling, security headers, a content-security policy, and an SSRF guard on outbound fetches.
+
+Beyond the core recommender, the application exposes four surfaces that reuse the same evidence discipline: an App Store opportunity radar that estimates demand and difficulty from Apple's public search endpoint; a customer-evidence loop that retrieves first-person friction quotes through Hacker News, Stack Exchange, and GitHub issues, indexes them in Qdrant, and refuses to promote a profile field without a supporting quote; an AI Draft Studio that turns a brief into a catalogue draft with a deterministic offline fallback; and a Model Context Protocol server that exposes \texttt{rank\_recommendations} over JSON-RPC 2.0 to external agents.
+
+Observability is first-class. OpenTelemetry audit events carry trace IDs; Sentry is optional; and the dashboard reads aggregated summaries for runs, retrieval metrics, LoRA telemetry, integration health, DeepEval, and the reranker improvement loop. The improvement loop scores reranker weight configurations against products the user actually saved or vaulted, excludes the app's own top-1 as weak evidence, and refuses to claim improvement on an empty label set.
+
+\section{Evaluation}
+\subsection{Comparative Retrieval Quality}
+Table~\ref{tab:compare} reports the three-arm comparison. The zero-shot arm is a no-retrieval popularity baseline, not a live LLM call, and all arms enforce the same constraints.
+
+\begin{table}[t]
+\caption{Comparative evaluation on four fixture queries (2026-12-06). Best per metric in bold.}
+\label{tab:compare}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Metric & Zero-shot & Hybrid RAG & LoRA+RAG \\
+\midrule
+nDCG@5            & 0.315 & \textbf{1.000} & 0.908 \\
+MRR               & 0.250 & \textbf{1.000} & 0.875 \\
+Precision@1       & 0.000 & \textbf{1.000} & 0.750 \\
+Precision@5       & 0.133 & \textbf{0.592} & \textbf{0.592} \\
+Constraint sat.   & 1.000 & \textbf{1.000} & \textbf{1.000} \\
+Hallucination     & 0.000 & \textbf{0.000} & \textbf{0.000} \\
+Latency (ms)      & \textbf{0.01} & 0.55 & 15{,}971.61 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hybrid RAG improves nDCG@5 by 188.25\% and MRR by 250\% over the no-retrieval baseline, with every returned item satisfying the hard constraints and no out-of-catalogue IDs. The LoRA arm, trained on the project's own preference data, produced a different ordering for two of four queries and \emph{reduced} nDCG@5 from 1.000 to 0.908 ($-9.2\%$). We report this as a negative result: on a four-query fixture set the adapter does not beat the deterministic hybrid ranker, and the 15.97\,s per-query latency of the CPU shim makes it impractical for interactive use.
+
+\begin{table}[t]
+\caption{DeepEval quality gate, deterministic local mode (threshold 0.7).}
+\label{tab:deepeval}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Metric & Average & Cases passed \\
+\midrule
+Catalog Faithfulness  & 0.843 & 4/4 \\
+Answer Relevancy      & 0.876 & 4/4 \\
+Contextual Precision  & 1.000 & 4/4 \\
+Constraint Compliance & 1.000 & 4/4 \\
+\midrule
+Overall               & ---   & 4/4 (472.58\,ms) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Quality Gate and Workflow Overhead}
+The deterministic DeepEval suite passes all four cases (Table~\ref{tab:deepeval}). A local LLM judge was also evaluated; small models produced invalid JSON and contradicted the retrieved context often enough that several metrics fell below threshold. We therefore report judge scores as-is and use deterministic metrics only when the judge raises or times out, never as a silent replacement for a low score. The LangGraph migration preserved ranking quality on the four-query workflow benchmark (nDCG@5, MRR, Precision@5, and constraint satisfaction all 1.000) at a cost of 118.7\,ms average latency (2277.5\,ms to 2396.2\,ms), attributed to the one-time provider probe and graph overhead rather than inference.
+
+\subsection{Software Quality}
+The offline suite contains 256 passing tests and one opt-in provider integration test that is skipped without a live endpoint. Tests cover every workflow node, deterministic skip paths, empty-candidate termination, retry budgets, strict evidence filtering, stage timeouts, state preservation, checkpoints, API and MCP integration, SSRF and header security, rate limiting, the App Store and Webz surfaces, retrieval and ranking, LoRA training/inference, and the API/CLI. Both React applications build with TypeScript in CI-like local runs.
+
+\section{Threats to Validity}
+\textbf{Construct validity.} The benchmark labels are authored by the project team, and the queries are few. High scores show that the pipeline recovers the intended items, not that it matches expert relevance judgments at scale. \textbf{External validity.} The catalogue contains sixteen verified products; results on a larger, noisier catalogue may differ, and constraint modelling is softer for courses and downloadable templates where per-seat pricing is not modelled. \textbf{Internal validity.} The zero-shot arm is a deterministic popularity proxy rather than a live model, and the LoRA arm ran on a CPU shim whose latency is not representative of GPU serving. \textbf{Conclusion validity.} DeepEval scores from a small local judge are noisy; we mitigate this by labelling judge mode and model in every report and by treating deterministic metrics as a fallback only on failure.
+
+Further limitations are architectural: the local deployment has no accounts, so anyone who can reach it can read saved data and trigger crawls; checkpoints are durable in SQLite but resumability is limited to what the graph persists; and soft evidence concerns are reported rather than retried. These are documented failure modes rather than hidden behaviour.
+
+\section{Conclusion and Future Work}
+We presented an agentic product-discovery system whose central design choice is to make recommendations auditable. Hybrid retrieval with RRF and constraint reranking raises fixture nDCG@5 from 0.315 to 1.000 while keeping every claim traceable to a verification method and source. The LangGraph orchestrator adds typed agents, bounded retries, and explicit cost controls without changing ranking quality. The LoRA experiment is a useful negative result: a small adapter trained on four queries of preference data did not improve a well-tuned deterministic ranker.
+
+Future work has three directions. First, replace self-authored fixtures with independently labelled relevance judgments and a larger catalogue, so the benchmark measures real-world quality. Second, calibrate confidence against verification outcomes rather than fixed rules, and evaluate counterfactual explanations. Third, extend provenance to first-person channels and automate catalogue freshness so stale prices are detected and re-verified without manual scans. The code, tests, benchmark scripts, and observability console are structured so each of these can be added without changing the auditable contract.
+
+\begin{thebibliography}{00}
+\bibitem{lewis2020rag} P. Lewis \emph{et al.}, ``Retrieval-augmented generation for knowledge-intensive NLP tasks,'' in \emph{Proc. NeurIPS}, 2020, pp. 9459--9474.
+\bibitem{karpukhin2020dpr} V. Karpukhin \emph{et al.}, ``Dense passage retrieval for open-domain question answering,'' in \emph{Proc. EMNLP}, 2020, pp. 6769--6781.
+\bibitem{robertson2009bm25} S. Robertson and H. Zaragoza, ``The probabilistic relevance framework: BM25 and beyond,'' \emph{Found. Trends Inf. Retr.}, vol. 3, no. 4, pp. 333--389, 2009.
+\bibitem{cormack2009rrf} G. V. Cormack, C. L. A. Clarke, and S. B\"uttcher, ``Reciprocal rank fusion outperforms Condorcet and individual rank learning methods,'' in \emph{Proc. SIGIR}, 2009, pp. 758--759.
+\bibitem{carbonell1998mmr} J. Carbonell and J. Goldstein, ``The use of MMR, diversity-based reranking for reordering documents and producing summaries,'' in \emph{Proc. SIGIR}, 1998, pp. 335--336.
+\bibitem{dhuliawala2023cove} S. Dhuliawala \emph{et al.}, ``Chain-of-verification reduces hallucination in large language models,'' \emph{arXiv:2309.11495}, 2023.
+\bibitem{yan2024crag} S.-Q. Yan \emph{et al.}, ``Corrective retrieval augmented generation,'' \emph{arXiv:2401.15884}, 2024.
+\bibitem{hu2021lora} E. J. Hu \emph{et al.}, ``LoRA: Low-rank adaptation of large language models,'' in \emph{Proc. ICLR}, 2022.
+\bibitem{jarvelin2002ndcg} K. J\"arvelin and J. Kek\"al\"ainen, ``Cumulated gain-based evaluation of IR techniques,'' \emph{ACM Trans. Inf. Syst.}, vol. 20, no. 4, pp. 422--446, 2002.
+\bibitem{langgraph} LangChain Inc., ``LangGraph: Build resilient language agents as graphs,'' 2024. [Online]. Available: \url{https://langchain-ai.github.io/langgraph/}
+\bibitem{deepeval} Confident AI, ``DeepEval: The open-source LLM evaluation framework,'' 2024. [Online]. Available: \url{https://github.com/confident-ai/deepeval}
+\bibitem{otel} OpenTelemetry Authors, ``OpenTelemetry documentation,'' 2024. [Online]. Available: \url{https://opentelemetry.io/docs/}
+\bibitem{qdrant} Qdrant, ``Qdrant vector database documentation,'' 2024. [Online]. Available: \url{https://qdrant.tech/documentation/}
+\bibitem{mcp} Anthropic, ``Model Context Protocol specification,'' 2024. [Online]. Available: \url{https://modelcontextprotocol.io/}
+\end{thebibliography}
+
+\end{document}
