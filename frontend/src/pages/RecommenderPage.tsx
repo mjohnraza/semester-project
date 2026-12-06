@@ -77,6 +77,23 @@ const CATEGORIES = [
 ];
 
 const CHAIN_ORDER = ['radar', 'draft', 'vault'];
+
+// Puter exposes hundreds of models; a native select with all of them is
+// unusable. Show a short, representative set until the user asks for more.
+const CURATED_MODEL_HINTS = [
+  'gpt-4o',
+  'gpt-5',
+  'claude-sonnet',
+  'claude-opus',
+  'gemini-2.5-flash',
+  'gemini-3',
+  'deepseek',
+  'qwq',
+  'qwen3',
+  'llama-3.3',
+  'mistral-large',
+];
+const MAX_CURATED_MODELS = 24;
 const CHAIN_TOOLS: ToolDef[] = CHAIN_ORDER.map((id) => TOOLS.find((tool) => tool.id === id)).filter(
   (tool): tool is ToolDef => Boolean(tool),
 );
@@ -272,6 +289,17 @@ export const RecommenderPage: React.FC = () => {
   const [ranker, setRanker] = useState<'auto' | 'deterministic' | 'lora'>('auto');
   const [puterModel, setPuterModel] = useState<string>('');
   const [puterModels, setPuterModels] = useState<{ id: string; name?: string }[]>([]);
+  const [showAllModels, setShowAllModels] = useState(false);
+  const visibleModels = React.useMemo(() => {
+    if (showAllModels || puterModels.length <= 40) return puterModels;
+    const preferred = puterModels.filter((m) =>
+      CURATED_MODEL_HINTS.some((hint) => m.id.toLowerCase().includes(hint)),
+    );
+    const selected = puterModels.find((m) => m.id === puterModel);
+    const list = [...preferred];
+    if (selected && !list.some((m) => m.id === selected.id)) list.push(selected);
+    return list.slice(0, MAX_CURATED_MODELS);
+  }, [puterModels, puterModel, showAllModels]);
   const [showTrace, setShowTrace] = useState<boolean>(false);
 
   const [pipelineStatus, setPipelineStatus] = useState<'idle' | 'running' | 'completed' | 'error'>('idle');
@@ -998,16 +1026,25 @@ export const RecommenderPage: React.FC = () => {
               aria-label="Puter model"
               className={`claude-pill-control ${puterModel ? 'active' : ''}`}
               value={puterModel}
-              onChange={(e) => setPuterModel(e.target.value)}
+              onChange={(e) => {
+                if (e.target.value === '__all__') {
+                  setShowAllModels(true);
+                  return;
+                }
+                setPuterModel(e.target.value);
+              }}
               title="Select which AI model to use for reranking (via Puter.js)"
               style={{ fontFamily: 'var(--font-sans)' }}
             >
               <option value="">Model: default</option>
-              {puterModels.map((m) => (
+              {visibleModels.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name || m.id}
                 </option>
               ))}
+              {!showAllModels && puterModels.length > 40 && (
+                <option value="__all__">Show all {puterModels.length} models…</option>
+              )}
             </select>
           )}
         </>

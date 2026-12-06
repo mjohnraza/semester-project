@@ -126,14 +126,15 @@ The FastAPI app serves the built React SPA (`frontend/dist`) at `/`, so one orig
 
 | Route | Purpose |
 | --- | --- |
-| `/` | Opportunity radar: scan app categories across storefronts and rank phrase-market pairs |
-| `/vault` | Saved products |
-| `/history` | Past recommendation runs |
+| `/` | Discover: the evidence-grounded recommendation chat, chain runner, and shortlist |
+| `/vault` | Saved products with live-web/catalog provenance |
+| `/history` | Past discovery runs, replayable in the studio |
+| `/radar` | Cross-market opportunity radar over App Store search phrases |
 | `/create` | Draft a new catalog product from a brief (AI Draft Studio) |
-| `/appstore` | App Store intelligence: apps, keyword boards, checks, and market queries |
-| `/lab` | LoRA adapter status and training controls |
-| `/evaluate` | Fixture benchmark and model comparison |
-| `/audit` | Audit log with trace IDs |
+| `/serve` | Customer evidence drafts: friction quotes, persona, and product fit |
+| `/tuning` | Reranker improvement loop and LoRA training controls |
+| `/producthunt` | Daily Product Hunt leaderboard with MCP/OSS flags |
+| `/dashboard` | Isolated observability console (also built from `observability-dashboard/`) |
 
 API groups: `/api/recommend`, `/api/products`, `/api/evaluate`, `/api/audit`, `/api/runs`, `/api/appstore/*`, `/api/webz/*`, `/api/mcp`. Interactive docs are at `/docs`.
 
@@ -249,7 +250,12 @@ python -m uvicorn src.api.app:app --host 127.0.0.1 --port 8000 --reload
 
 # Terminal 2: Frontend dev server (optional, for hot reload during development)
 cd frontend && npm install && npm run dev
+
+# Terminal 3: Observability dashboard dev server (optional, port 5174)
+cd observability-dashboard && npm install && npm run dev
 ```
+
+The dashboard dev server proxies `/api` to `http://127.0.0.1:8000` by default; set `VITE_API_TARGET` if the API runs elsewhere. In the built app, FastAPI serves the dashboard at `/dashboard`.
 
 To use the fine-tuned LoRA adapter in the LangGraph workflow, serve it with vLLM on its own port and make the adapter the model alias:
 
@@ -336,7 +342,7 @@ python -m pytest tests/test_ai_provider_integration.py -q
 
 Type-check and build the frontend with `cd frontend && npm run build`.
 
-Current suite status: **184 passed, 1 skipped** (offline, no model server).
+Current suite status: **256 passed, 1 skipped** (offline, no model server).
 
 Workflow metrics compared with the preserved pre-LangGraph baseline:
 
@@ -654,7 +660,7 @@ semester-project/
 │   │   └── types/              # TypeScript interfaces
 │   └── dist/                   # Built output (served by FastAPI)
 ├── data/                       # SQLite databases + JSONL stores
-├── tests/                      # Pytest suite (184 tests)
+├── tests/                      # Pytest suite (256 tests)
 ├── scripts/                    # Utility scripts (audit_example, benchmark, serve_lora_openai)
 ├── benchmarks/                 # Baseline vs LangGraph metrics
 ├── docs/                       # Architecture documentation

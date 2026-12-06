@@ -82,7 +82,7 @@ export const VaultPage: React.FC = () => {
         <div className="tool-panel small">Loading Vault...</div>
       ) : filtered.length === 0 ? (
         <div className="tool-panel small" style={{ textAlign: 'center' }}>
-          Your Vault is empty. Search for products in Studio and click <strong>Save to Vault</strong> on any result.
+          Your Vault is empty. Search for products in Discover and click <strong>Save to Vault</strong> on any result.
         </div>
       ) : (
         <div className="grid-2">

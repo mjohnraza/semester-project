@@ -1,6 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ClaudeShell } from './components/ClaudeSidebar';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { WordHoverHighlight } from './components/WordHoverHighlight';
 
 const RecommenderPage = lazy(() => import('./pages/RecommenderPage').then((m) => ({ default: m.RecommenderPage })));
@@ -17,17 +18,19 @@ const RoutedContent: React.FC = () => {
 
   return (
     <div className="route-frame" key={location.pathname}>
-      <Routes>
-        <Route path="/"          element={<RecommenderPage />} />
-        <Route path="/vault"     element={<VaultPage />} />
-        <Route path="/history"   element={<HistoryPage />} />
-        <Route path="/radar"     element={<RadarPage />} />
-        <Route path="/create"    element={<CreatePage />} />
-        <Route path="/serve"     element={<ServeCustomersPage />} />
-        <Route path="/tuning"    element={<TuningPage />} />
-        <Route path="/producthunt" element={<ProductHuntPage />} />
-        <Route path="*"          element={<Navigate to="/" replace />} />
-      </Routes>
+      <ErrorBoundary>
+        <Routes>
+          <Route path="/"          element={<RecommenderPage />} />
+          <Route path="/vault"     element={<VaultPage />} />
+          <Route path="/history"   element={<HistoryPage />} />
+          <Route path="/radar"     element={<RadarPage />} />
+          <Route path="/create"    element={<CreatePage />} />
+          <Route path="/serve"     element={<ServeCustomersPage />} />
+          <Route path="/tuning"    element={<TuningPage />} />
+          <Route path="/producthunt" element={<ProductHuntPage />} />
+          <Route path="*"          element={<Navigate to="/" replace />} />
+        </Routes>
+      </ErrorBoundary>
     </div>
   );
 };

@@ -23,6 +23,7 @@ import { ImprovementLoopPage } from './pages/ImprovementLoopPage';
 import { AgentRunsPage } from './pages/AgentRunsPage';
 import { ChannelFunnelPage } from './pages/ChannelFunnelPage';
 import { IntegrationHealthPage } from './pages/IntegrationHealthPage';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 const OPS_LINKS = [
   { to: '/', label: 'Observability & Usage', icon: Activity, end: true },
@@ -125,9 +126,10 @@ const DashboardShell: React.FC<{ children: React.ReactNode }> = ({ children }) =
   );
 };
 
-export const App: React.FC = () => (
-  <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-    <DashboardShell>
+const DashboardRoutes: React.FC = () => {
+  const location = useLocation();
+  return (
+    <ErrorBoundary key={location.pathname}>
       <Routes>
         <Route path="/" element={<OverviewPage />} />
         <Route path="/deepeval" element={<DeepEvalPage />} />
@@ -140,6 +142,14 @@ export const App: React.FC = () => (
         <Route path="/health" element={<IntegrationHealthPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+    </ErrorBoundary>
+  );
+};
+
+export const App: React.FC = () => (
+  <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+    <DashboardShell>
+      <DashboardRoutes />
     </DashboardShell>
   </BrowserRouter>
 );

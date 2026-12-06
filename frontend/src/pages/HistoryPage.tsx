@@ -60,7 +60,7 @@ export const HistoryPage: React.FC = () => {
         <div className="tool-panel small">Loading viewing history...</div>
       ) : entries.length === 0 ? (
         <div className="tool-panel small" style={{ textAlign: 'center' }}>
-          No searches recorded yet. Run a search in Studio to see your viewing history here.
+          No searches recorded yet. Run a search in Discover to see your viewing history here.
         </div>
       ) : (
         <div className="stack-md">

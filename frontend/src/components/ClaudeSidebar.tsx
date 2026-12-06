@@ -193,9 +193,11 @@ export const ClaudeShell: React.FC<ClaudeShellProps> = ({ children }) => {
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               if (item.to === '/dashboard') {
+                // In dev the dashboard runs as its own Vite server; the built
+                // app serves it from this origin at /dashboard.
                 const href =
                   typeof window !== 'undefined' && window.location.port === '5173'
-                    ? 'http://127.0.0.1:8000/dashboard'
+                    ? 'http://127.0.0.1:5174/'
                     : '/dashboard';
                 return (
                   <a

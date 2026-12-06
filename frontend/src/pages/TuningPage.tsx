@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Activity, FlaskConical, Gauge, Play, RefreshCw } from 'lucide-react';
 import { apiFetch, ApiError } from '../api/client';
 import { DiamondRule } from '../components/DiamondRule';
@@ -126,6 +125,12 @@ export const TuningPage: React.FC = () => {
   };
 
   const lastRun = status?.last_run;
+  // The dashboard is a separate console: in dev it runs as its own Vite
+  // server on 5174, in production it is mounted at /dashboard here.
+  const dashboardHref =
+    typeof window !== 'undefined' && window.location.port === '5173'
+      ? 'http://127.0.0.1:5174/loop'
+      : '/dashboard/loop';
 
   return (
     <div className="stack-lg">
@@ -140,9 +145,9 @@ export const TuningPage: React.FC = () => {
           </p>
         </div>
         <div className="row-wrap" style={{ gap: 8 }}>
-          <Link className="btn-sm" to="/dashboard/loop" target="_blank" rel="noreferrer">
+          <a className="btn-sm" href={dashboardHref} target="_blank" rel="noreferrer">
             <Activity size={13} /> Monitor in dashboard
-          </Link>
+          </a>
           <button type="button" className="btn-sm" onClick={() => void load()} disabled={loading}>
             <RefreshCw size={13} /> {loading ? 'Loading…' : 'Refresh'}
           </button>
